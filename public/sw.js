@@ -50,6 +50,23 @@ self.addEventListener("message", (event) => {
       for (const path of required) {
         if (!(await cache.match(path))) await cache.add(path);
       }
+      // Fonts are referenced from the CSS, not the HTML (self-hosted Public
+      // Sans since the airmail redesign), so read each cached stylesheet and
+      // cache the same-origin media it points at. Without this an offline
+      // reload asks the network for the font and the browser logs a failure.
+      for (const path of required.filter((item) => item.endsWith(".css"))) {
+        const sheet = await cache.match(path);
+        if (!sheet) continue;
+        const css = await sheet.clone().text();
+        // The bundler writes these relative to the stylesheet
+        // (url(../media/x.woff2)), so resolve each against the sheet's path.
+        for (const match of css.matchAll(/url\((["']?)([^)"']+\.woff2?)\1\)/g)) {
+          const media = new URL(match[2], self.location.origin + path).pathname;
+          if (!asset(media)) continue;
+          if (!(await cache.match(media))) await cache.add(media);
+          if (!required.includes(media)) required.push(media);
+        }
+      }
       await cache.put("/live", page);
       await cache.put(READY, new Response(JSON.stringify(["/live", ...new Set([...RUNTIME, ...paths, ...required])])));
       respond(true);
