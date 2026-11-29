@@ -1,6 +1,7 @@
 "use client";
 
 /** Counter input zone: voice first, then typing, with no dead-end state. */
+import { CloseIcon } from "@/components/ui/icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { findLanguage } from "@/counter/languages";
 import type { CounterProfileId } from "@/counter/profiles";
@@ -240,7 +241,7 @@ export function Composer({
               title={detailCopy.dismissError}
               className="-me-2 -my-1 grid size-11 shrink-0 place-items-center rounded-md text-lg leading-none hover:bg-[color-mix(in_srgb,var(--danger)_12%,transparent)]"
             >
-              <span aria-hidden>×</span>
+              <CloseIcon />
             </button>
           </div>
         )}
@@ -328,7 +329,7 @@ export function Composer({
               type="button"
               onClick={startVoice}
               disabled={disabled || voiceActive}
-              className="min-h-10 shrink-0 rounded-full border border-[var(--line-strong)] px-3 text-xs font-semibold text-[var(--fg)] disabled:opacity-40"
+              className="min-h-10 shrink-0 rounded-md border border-[var(--line-strong)] px-3 text-xs font-semibold text-[var(--fg)] disabled:opacity-40"
             >
               {copy.speakAgain}
             </button>
@@ -379,7 +380,7 @@ export function Composer({
             enterKeyHint="send"
             autoComplete="off"
             className={cn(
-              "min-w-0 flex-1 rounded-full border bg-[var(--bg-overlay)]",
+              "min-w-0 flex-1 rounded-md border bg-[var(--bg-raised)]",
               draftSource === "voice" && cleanDraft.length > 0
                 ? "border-[var(--accent)] shadow-[0_0_0_2px_var(--accent-dim)]"
                 : "border-[var(--line-strong)]",
@@ -393,7 +394,7 @@ export function Composer({
               onClick={restoreTypedTurn}
               aria-label={restoreLabel(lang)}
               title={restoreLabel(lang)}
-              className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-full border border-[var(--line-strong)] text-xl text-[var(--fg-muted)]"
+              className="grid min-h-12 min-w-12 shrink-0 place-items-center rounded-md border border-[var(--line-strong)] text-xl text-[var(--fg-muted)]"
             >
               ↩
             </button>
@@ -402,7 +403,7 @@ export function Composer({
             type="submit"
             disabled={disabled || cleanDraft.length === 0}
             className={cn(
-              "min-h-12 shrink-0 rounded-full border border-[var(--accent)] bg-[var(--accent)] px-5",
+              "min-h-12 shrink-0 rounded-md border border-[var(--accent)] bg-[var(--accent)] px-5",
               "text-base font-semibold text-[var(--accent-contrast)] transition-opacity",
               "disabled:pointer-events-none disabled:opacity-40",
             )}

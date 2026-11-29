@@ -443,7 +443,7 @@ export function StartScreen() {
             <span className={styles.brandLabel}>실시간 통역 보조</span>
           </Link>
           <nav className={styles.navigation} aria-label="페이지 이동">
-            <Link href="/counter">대화 통역</Link>
+            <Link href="/counter">창구 대화</Link>
             <Link href="/diagnostics">기기 진단</Link>
             <Link href="/">홈</Link>
           </nav>
@@ -452,7 +452,6 @@ export function StartScreen() {
         <main className={styles.layout}>
           <div className={styles.workspace}>
             <div className={styles.intro}>
-              <p className={styles.eyebrow}>INTERPRETER WORKSPACE <span aria-hidden="true">/</span> ASAD 02</p>
               <h1>말을 옮기는 일에<br />집중하세요.</h1>
               <p>설교·발표·회의를 직접 통역하는 사람을 위한 작업 공간입니다.
                 ASAD가 원문 흐름과 표현 제안을 정리하고, 최종 통역은 사람이 합니다.</p>

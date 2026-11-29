@@ -10,6 +10,7 @@
  * operator's own confirmation that it is the right sound — and the meter is
  * the ACTUAL level of the received WebRTC track, not a decoration.
  */
+import { CheckIcon } from "@/components/ui/icons";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/primitives";
 import { QrCode } from "@/features/counter/QrCode";
@@ -310,7 +311,7 @@ export function RemoteMicPanel({
             <Check ok={preflight.usable} label="3. 쓸 만한 크기의 신호를 확인함" />
             <li className="flex gap-2" data-testid="remote-mic-check-4">
               <span aria-hidden className={preflight.problem ? "text-[var(--warn)]" : "text-[var(--ok)]"}>
-                {preflight.problem ? "!" : "✓"}
+                {preflight.problem ? "!" : <CheckIcon />}
               </span>
               <span>
                 4.{" "}
@@ -388,9 +389,10 @@ export function RemoteMicPanel({
 
 function Check({ ok, label }: { ok: boolean; label: string }) {
   return (
-    <li className="flex gap-2">
+    <li className="flex gap-2" data-ok={ok ? "true" : "false"}>
+      <span className="sr-only">{ok ? "완료: " : "대기: "}</span>
       <span aria-hidden className={ok ? "text-[var(--ok)]" : "text-[var(--fg-dim)]"}>
-        {ok ? "✓" : "○"}
+        {ok ? <CheckIcon /> : <span className="inline-block size-[0.8em] rounded-full border-[1.5px] border-current align-[-0.05em]" />}
       </span>
       <span className={ok ? "" : "text-[var(--fg-muted)]"}>
         {label}

@@ -17,6 +17,8 @@
  * No install, no account, no app store. A web page is the only thing a stranger
  * at a counter will actually open.
  */
+import { CloseIcon } from "@/components/ui/icons";
+import { AirmailBand } from "@/components/brand/AirmailBand";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   COUNTER_LANGUAGES,
@@ -192,12 +194,13 @@ export function CounterGuestScreen({ code }: { code: string }) {
             label={endCopy.endAction}
             confirmLabel={endCopy.endConfirm}
             onConfirm={() => void finish()}
-            icon={<span aria-hidden className="text-lg leading-none">×</span>}
+            icon={<CloseIcon size="1.1em" />}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--danger)_45%,transparent)] px-3 text-sm font-semibold text-[var(--danger)]"
             armedClassName="border-[var(--danger)] bg-[var(--danger)] text-white"
           />
         </div>
       </header>
+      <AirmailBand state={session.connected ? "live" : "error"} />
 
       {session.error && (
         <p className="bg-[color-mix(in_srgb,var(--danger)_18%,transparent)] px-4 py-2 text-center text-sm text-[var(--danger)]">
@@ -333,7 +336,7 @@ function LanguagePicker({
     <div data-surface="launcher" className="min-h-[100dvh] w-full">
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-2xl flex-col gap-5 px-4 py-7">
       <header className="flex flex-col items-center gap-3 text-center">
-        <Mark size={28} title="아무튼서로알아들었으면된거아닌가요" />
+        <Mark size={32} title="ASAD" />
         <div>
           <h1 className="text-xl font-semibold text-[var(--fg)]">
             Choose your language
@@ -344,7 +347,7 @@ function LanguagePicker({
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="ruled-grid grid grid-cols-2">
         {ordered.map((language) => {
           const active = language.code === selected;
           return (
@@ -356,10 +359,10 @@ function LanguagePicker({
               onClick={() => setChosen(language.code)}
               aria-pressed={active}
               className={cn(
-                "min-w-0 rounded-lg border px-3 py-3.5 text-center transition-colors",
+                "min-h-14 min-w-0 px-3 py-3.5 text-center transition-colors",
                 active
-                  ? "border-[var(--accent)] bg-[var(--accent-dim)]"
-                  : "border-[var(--line)] bg-[var(--bg-raised)]",
+                  ? "bg-[color-mix(in_srgb,var(--accent)_8%,var(--bg-raised))] shadow-[inset_0_0_0_2px_var(--accent)]"
+                  : "bg-[var(--bg-raised)]",
               )}
             >
               <span className="block truncate text-base font-medium text-[var(--fg)]">

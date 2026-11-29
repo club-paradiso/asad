@@ -13,6 +13,7 @@
  * the staff member presses the button, and it goes out as THEIR utterance,
  * through the normal translation and checks, labelled as a clarifying question.
  */
+import { CheckIcon, CloseIcon } from "@/components/ui/icons";
 import { useId, useState } from "react";
 import type { CounterMessage } from "@/counter/types";
 import type { SemanticIssue, SemanticSeverity } from "@/counter/admin/semantic";
@@ -134,13 +135,13 @@ export function AdminAssist({
   const assessment = integrity?.assessment;
   const verdict =
     assessment === "blocked"
-      ? { label: t.blocked, tone: "text-[var(--danger)]", icon: "✕" }
+      ? { label: t.blocked, tone: "text-[var(--danger)]", icon: <CloseIcon /> }
       : assessment === "review"
         ? { label: t.review, tone: "text-[var(--warn)]", icon: "!" }
         : assessment === "unverified"
           ? { label: t.unverified, tone: "text-[var(--fg-muted)]", icon: "?" }
           : assessment === "passed"
-            ? { label: t.passed, tone: "text-[var(--ok)]", icon: "✓" }
+            ? { label: t.passed, tone: "text-[var(--ok)]", icon: <CheckIcon /> }
             : null;
 
   const candidateLabel = (conceptId: string) => {
@@ -230,7 +231,7 @@ export function AdminAssist({
                         : "border-[var(--line-strong)] hover:border-[var(--fg-muted)]",
                     )}
                   >
-                    {chosen && <span aria-hidden>✓ </span>}
+                    {chosen && <CheckIcon className="mr-1 inline align-[-0.15em]" />}
                     {lang === "ko" ? candidate.ko : candidate.en}{" "}
                     <span className="text-[var(--fg-dim)]">{lang === "ko" ? candidate.en : candidate.ko}</span>
                   </button>
@@ -298,7 +299,7 @@ export function AdminAssist({
       {/* Uncertainty, kept separate rather than one misleading percentage. */}
       {analysis && (
         <details>
-          <summary className="cursor-pointer select-none text-[var(--fg-dim)]">{t.uncertainty}</summary>
+          <summary className="disclosure cursor-pointer select-none text-[var(--fg-dim)]">{t.uncertainty}</summary>
           <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
             {(["acoustic", "terminology", "procedural", "translation"] as const).map((key) => (
               <div key={key} className="contents">

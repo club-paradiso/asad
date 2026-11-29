@@ -9,7 +9,7 @@
  * the other.
  */
 import { useCallback, useState } from "react";
-import { Button, Label } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/primitives";
 import { useCapability } from "@/hooks/useCapability";
 
 export type PrivacyDisclosureContext = "live" | "prep";
@@ -135,8 +135,7 @@ export function PrivacyDisclosure({
       aria-labelledby="privacy-disclosure-title"
     >
       <div className="scroll-y max-h-full w-full max-w-lg rounded-lg border border-[var(--line-strong)] bg-[var(--bg-raised)] p-5">
-        <Label className="text-[var(--warn)]">{copy.label}</Label>
-        <h2 id="privacy-disclosure-title" className="mt-1.5 text-lg font-semibold">
+        <h2 id="privacy-disclosure-title" className="text-lg font-semibold">
           {copy.title}
         </h2>
 

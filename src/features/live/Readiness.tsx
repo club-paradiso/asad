@@ -61,7 +61,6 @@ export function Readiness({
           style={{ background: LEVEL_COLOUR[worst] }}
         />
         <div className="min-w-0 flex-1">
-          <p className="brand-caption mb-1">세션 준비 상태</p>
           <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--fg)] sm:text-lg">
             {worst === "ready"
               ? "바로 시작할 수 있어요"

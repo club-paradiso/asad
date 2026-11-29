@@ -402,12 +402,12 @@ export function EarbudScreen() {
                     className="min-h-14 rounded-xl border border-[var(--accent)] px-3 font-semibold text-[var(--accent)]">인식 재개</button>
                 ) : (
                   <button type="button" onClick={stop}
-                    className="min-h-14 rounded-xl bg-[var(--brand-ink)] px-3 font-semibold text-[var(--brand-paper)]">통역 종료</button>
+                    className="min-h-14 rounded-xl bg-[var(--accent)] px-3 font-semibold text-[var(--accent-contrast)]">통역 종료</button>
                 )}
               </>
             ) : (
               <button type="button" disabled={!canStart} onClick={start}
-                className="col-span-2 min-h-14 rounded-xl bg-[var(--brand-ink)] px-3 font-semibold text-[var(--brand-paper)] disabled:cursor-not-allowed disabled:opacity-40">
+                className="col-span-2 min-h-14 rounded-xl bg-[var(--accent)] px-3 font-semibold text-[var(--accent-contrast)] disabled:cursor-not-allowed disabled:opacity-40">
                 통역 시작
               </button>
             )}

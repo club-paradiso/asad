@@ -8,16 +8,21 @@ beforeEach(() => {
 });
 
 describe("HomeScreen", () => {
-  it("puts the actual brand and working routes before synthetic UI decoration", () => {
+  it("puts the working routes before the labelled example", () => {
     render(<HomeScreen />);
 
-    expect(screen.getByRole("heading", { level: 1, name: /아무튼서로알아들었으면/ })).toBeTruthy();
-    expect(screen.getAllByRole("link", { name: "방문객과 대화 시작" })[0].getAttribute("href")).toBe("/counter");
-    expect(screen.getByRole("link", { name: "실시간 통역 보조" }).getAttribute("href")).toBe("/live");
+    expect(screen.getByRole("heading", { level: 1, name: "어떤 통역이 필요하세요?" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /방문객과 대화 시작/ }).getAttribute("href")).toBe("/counter");
+    expect(screen.getByRole("link", { name: /실시간 통역 보조/ }).getAttribute("href")).toBe("/live");
     expect(document.querySelector("#modes a")?.getAttribute("href")).toBe("/counter");
-    expect(screen.getByRole("heading", { level: 2, name: /각자 자기 언어로/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /이어폰으로 듣고 싶을 때/ }).getAttribute("href")).toBe("/listen");
+    expect(screen.getByRole("link", { name: /이어폰으로 듣기/ }).getAttribute("href")).toBe("/listen");
     expect(screen.getByText(/반드시 사람이 확인하세요/)).toBeTruthy();
+
+    // The example message is labelled as an example and sits after the doors.
+    const example = screen.getByRole("figure", { name: "창구 대화 화면 예시" });
+    const modes = document.querySelector("#modes")!;
+    expect(modes.compareDocumentPosition(example) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(/실제 대화가 아닙니다/)).toBeTruthy();
     expect(screen.queryByText("SIGNAL STUDIO")).toBeNull();
     expect(screen.queryByText("DEMO / NOT LIVE")).toBeNull();
     expect(screen.queryByRole("group", { name: "통역 시나리오 미리보기" })).toBeNull();

@@ -21,42 +21,40 @@ import { chromiumLaunchOptions } from "./browser.mjs";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "icons");
 
-const PAPER = "#faf7f2";
-const INK = "#12100e";
-const RED = "#c81e1e";
+// The airmail palette (src/app/globals.css). Kept in step with <Mark>, whose
+// path data is repeated here: tile, letter and period.
+const ENVELOPE = "#f2f5fb";
+const AIRMAIL = "#1d44a6";
+const RED = "#cf2a26";
+
+const TILE = "M0 7a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7v18a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7Z";
+const LETTER = "M8.6 24.4 14.9 7.6h2.2l6.3 16.8M11.1 18.4h9.8";
 
 /**
- * The mark, at icon scale.
- *
- * Two departures from the in-app component, both because an icon is read at
- * 40px on a home screen rather than at 24px in a header:
- *   - the strokes are heavier, so the hook survives downscaling;
- *   - the tick is drawn on ink, not paper, because a launcher grid puts this
- *     next to other icons and the dark field is what separates it from them.
+ * The mark at icon scale. `full` fills the whole square with airmail blue (the
+ * launcher crops it to its own shape); otherwise the rounded tile sits on the
+ * given ground with an inset.
  */
-const mark = (bg, hook, tick, inset) => `
-  <rect width="512" height="512" fill="${bg}"/>
-  <g transform="translate(${inset}, ${inset}) scale(${(512 - inset * 2) / 32})"
-     fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M9.5 10.6c0-3.5 2.9-6.1 6.6-6.1 3.8 0 6.5 2.4 6.5 5.8 0 2.8-1.5 4.3-3.9 5.9-2 1.3-2.7 2.3-2.7 4.1v.8"
-          stroke="${hook}" stroke-width="4"/>
-    <path d="m11.9 27.1 2.7 2.6 5.5-6.2" stroke="${tick}" stroke-width="4"/>
+const mark = (ground, inset, full = false) => `
+  <rect width="512" height="512" fill="${full ? AIRMAIL : ground}"/>
+  <g transform="translate(${inset}, ${inset}) scale(${(512 - inset * 2) / 32})">
+    ${full ? "" : `<path d="${TILE}" fill="${AIRMAIL}"/>`}
+    <path d="${LETTER}" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter"/>
+    <circle cx="26.1" cy="23.4" r="2.3" fill="${RED}"/>
   </g>`;
 
 /**
  * `maskable` gets a much larger inset: Android crops a maskable icon to
  * whatever shape the launcher likes, and anything outside the safe circle
- * (80% of the width) can be cut. The hook's tail is the first thing to go.
+ * (80% of the width) can be cut.
  */
 const ICONS = [
-  { file: "icon-192.png", size: 192, svg: mark(INK, PAPER, RED, 96) },
-  { file: "icon-512.png", size: 512, svg: mark(INK, PAPER, RED, 96) },
-  { file: "icon-maskable-512.png", size: 512, svg: mark(INK, PAPER, RED, 136) },
-  { file: "favicon.png", size: 64, svg: mark(INK, PAPER, RED, 88) },
-  // The square brand icon an embed host or store listing asks for. Paper
-  // ground: it is shown on the host's own chrome, which is usually light, and
-  // a black tile there reads as a missing image.
-  { file: "brand-600.png", size: 600, svg: mark(PAPER, INK, RED, 108) },
+  { file: "icon-192.png", size: 192, svg: mark(AIRMAIL, 72, true) },
+  { file: "icon-512.png", size: 512, svg: mark(AIRMAIL, 72, true) },
+  { file: "icon-maskable-512.png", size: 512, svg: mark(AIRMAIL, 120, true) },
+  { file: "favicon.png", size: 64, svg: mark(ENVELOPE, 0) },
+  // The square brand icon an embed host or store listing asks for.
+  { file: "brand-600.png", size: 600, svg: mark(ENVELOPE, 64) },
 ];
 
 mkdirSync(OUT, { recursive: true });

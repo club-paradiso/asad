@@ -10,6 +10,8 @@
  *
  * Three states, and no more: set up once, show the code, talk.
  */
+import { CheckIcon } from "@/components/ui/icons";
+import { AirmailBand } from "@/components/brand/AirmailBand";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -187,6 +189,10 @@ export function CounterHostScreen() {
         showingCode={showCode}
         onNext={next}
         onFinish={finish}
+      />
+      <AirmailBand
+        state={session.ended ? "idle" : session.connected ? "live" : "error"}
+        label={session.ended ? "대화 종료됨" : session.connected ? "대화 연결됨" : "연결 끊김, 다시 연결 중"}
       />
 
       {session.error && !session.ended && (
@@ -401,7 +407,7 @@ function HostEndedPanel({ onNext }: { onNext: () => void }) {
     >
       <section className="w-full max-w-lg rounded-3xl border border-[var(--line)] bg-[var(--bg-raised)] p-7 text-center sm:p-9">
         <div className="mx-auto grid size-16 place-items-center rounded-full bg-[var(--accent-dim)] text-3xl text-[var(--accent)]" aria-hidden>
-          ✓
+          <CheckIcon size={30} />
         </div>
         <h2 className="mt-5 text-2xl font-semibold text-[var(--fg)]">
           방문객과의 대화가 종료되었습니다
@@ -592,13 +598,13 @@ function SetupScreen({
     <div data-surface="launcher" className="min-h-[100dvh] w-full">
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-2xl flex-col gap-7 px-5 py-8 sm:py-12">
       <PageHeader
-        title="현장 응대"
-        detail="직원 언어만 고르면 바로 시작합니다. 현장 맥락은 대화에 맞춰 자동으로 적용됩니다."
+        title="창구 대화"
+        detail="직원 언어를 고르고 QR 코드를 띄우면, 방문객이 자기 휴대폰으로 들어와 자기 언어를 고릅니다."
       />
 
       <section className="flex flex-col gap-3">
         <Label>1 · 직원 언어</Label>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="ruled-grid grid grid-cols-2 sm:grid-cols-3">
           {languages.map((language) => {
             const selected = language.code === hostLang;
             return (
@@ -608,13 +614,13 @@ function SetupScreen({
                 onClick={() => onHostLang(language.code)}
                 aria-pressed={selected}
                 className={cn(
-                  "min-w-0 rounded-lg border px-3 py-2.5 text-left transition-colors",
+                  "min-h-14 min-w-0 px-3 py-2.5 text-left transition-colors",
                   selected
-                    ? "border-[var(--accent)] bg-[var(--accent-dim)]"
-                    : "border-[var(--line)] bg-[var(--bg-raised)] hover:border-[var(--line-strong)]",
+                    ? "bg-[color-mix(in_srgb,var(--accent)_8%,var(--bg-raised))] shadow-[inset_0_0_0_2px_var(--accent)]"
+                    : "bg-[var(--bg-raised)] hover:bg-[var(--bg-overlay)]",
                 )}
               >
-                <span className="block truncate text-sm font-medium">{language.ko}</span>
+                <span className="block truncate text-[0.9375rem] font-semibold">{language.ko}</span>
                 <span className="block truncate text-xs text-[var(--fg-dim)]">
                   {language.endonym}
                 </span>
