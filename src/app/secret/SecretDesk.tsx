@@ -171,7 +171,7 @@ export function SecretDesk() {
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
-        <div className={styles.brandLogo}><Image src="/jeju-office-lockup.png" width={490} height={94} alt="제주출입국·외국인청" priority /></div><p className={styles.brand}>ASAD / STAFF</p>
+        <div className={styles.brandLogo}><Image src="/asad-lockup.png" width={261} height={80} alt="ASAD" priority /></div><p className={styles.brand}>ASAD / STAFF</p>
         <h2>방문 목적 접수</h2>
         <p>직원용 실시간 확인</p>
         <div className={styles.sidebarNotice}>

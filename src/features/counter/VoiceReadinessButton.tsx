@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon, MicIcon } from "@/components/ui/icons";
 import { useEffect, useMemo, useState } from "react";
 import { findLanguage } from "@/counter/languages";
 import {
@@ -88,7 +89,7 @@ export function VoiceReadinessButton({
           "disabled:cursor-default disabled:opacity-70",
         )}
       >
-        <span aria-hidden>{ready ? "✓" : "🎙"}</span>
+        {ready ? <CheckIcon /> : <MicIcon />}
         <span>{checking ? copy.preparing : ready ? copy.ready : copy.prepare}</span>
       </button>
       <p className="mt-2 text-center text-xs leading-relaxed text-[var(--fg-dim)]" aria-live="polite">

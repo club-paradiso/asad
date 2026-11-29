@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { COUNTER_LANGUAGES, findLanguage } from "@/counter/languages";
 import { counterPreferencesStore } from "@/features/counter/preferences";
@@ -10,200 +11,173 @@ import styles from "./home.module.css";
 
 const workflows = [
   {
-    index: "01",
-    context: "민원 창구 · 안내 데스크 · 매장 · 상담",
-    problem: "외국어가 달라도, 마주 보고 대화하세요.",
-    title: "1:1 대화 통역",
-    detail: "직원이 QR을 보여주면 방문객이 자기 휴대폰으로 참여합니다. 서로 자기 언어로 말하거나 입력하고, 원문과 번역을 함께 확인합니다.",
     href: "/counter",
+    title: "창구 대화",
+    titleEn: "Counter conversation",
+    context: "민원 창구 · 안내 데스크 · 상담",
+    detail: "직원이 QR 코드를 띄우면 방문객이 자기 휴대폰으로 들어옵니다. 앱 설치 없이 25개 언어로 말하거나 입력하고, 양쪽 화면에 두 언어가 함께 나옵니다.",
     action: "방문객과 대화 시작",
-    aside: "방문객과 1:1로 대화할 때",
   },
   {
-    index: "02",
-    context: "예배 · 강연 · 발표 · 회의",
-    problem: "발표를 들으며 직접 통역하고 있나요?",
-    title: "실시간 통역 보조",
-    detail: "통역자가 직접 말하는 동안 ASAD가 원문 흐름과 문맥, 표현 제안을 화면에 정리합니다. 통역을 대신 말해 주는 기능은 아닙니다.",
     href: "/live",
+    title: "실시간 통역 보조",
+    titleEn: "Live interpretation assist",
+    context: "예배 · 강연 · 회의",
+    detail: "통역사가 직접 말하는 동안 원문 흐름, 용어, 성경 구절, 표현 제안을 정리합니다. 통역을 대신 말하지는 않습니다.",
     action: "통역 보조 화면 열기",
-    aside: "설교·강연을 직접 통역할 때",
   },
   {
-    index: "03",
-    context: "실험 기능 · 실제 기기 점검 필요",
-    problem: "외국어를 한국어로 듣고 싶어요.",
-    title: "이어폰 통역 (베타)",
-    detail: "자막과 이어폰 출력을 시험하는 베타 기능입니다. 실제 사용 환경에서 성능을 확인하세요.",
     href: "/listen",
-    action: "베타 살펴보기",
-    aside: "이어폰으로 듣고 싶을 때",
+    title: "이어폰으로 듣기",
+    titleEn: "Earbud listening · beta",
+    context: "베타 · 실제 기기에서 먼저 시험",
+    detail: "외국어 발화를 한국어 자막과 이어폰 음성으로 받습니다. 현장에서 쓰기 전에 쓸 기기로 먼저 시험하세요.",
+    action: "베타 시험하기",
   },
 ] as const;
 
 const prepTools = [
-  { index: "01", href: "/prep", title: "준비 시트", detail: "설교 본문, 용어, 배경 정리" },
-  { index: "02", href: "/booth-preflight", title: "부스 사전 점검", detail: "마이크와 믹서, 입력 신호 확인" },
-  { index: "03", href: "/sessions", title: "지난 세션", detail: "통역 기록 확인과 내보내기" },
+  { href: "/prep", title: "준비 시트", detail: "설교 본문, 화자, 용어를 미리 넣어 둡니다" },
+  { href: "/booth-preflight", title: "부스 사전 점검", detail: "마이크와 믹서 입력, 신호 크기를 확인합니다" },
+  { href: "/sessions", title: "지난 세션", detail: "통역 기록을 다시 보고 내보냅니다" },
 ] as const;
 
 export function HomeScreen() {
   return (
     <div data-surface="launcher" className={styles.page}>
       <header className={styles.header}>
-        <Link href="/" aria-label="ASAD 홈" className={styles.logo}>
-          <Wordmark variant="compact" />
-          <span className={styles.logoDetail}>대화 통역 · 통역 보조</span>
-        </Link>
-        <nav className={styles.nav} aria-label="주 메뉴">
-          <a href="#counter-feature">대화 통역</a>
-          <a href="#modes">다른 기능</a>
-          <a href="#toolkit">준비 도구</a>
-          <Link href="/sessions">지난 세션</Link>
-        </nav>
-        <Link href="/counter" className={styles.headerAction}>
-          대화 시작 <ArrowIcon />
-        </Link>
+        <div className={styles.headerInner}>
+          <Link href="/" aria-label="ASAD 홈" className={styles.logo}>
+            <Wordmark variant="compact" />
+            <span className={styles.logoDetail}>{BRAND.descriptor}</span>
+          </Link>
+          <nav className={styles.nav} aria-label="주 메뉴">
+            <a href="#modes">통역 방식</a>
+            <a href="#toolkit">준비 도구</a>
+            <Link href="/sessions">지난 세션</Link>
+          </nav>
+          <Link href="/counter" className={styles.headerAction}>
+            대화 시작
+          </Link>
+        </div>
       </header>
 
       <main id="main-content" className={styles.main}>
-        <section className={styles.hero} aria-labelledby="hero-title">
-          <div className={styles.heroMain}>
-            <p className={styles.heroKicker}>외국어가 달라도, 대화는 계속되어야 하니까.</p>
-            <h1 id="hero-title" className={styles.heroTitle}>
-              <span className={styles.heroTitleLead}>{BRAND.nameLead}</span>
-              <span className={styles.heroTitleTail}>
-                {BRAND.nameTail}<span className={styles.questionMark}>?</span>
-              </span>
-            </h1>
-            <div className={styles.heroExplainer}>
-              <span className={styles.annotation}>가장 먼저</span>
-              <p>
-                <strong>방문객과 마주 보고 대화하세요.</strong><br />
-                ASAD가 두 사람의 말을 번역해 보여줍니다. 중요한 내용은 원문과 함께 확인하세요.
-              </p>
-            </div>
-            <div className={styles.heroActions}>
-              <Link href="/counter" className={styles.primaryLink}>방문객과 대화 시작 <ArrowIcon /></Link>
-              <Link href="/live" className={styles.secondaryLink}>실시간 통역 보조 <ArrowIcon /></Link>
-            </div>
-          </div>
+        <section className={styles.intro} aria-labelledby="hero-title">
+          <h1 id="hero-title" className={styles.title}>어떤 통역이 필요하세요?</h1>
+          <p className={styles.lede}>
+            ASAD는 통역을 대신하지 않습니다. 오간 말을 두 언어로 나란히 보여 주고, 이름·숫자·날짜·금액은 따로 표시해
+            사람이 한 번 더 확인하게 합니다.
+          </p>
+        </section>
 
-          <aside className={styles.heroAside} aria-label="빠른 시작">
-            <div className={styles.asideTop}>
-              <span>바로 시작하기</span>
-              <span aria-hidden="true">↘</span>
-            </div>
-            <p className={styles.asideQuestion}>지금 어떤 상황인가요?</p>
-            <ol className={styles.asideList}>
-              {workflows.map((workflow) => (
-                <li key={workflow.href}>
-                  <Link href={workflow.href} className={styles.asideItem}>
-                    <span className={styles.asideIndex}>{workflow.index}</span>
-                    <span className={styles.asideName}>{workflow.aside}</span>
-                    <ArrowIcon />
+        <div className={styles.split}>
+          <section id="modes" aria-label="통역 방식" className={styles.doors}>
+            {workflows.map((workflow, index) => (
+              <Link
+                href={workflow.href}
+                key={workflow.href}
+                className={index === 0 ? `${styles.door} ${styles.doorLead}` : styles.door}
+              >
+                <span className={styles.doorBody}>
+                  <span className={styles.doorTitle}>
+                    <span>{workflow.title}</span>
+                    <span lang="en">{workflow.titleEn}</span>
+                  </span>
+                  <span className={styles.doorDetail}>
+                    <span className={styles.doorContext}>{workflow.context}.</span> {workflow.detail}
+                  </span>
+                </span>
+                <span className={styles.doorAction}>{workflow.action}</span>
+              </Link>
+            ))}
+          </section>
+
+          <Specimen />
+        </div>
+
+        <section className={styles.toolkit} id="toolkit" aria-labelledby="toolkit-heading">
+          <h2 id="toolkit-heading" className={styles.sectionTitle}>통역 전에 준비할 것</h2>
+          <div className={styles.toolkitGrid}>
+            <ul className={styles.toolList}>
+              {prepTools.map((tool) => (
+                <li key={tool.href}>
+                  <Link href={tool.href} className={styles.tool}>
+                    <strong>{tool.title}</strong>
+                    <span>{tool.detail}</span>
                   </Link>
                 </li>
               ))}
-            </ol>
-            <p className={styles.asideFootnote}>방문객은 QR로 참여합니다. 앱 설치는 필요 없으며, 음성 또는 글로 대화할 수 있습니다.</p>
-          </aside>
-        </section>
-
-        <div className={styles.ticker} aria-label="ASAD 소개">
-          <span>“{BRAND.tagline}”</span>
-          <span className={styles.tickerEnd}>멋진 말보다, 통하는 말.</span>
-        </div>
-
-        <section className={styles.counterFeature} id="counter-feature" aria-labelledby="counter-feature-heading">
-          <div className={styles.counterFeatureIntro}>
-            <div>
-              <p className={styles.sectionNumber}>01 / 대표 기능 · 1:1 대화 통역</p>
-              <h2 id="counter-feature-heading">각자 자기 언어로,<br />같은 대화를.</h2>
-            </div>
-            <div className={styles.counterFeatureDetail}>
-              <p>창구, 안내 데스크, 매장, 상담 현장에서 서로 언어가 다를 때 사용하세요. 직원과 방문객이 각자 자신의 기기로 대화를 이어갑니다.</p>
-              <Link href="/counter" className={styles.counterFeatureAction}>방문객과 대화 시작 <ArrowIcon /></Link>
-            </div>
-          </div>
-          <ol className={styles.counterSteps} aria-label="1:1 대화 통역 시작 순서">
-            <li><span>01</span><strong>직원이 대화 시작</strong><p>직원 화면에서 언어를 확인하고 QR을 만듭니다.</p></li>
-            <li><span>02</span><strong>방문객이 QR 스캔</strong><p>방문객이 자신의 휴대폰으로 참여합니다. 앱 설치는 필요 없습니다.</p></li>
-            <li><span>03</span><strong>서로 말하거나 입력</strong><p>각자의 언어로 주고받고, 중요한 정보는 원문과 번역을 대조합니다.</p></li>
-          </ol>
-        </section>
-
-        <section className={styles.modes} id="modes" aria-labelledby="modes-heading">
-          <div className={styles.sectionIntro}>
-            <div>
-              <p className={styles.sectionNumber}>02 / 다른 사용 방법</p>
-              <h2 id="modes-heading">어떤 통역이 필요한가요?</h2>
-            </div>
-            <p>방문객과 직접 대화할 때는 대화 통역, 발표를 직접 옮길 때는 통역 보조를 선택하세요.</p>
-          </div>
-          <div className={styles.workflowList}>
-            {workflows.map((workflow) => (
-              <Link href={workflow.href} key={workflow.href} className={`${styles.workflow} ${workflow.href === "/counter" ? styles.workflowFeatured : ""}`}>
-                <span className={styles.workflowIndex}>{workflow.index}</span>
-                <div className={styles.workflowBody}>
-                  <span className={styles.workflowContext}>{workflow.context}</span>
-                  <h3>{workflow.problem}</h3>
-                  <p>{workflow.detail}</p>
-                </div>
-                <div className={styles.workflowAction}>
-                  <span>{workflow.title}</span>
-                  <span className={styles.workflowArrow}><ArrowIcon /></span>
-                  <small>{workflow.action}</small>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        <section className={styles.toolkit} id="toolkit" aria-labelledby="toolkit-heading">
-          <div className={styles.sectionIntro}>
-            <div>
-              <p className={styles.sectionNumber}>03 / 시작 전 준비</p>
-              <h2 id="toolkit-heading">시작 전에 챙길 것.</h2>
-            </div>
-            <p>실시간 통역 보조를 쓰기 전에는 내용을 준비하고, 1:1 대화 통역에서는 직원 언어를 미리 설정할 수 있습니다.</p>
-          </div>
-          <div className={styles.toolkitGrid}>
-            <div className={styles.toolList}>
-              {prepTools.map((tool) => (
-                <Link key={tool.href} href={tool.href} className={styles.tool}>
-                  <span>{tool.index}</span>
-                  <span className={styles.toolContent}><strong>{tool.title}</strong><small>{tool.detail}</small></span>
-                  <ArrowIcon />
-                </Link>
-              ))}
-            </div>
+            </ul>
             <DefaultLanguageSetting />
           </div>
         </section>
 
         <aside className={styles.caution} aria-label="사용 전 안내">
-          <span className={styles.cautionMark} aria-hidden="true">※</span>
-          <p>AI의 표현은 참고용입니다. 이름, 날짜, 숫자, 부정 표현 등 중요한 내용은 <strong>반드시 사람이 확인하세요.</strong></p>
+          <p>
+            AI가 옮긴 문장은 참고용입니다. ASAD가 상자로 표시한 값, 예를 들어{" "}
+            <span className="declared">12월 9일</span> <span className="declared">60,000원</span>{" "}
+            같은 이름·날짜·숫자·금액과 부정 표현은 <strong>반드시 사람이 확인하세요.</strong>
+          </p>
         </aside>
       </main>
 
       <footer className={styles.footer}>
-        <div><span className={styles.footerName}>ASAD<span>?</span></span><p>{BRAND.secondaryMark}</p></div>
-        <div className={styles.footerRight}>
-          <span>현장 응대 기록은 세션 동안만 임시 보관됩니다.</span>
-          <span>사람이 말하고, 사람이 최종 확인합니다.</span>
+        <div className={styles.footerInner}>
+          <div>
+            <span className={styles.footerName}>{BRAND.wordmark}</span>
+            <p>{BRAND.secondaryMark}</p>
+          </div>
+          <div className={styles.footerRight}>
+            <span>창구 대화 기록은 대화가 열려 있는 동안만 보관됩니다.</span>
+            <span>사람이 말하고, 사람이 최종 확인합니다.</span>
+          </div>
         </div>
       </footer>
     </div>
   );
 }
 
-function ArrowIcon() {
+/**
+ * One delivered message, shown the way a counter screen shows it: the staff
+ * line, the visitor's language under it, and the two values a person must
+ * check declared on their own fields. It arrives "in transit" (chevron border)
+ * and is delivered once. Under reduced motion it is shown delivered.
+ */
+function Specimen() {
+  const [delivered, setDelivered] = useState(false);
+
+  useEffect(() => {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => setDelivered(true), reduce ? 0 : 1400);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" width="20" height="20" fill="none">
-      <path d="M3.5 10h12m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <figure className={styles.specimen} aria-label="창구 대화 화면 예시">
+      <figcaption className={styles.specimenCaption}>창구 대화 화면 예시 · 실제 대화가 아닙니다</figcaption>
+      <div className={delivered ? styles.message : `${styles.message} in-transit`}>
+        <div className={styles.messageMeta}>
+          <span>직원 → 방문객</span>
+          <span className={styles.messageState}>{delivered ? "번역됨" : "번역 중"}</span>
+        </div>
+        <p className={styles.messageSource}>
+          수수료는 <span className="declared" data-declared>60,000원</span>이고,{" "}
+          <span className="declared" data-declared>12월 9일 오후 3시</span>까지 오시면 됩니다.
+        </p>
+        <p className={styles.messageTarget} lang="vi">
+          {delivered ? (
+            <>
+              Lệ phí là <span className="declared" data-declared>60.000 won</span>, vui lòng đến trước{" "}
+              <span className="declared" data-declared>15:00 ngày 9/12</span>.
+            </>
+          ) : (
+            <span className={styles.pending}>베트남어로 옮기는 중</span>
+          )}
+        </p>
+        <p className={styles.messageCheck}>확인할 값 2개: 금액, 날짜와 시간</p>
+      </div>
+    </figure>
   );
 }
 
@@ -213,9 +187,7 @@ function DefaultLanguageSetting() {
 
   return (
     <section className={styles.language} aria-labelledby="default-language-label">
-      <p className={styles.languageNote}>1:1 대화 통역 설정</p>
-      <h3 id="default-language-label">직원이 사용하는 언어</h3>
-      <p className={styles.languageHelp}>기본 언어는 여기서 미리 지정할 수 있습니다.</p>
+      <h3 id="default-language-label">창구 대화에서 직원이 쓰는 언어</h3>
       <label className={styles.languageField}>
         <span className="sr-only">기본 언어 선택</span>
         <select
@@ -226,7 +198,9 @@ function DefaultLanguageSetting() {
             <option key={language.code} value={language.code}>{language.ko} · {language.endonym}</option>
           ))}
         </select>
-        <span aria-hidden="true">⌄</span>
+        <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none">
+          <path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </label>
       <p className={styles.languageStatus}>1:1 대화 통역의 직원 언어: {selected.ko} · 발표 통역 언어는 통역 보조 화면에서 선택</p>
     </section>

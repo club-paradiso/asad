@@ -413,6 +413,8 @@
     });
   }
   function render(){
+    // Airmail band under the header while a request is in transit to the staff desk.
+    if(document.body.classList){if(state.sending)document.body.classList.add("is-sending");else document.body.classList.remove("is-sending");}
     stopTimers();
     A.clear(root);
     if (!state.data) return root.appendChild(message("화면을 준비하는 중입니다…"));

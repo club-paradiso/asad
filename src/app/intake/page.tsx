@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "방문 목적 사전 안내 · 제주출입국·외국인청 (시범)",
+  title: "방문 목적 안내 · ASAD 키오스크",
   description: "직원 창구에 연결하여 방문 목적을 선택합니다.",
   robots: { index: false, follow: false, noarchive: true },
 };

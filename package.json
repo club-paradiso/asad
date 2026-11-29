@@ -39,6 +39,7 @@
     "e2e:offline": "node scripts/e2e-offline.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/public-sans": "^5.3.0",
     "@huggingface/transformers": "4.3.2",
     "next": "^16.4.6",
     "react": "^19.3.1",

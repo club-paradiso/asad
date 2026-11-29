@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon } from "@/components/ui/icons";
 import { Mark } from "@/components/brand/Mark";
 import { findLanguage } from "@/counter/languages";
 import { sessionEndCopy } from "./session-end-copy";
@@ -17,7 +18,7 @@ export function CounterEndedScreen({ lang }: { lang?: string | null }) {
     >
       <section className="w-full max-w-md rounded-3xl border border-[var(--line)] bg-[var(--bg-raised)] p-7 text-center shadow-sm sm:p-9">
         <div className="mx-auto grid size-16 place-items-center rounded-full border border-[color-mix(in_srgb,var(--accent)_35%,var(--line))] bg-[var(--accent-dim)] text-3xl text-[var(--accent)]" aria-hidden>
-          ✓
+          <CheckIcon size={30} />
         </div>
         <h1 className="mt-5 text-2xl font-semibold text-[var(--fg)]">{copy.endedTitle}</h1>
         <p className="mt-3 text-base leading-relaxed text-[var(--fg-muted)]">{copy.endedDetail}</p>

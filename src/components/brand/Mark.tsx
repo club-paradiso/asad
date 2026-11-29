@@ -1,17 +1,22 @@
 /**
- * The mark: a question mark whose dot is a check.
+ * The mark: an airmail label.
  *
- * "정확한지는 모르겠지만, 아무튼 통했다." The glyph has to say both halves at
- * once — the hook is the doubt, the tick underneath is the outcome — so it is
- * drawn rather than typeset. A real "?" from any face puts a round dot there,
- * and swapping that dot for a ✓ is the entire idea; there is no font trick
- * that gets it and no way to guarantee the metrics of one that did.
+ * A blue tile carrying a white "A" and a red period, the period being the
+ * Club Paradiso wordmark habit and airmail red at once. Drawn as paths, not
+ * typeset, so it renders identically at 16px in a tab and 512px on a home
+ * screen, and so the PWA icons (scripts/generate-icons.mjs) can use the same
+ * path data.
  *
- * Two-colour by default (ink hook, red tick) because the tick is the payoff
- * and should be the thing that catches. `mono` collapses it to one colour for
- * places where the mark has to survive a single-ink reproduction: a favicon at
- * 16px, an embroidered patch, a fax.
+ * `mono` collapses it to currentColor for single-ink reproduction.
  */
+export const MARK_PATHS = {
+  tile: "M0 7a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7v18a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7Z",
+  letter: "M8.6 24.4 14.9 7.6h2.2l6.3 16.8M11.1 18.4h9.8",
+  periodCx: 26.1,
+  periodCy: 23.4,
+  periodR: 2.3,
+} as const;
+
 export function Mark({
   size = 24,
   mono = false,
@@ -23,7 +28,8 @@ export function Mark({
   className?: string;
   title?: string;
 }) {
-  const tick = mono ? "currentColor" : "var(--brand-red)";
+  const tile = mono ? "currentColor" : "var(--brand-airmail)";
+  const period = mono ? "var(--bg, #fff)" : "var(--brand-red)";
 
   return (
     <svg
@@ -36,24 +42,15 @@ export function Mark({
       aria-hidden={title ? undefined : true}
       fill="none"
     >
-      {/* The hook. Open at the bottom — it never closes, because the question
-          is never actually resolved; only the conversation is. */}
+      <path d={MARK_PATHS.tile} fill={tile} />
       <path
-        d="M9.5 10.6c0-3.5 2.9-6.1 6.6-6.1 3.8 0 6.5 2.4 6.5 5.8 0 2.8-1.5 4.3-3.9 5.9-2 1.3-2.7 2.3-2.7 4.1v.8"
-        stroke="currentColor"
-        strokeWidth="4.4"
-        strokeLinecap="round"
+        d={MARK_PATHS.letter}
+        stroke={mono ? "var(--bg, #fff)" : "#ffffff"}
+        strokeWidth="3.2"
+        strokeLinecap="square"
+        strokeLinejoin="miter"
       />
-      {/* The dot, replaced. Sized and placed on the dot's optical centre so
-          the mark still reads as a "?" at 16px, where the tick is barely two
-          pixels of angle. */}
-      <path
-        d="m11.9 27.1 2.7 2.6 5.5-6.2"
-        stroke={tick}
-        strokeWidth="4.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <circle cx={MARK_PATHS.periodCx} cy={MARK_PATHS.periodCy} r={MARK_PATHS.periodR} fill={period} />
     </svg>
   );
 }

@@ -1,3 +1,5 @@
+> **Superseded on 2026-11-30.** The "proof-read page" world below was replaced by the airmail world. The current system is in [`DESIGN.md`](../../DESIGN.md) at the repository root; this file is kept as history.
+
 # Design system
 
 Two surfaces, one brand, four colour roles. Everything below is defined in

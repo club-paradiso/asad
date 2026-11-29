@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T17:52:39.690207+00:00",
+  "title": "Design System: ASAD",
+  "extensions": {
+    "colorMeta": {
+      "airmail": {
+        "role": "primary",
+        "displayName": "Airmail Blue",
+        "canonical": "#1d44a6",
+        "tonalRamp": [
+          "#e8eef9",
+          "#8fb3ff",
+          "#1d44a6",
+          "#14317c"
+        ]
+      },
+      "airmail-red": {
+        "role": "secondary",
+        "displayName": "Airmail Red",
+        "canonical": "#cf2a26",
+        "tonalRamp": [
+          "#fdeceb",
+          "#ff7066",
+          "#cf2a26",
+          "#8f1d1a"
+        ]
+      },
+      "customs-green": {
+        "role": "tertiary",
+        "displayName": "Customs Green",
+        "canonical": "#1d6a45",
+        "tonalRamp": [
+          "#e9f4ee",
+          "#5fd49b",
+          "#1d6a45"
+        ]
+      },
+      "envelope": {
+        "role": "neutral",
+        "displayName": "Onion-skin Envelope",
+        "canonical": "#f2f5fb",
+        "tonalRamp": [
+          "#ffffff",
+          "#f2f5fb",
+          "#e4eaf5",
+          "#d3dcec",
+          "#a7b6d2"
+        ]
+      },
+      "night-mail": {
+        "role": "neutral",
+        "displayName": "Night Mail",
+        "canonical": "#0a1330",
+        "tonalRamp": [
+          "#0a1330",
+          "#101c42",
+          "#172557",
+          "#22316a",
+          "#354a91"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Title",
+        "purpose": "One per screen: the question or task."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "ASAD. with its period, beside the mark."
+      }
+    },
+    "shadows": [
+      {
+        "name": "selection-ring",
+        "value": "inset 0 0 0 2px #1d44a6",
+        "purpose": "Selected cell in a ruled customs grid."
+      }
+    ],
+    "motion": [
+      {
+        "name": "state",
+        "value": "160ms ease-out",
+        "purpose": "Hover and selection."
+      },
+      {
+        "name": "chevron-run",
+        "value": "1.6s linear infinite",
+        "purpose": "Optional moving band; off under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "600px"
+      },
+      {
+        "name": "tablet",
+        "value": "960px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Declared field",
+      "kind": "custom",
+      "refersTo": "declared-field",
+      "description": "A risky value boxed for a person to check.",
+      "html": "<p>수수료는 <span class=\"ds-declared\">60,000원</span>입니다.</p>",
+      "css": ".ds-declared{display:inline-flex;padding:0 .36em;margin:0 .14em;border:1.5px solid currentColor;border-radius:2px;font-weight:650;font-variant-numeric:tabular-nums;background:rgba(29,68,166,.07)}"
+    },
+    {
+      "name": "Airmail band",
+      "kind": "custom",
+      "refersTo": "header-band",
+      "description": "Status strip: a session or request in transit.",
+      "html": "<div class=\"ds-band\"></div>",
+      "css": ".ds-band{height:6px;background:repeating-linear-gradient(-45deg,#cf2a26 0 9px,#fff 9px 14px,#1d44a6 14px 23px,#fff 23px 28px)}"
+    },
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action on a screen.",
+      "html": "<button class=\"ds-btn\">QR 코드 띄우기</button>",
+      "css": ".ds-btn{background:#1d44a6;color:#fff;border:0;border-radius:2px;height:56px;padding:0 24px;font-weight:700}.ds-btn:hover{background:#14317c}"
+    }
+  ]
+}

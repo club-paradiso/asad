@@ -74,7 +74,7 @@ export function VisitorIntake({ initialCode = "" }: { initialCode?: string }) {
 
   const head = (
     <header className={styles.header}>
-      <div className={styles.brand}><Image src="/jeju-office-lockup.png" width={490} height={94} alt="제주출입국·외국인청" priority /><span>VISITOR INTAKE · 시범 운영</span></div>
+      <div className={styles.brand}><Image src="/asad-lockup.png" width={261} height={80} alt="ASAD" priority /><span>VISITOR INTAKE · 시범 운영</span></div>
       {code && <span className={styles.codeBadge}>창구 {code}</span>}
     </header>
   );

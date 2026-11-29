@@ -75,15 +75,15 @@ export function SpeechBubbles({
         opacity="0.32"
       />
 
-      {/* The overlap. Sits on the seam of the two bubbles, in brand red, and
+      {/* The overlap. Sits on the seam of the two bubbles, in customs green (delivered), and
           is the only saturated thing in the symbol — the eye should land on
           the agreement, not on either speaker. */}
       {resolved ? (
-        <circle cx="66" cy="42" r="13" fill="var(--brand-red)" />
+        <circle cx="66" cy="42" r="13" fill="var(--ok)" />
       ) : null}
       <path
         d="m59.5 42.5 4.5 4.5 9-10"
-        stroke={resolved ? "var(--bg)" : "var(--brand-red)"}
+        stroke={resolved ? "var(--bg)" : "var(--ok)"}
         strokeWidth="3.4"
         strokeLinecap="round"
         strokeLinejoin="round"

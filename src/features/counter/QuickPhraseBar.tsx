@@ -13,6 +13,7 @@
  * are the fastest thing staff can press, and hiding them behind a toggle made
  * the zero-latency path the slowest one to reach.
  */
+import { ChevronIcon } from "@/components/ui/icons";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { Participant } from "@/counter/types";
 import { phrasesFor, phraseText } from "@/counter/quick-phrases";
@@ -70,7 +71,7 @@ export function QuickPhraseBar({
         className="mx-auto flex min-h-10 w-full max-w-3xl items-center justify-between px-4 py-2 text-sm text-[var(--fg-muted)]"
       >
         <span>{strings.quickPhrases}</span>
-        <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+        <ChevronIcon open={open} />
       </button>
 
       {open && (
@@ -88,7 +89,7 @@ export function QuickPhraseBar({
                 }}
                 lang={lang}
                 className={cn(
-                  "rounded-full border border-[var(--line-strong)] bg-[var(--bg-raised)]",
+                  "rounded-md border border-[var(--line-strong)] bg-[var(--bg-raised)]",
                   "min-h-10 px-3.5 py-2 text-sm text-[var(--fg)] transition-colors",
                   "hover:border-[var(--accent)] disabled:pointer-events-none disabled:opacity-40",
                 )}

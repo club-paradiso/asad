@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   tong-yuck design tokens
+   ASAD design tokens
 
    The brief for this palette is unusual and worth stating: the reader is a
    simultaneous interpreter, sitting 30–100 cm from the screen, in a dark
@@ -16,7 +16,7 @@
      muted    — Korean. Present, checkable, never competing.
      dim      — labels and structure. Findable, never noticed.
 
-   Colour is reserved for state: amber = live/now, cyan = reference material,
+   Colour is reserved for state: airmail blue = live/now, cyan = reference material,
    red = something is wrong. Nothing is coloured to look nice.
    ========================================================================== */
 
@@ -31,73 +31,99 @@
 @custom-variant tall (@media (min-height: 481px));
 
 @theme {
-  /* One bilingual stack. IBM Plex Sans carries the Latin; Hangul falls through
-     to the system Korean faces, which are better than anything worth shipping
-     a megabyte of CJK subsets for. The order is the whole trick: a browser
-     resolves per CHARACTER, not per run. */
-  --font-sans: var(--ff-body), "Apple SD Gothic Neo", "Pretendard",
-    "Noto Sans KR", "Malgun Gothic", ui-sans-serif, system-ui, -apple-system,
-    "Segoe UI", sans-serif;
-  --font-korean: "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR",
-    "Malgun Gothic", ui-sans-serif, system-ui, sans-serif;
-  /* Wordmark, timers and standout numerals only — never running text. */
-  --font-display: var(--ff-display), ui-sans-serif, system-ui, sans-serif;
+  /* One bilingual stack. Public Sans (the US public-service forms face) carries
+     the Latin; Pretendard carries Hangul. Both are self-hosted, so a booth on
+     church wifi or a counter PC on a locked-down network never waits on a font
+     CDN. A browser resolves per CHARACTER, not per run, so the order is the
+     whole trick. */
+  --font-sans: "Public Sans Variable", "Pretendard Variable", "Pretendard",
+    "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", ui-sans-serif,
+    system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-korean: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo",
+    "Noto Sans KR", "Malgun Gothic", ui-sans-serif, system-ui, sans-serif;
+  /* Same family, heavier cut: the world has one voice, set at different sizes. */
+  --font-display: var(--font-sans);
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+
+  /* Postal forms are square-cornered. Every Tailwind radius step is pulled in
+     so the whole product shares one tight scale: fields 2px, panels 6px. */
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 6px;
+  --radius-3xl: 6px;
 }
 
 /* ==========================================================================
-   Brand layer — "Communication Error Chic"
+   Brand layer: international airmail
 
-   These four values are the identity. They do not change per surface; every
-   surface below re-expresses the working palette in terms of them, so the
-   brand is one decision rather than five.
+   A message that crosses a language border is handled the way international
+   airmail is: it is labelled in two languages, the risky contents are declared
+   on a customs form, and its transit state is visible on the outside.
 
-     ink     the thing you read, and the thing you press. Warm near-black.
-     paper   warm off-white. Not #fff — a screen that quotes a page.
-     red     the correction mark. It means "look here, this is off" and
-             nothing else: the ? of the wordmark, an error, a struck word.
-             It is deliberately NOT the button colour, so a red button in
-             this product always means something is wrong.
-     amber   live/now. Console state only — see [data-surface="live"].
+     ink        postal blue-black. What you read.
+     airmail    airmail blue. The shell and the action colour.
+     red        airmail red. Alerts, failures, and the chevron. Never a button
+                fill, so a red control always means something is wrong.
+     envelope   onion-skin airmail paper: a pale blue-white, not cream.
+     customs    the green of the CN22 customs label: connected, confirmed.
    ========================================================================== */
 :root {
-  --brand-ink: #12100e;
-  --brand-paper: #faf7f2;
-  --brand-cream: #f2ede4;
-  --brand-red: #c81e1e;
-  --brand-red-on-dark: #f05a50;
-  --brand-navy: #1b2a4a;
+  --brand-ink: #101b3a;
+  --brand-airmail: #1d44a6;
+  --brand-airmail-deep: #14317c;
+  --brand-envelope: #f2f5fb;
+  --brand-tissue: #e4eaf5;
+  --brand-red: #cf2a26;
+  --brand-red-on-dark: #ff7066;
+  --brand-customs: #1d6a45;
+  /* Retained name: older modules reference --brand-navy for reference material. */
+  --brand-navy: var(--brand-airmail-deep);
+
+  /* The airmail chevron. A STATUS device, never ornament: a session in
+     transit, a message still being translated. */
+  --chevron: repeating-linear-gradient(
+    -45deg,
+    var(--brand-red) 0 9px,
+    transparent 9px 14px,
+    var(--brand-airmail) 14px 23px,
+    transparent 23px 28px
+  );
+
+  --radius-field: 2px;
+  --radius-panel: 6px;
 }
 
 :root {
   color-scheme: dark;
 
-  --bg: #06080b;
-  --bg-raised: #0d1117;
-  --bg-overlay: #131a22;
-  --line: #1c232c;
-  --line-strong: #2b3541;
+  /* Night mail: the console palette and the default for anything not marked. */
+  --bg: #0a1330;
+  --bg-raised: #101c42;
+  --bg-overlay: #172557;
+  --line: #22316a;
+  --line-strong: #354a91;
 
-  --fg: #f4f7fa;
-  --fg-muted: #97a2b0;
-  --fg-dim: #5d6874;
+  --fg: #f2f5fc;
+  --fg-muted: #b0bcda;
+  --fg-dim: #8391b8;
 
-  --accent: #f0b429;
-  --accent-contrast: #141007;
-  --accent-dim: rgba(240, 180, 41, 0.16);
-  --info: #5ec8d8;
-  --info-dim: rgba(94, 200, 216, 0.14);
-  --ok: #4ade80;
-  --warn: #e8853b;
-  --danger: #e8635b;
+  --accent: #8fb3ff;
+  --accent-contrast: #0a1330;
+  --accent-dim: rgba(143, 179, 255, 0.16);
+  --info: #7fd3e6;
+  --info-dim: rgba(127, 211, 230, 0.14);
+  --ok: #5fd49b;
+  --warn: #f3a85c;
+  --danger: #ff7066;
 
   /* Interpreter-controlled type scale. 1 is the default reading size. */
   --font-scale: 1;
 
   /* Type scales against BOTH axes. An iPhone in landscape is 844 wide but
      only 390 tall, so width-only sizing produces 37px English in a 98px
-     region — two lines, no context, on the exact device this is built for.
-     The dvh term is what keeps the hierarchy intact on a short screen. */
+     region. The dvh term keeps the hierarchy intact on a short screen. */
   --english-size: clamp(1.5rem, min(4.4vw, 7dvh), 2.9rem);
   --korean-size: clamp(0.875rem, min(1.9vw, 3.4dvh), 1.45rem);
   --context-size: clamp(0.75rem, min(1.15vw, 2dvh), 0.95rem);
@@ -108,24 +134,26 @@
   --safe-right: env(safe-area-inset-right, 0px);
 }
 
-/* A church booth is dark; a conference room is not. Light mode exists for
-   prep and review, where the interpreter is reading rather than performing. */
+/* Unmarked pages in a light OS theme get the airmail paper. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     color-scheme: light;
-    --bg: #fbfcfd;
+    --bg: var(--brand-envelope);
     --bg-raised: #ffffff;
-    --bg-overlay: #f2f4f7;
-    --line: #e2e6ec;
-    --line-strong: #cbd2db;
-    --fg: #0d1117;
-    --fg-muted: #4d5866;
-    --fg-dim: #7c8794;
-    --accent: #a9761a;
-    --accent-contrast: #141007;
-    --accent-dim: rgba(169, 118, 26, 0.12);
-    --info: #1a7f91;
-    --info-dim: rgba(26, 127, 145, 0.1);
+    --bg-overlay: var(--brand-tissue);
+    --line: #d3dcec;
+    --line-strong: #a7b6d2;
+    --fg: var(--brand-ink);
+    --fg-muted: #3b4766;
+    --fg-dim: #56627f;
+    --accent: var(--brand-airmail);
+    --accent-contrast: #ffffff;
+    --accent-dim: rgba(29, 68, 166, 0.1);
+    --info: var(--brand-airmail-deep);
+    --info-dim: rgba(20, 49, 124, 0.08);
+    --ok: var(--brand-customs);
+    --warn: #8a5300;
+    --danger: var(--brand-red);
   }
 }
 
@@ -133,58 +161,64 @@
    a white screen in a dark auditorium is not a preference question. */
 [data-surface="live"] {
   color-scheme: dark;
-  --bg: #06080b;
-  --bg-raised: #0d1117;
-  --bg-overlay: #131a22;
-  --line: #1c232c;
-  --line-strong: #2b3541;
-  --fg: #f4f7fa;
-  --fg-muted: #97a2b0;
-  --fg-dim: #5d6874;
-  --accent: #f0b429;
-  --accent-contrast: #141007;
-  --accent-dim: rgba(240, 180, 41, 0.16);
-  --info: #5ec8d8;
-  --info-dim: rgba(94, 200, 216, 0.14);
+  --bg: #0a1330;
+  --bg-raised: #101c42;
+  --bg-overlay: #172557;
+  --line: #22316a;
+  --line-strong: #354a91;
+  --fg: #f2f5fc;
+  --fg-muted: #b0bcda;
+  --fg-dim: #8391b8;
+  --accent: #8fb3ff;
+  --accent-contrast: #0a1330;
+  --accent-dim: rgba(143, 179, 255, 0.16);
+  --info: #7fd3e6;
+  --info-dim: rgba(127, 211, 230, 0.14);
+  --ok: #5fd49b;
+  --warn: #f3a85c;
+  --danger: #ff7066;
 }
 
-/* Paper — every surface that is not the live console.
-   Launcher, prep, review, counter host. The interpreter is reading and
-   deciding here, not performing, so it is light in any OS theme: these
-   screens get used in a lit office and a bright church foyer, and a dark
-   launcher next to a dark console made the whole product feel like one
-   long night shift.
-
-   The action colour is ink, not the brand red. A near-black button is
-   unmistakably the primary thing on a warm page, reads at any size, and
-   leaves red free to mean "correction" — which is the entire brand idea. */
+/* Airmail paper: every surface that is not the live console.
+   Launcher, prep, review, counter host and guest. Light in any OS theme:
+   these screens are used in a lit office, at a bright counter, and in a
+   church foyer. The action colour is airmail blue, and red stays free to
+   mean "this went wrong". */
 [data-surface="launcher"] {
   color-scheme: light;
-  --bg: var(--brand-paper);
+  --bg: var(--brand-envelope);
   --bg-raised: #ffffff;
-  --bg-overlay: var(--brand-cream);
-  --line: #e4ddd1;
-  --line-strong: #cbc2b3;
+  --bg-overlay: var(--brand-tissue);
+  --line: #d3dcec;
+  --line-strong: #a7b6d2;
   --fg: var(--brand-ink);
-  --fg-muted: #4a4540;
-  --fg-dim: #6b655e;
-  /* `accent` is the ACTION role. On paper that is ink. */
-  --accent: var(--brand-ink);
-  --accent-contrast: var(--brand-paper);
-  --accent-dim: rgba(18, 16, 14, 0.06);
-  --info: var(--brand-navy);
-  --info-dim: rgba(27, 42, 74, 0.07);
-  --ok: #1c7a4f;
-  --warn: #96601a;
+  --fg-muted: #3b4766;
+  --fg-dim: #56627f;
+  --accent: var(--brand-airmail);
+  --accent-contrast: #ffffff;
+  --accent-dim: rgba(29, 68, 166, 0.09);
+  --info: var(--brand-airmail-deep);
+  --info-dim: rgba(20, 49, 124, 0.07);
+  --ok: var(--brand-customs);
+  --warn: #8a5300;
   --danger: var(--brand-red);
   background: var(--bg);
-  /* `color` as well as `background`, and this is not decorative.
-     `body` resolves `color: var(--fg)` against the ROOT tokens, and this
-     surface only rebinds --fg for its own subtree — so every element that
-     merely INHERITS its colour (the wordmark, the readiness headings) kept
-     the dark theme's near-white and rendered invisible on this
-     background. Restating it here re-resolves the inherited colour. */
+  /* `color` as well as `background`: body resolves `color: var(--fg)` against
+     the ROOT tokens, and this surface only rebinds --fg for its subtree, so
+     anything that merely inherits its colour would keep the dark theme's
+     near-white. Restating it here re-resolves the inherited colour. */
   color: var(--fg);
+}
+
+/* --- Browser surfaces: they carry the world too ------------------------- */
+::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: inherit;
+}
+
+input,
+textarea {
+  caret-color: var(--accent);
 }
 
 html,
@@ -199,6 +233,14 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   overscroll-behavior: none;
+  font-feature-settings: "tnum" 0;
+}
+
+/* Every number a person has to check is set in tabular figures. */
+time,
+.tabular,
+[data-declared] {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Korean needs its own stack; the Latin stack renders it with the wrong
@@ -230,19 +272,18 @@ body {
   line-height: 1.4;
 }
 
-/* Wordmark, timers, standout numerals. Never running text — Bricolage's
-   personality is an asset at 40px and a distraction at 14. */
+/* Wordmark, timers, standout numerals. */
 .type-display {
   font-family: var(--font-display);
-  font-weight: 700;
-  letter-spacing: -0.032em;
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
 }
 
 .type-label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
+  letter-spacing: 0;
   color: var(--fg-dim);
 }
 
@@ -456,59 +497,118 @@ select:focus-visible,
   animation: chunk-in 140ms ease-out;
 }
 
-/* --- Brand expression ----------------------------------------------------
+/* --- Airmail devices ----------------------------------------------------
 
-   The rule that keeps this from becoming decoration: these classes are only
-   allowed on brand surfaces — wordmark, hero, empty, success, onboarding.
-   None of them may appear inside a live reading area or a form the user is
-   trying to complete. If a device makes a task harder it comes out, and the
-   concept survives that just fine.
+   Four devices, each with one job. None of them is decoration; if one stops
+   carrying meaning on a screen, it comes off that screen.
+
+     .airmail-band     a session or screen that is "in transit" (live, open
+                       counter session). Full-width, never a side bar.
+     .in-transit       a message still being translated: a chevron border
+                       around the whole message, removed on delivery.
+     .declared         a risky value (time, date, money, name, number) set on
+                       a customs-form field so a person checks it.
+     .label-pair       a primary line and its other-language line, the way an
+                       airmail label prints "Par avion / By air mail".
    ------------------------------------------------------------------------- */
 
-/* The wordmark's second line. Tighter and heavier than the first, because
-   "된거아닌가요?" is the half of the name that carries the shrug. */
+.airmail-band {
+  height: 6px;
+  background: var(--chevron), #ffffff;
+  background-size: 28px 28px, auto;
+  /* A thin white rule above and below, as on a real airmail border. */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* The console counts every vertical pixel: a thinner band there. */
+[data-surface="live"] .airmail-band {
+  height: 4px;
+}
+
+.airmail-band[data-state="idle"] {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.airmail-band[data-state="error"] {
+  background: var(--brand-red);
+}
+
+@keyframes chevron-run {
+  to {
+    background-position: 28px 0, 0 0;
+  }
+}
+
+.airmail-band[data-state="moving"] {
+  animation: chevron-run 1.6s linear infinite;
+}
+
+.in-transit {
+  position: relative;
+  border: 3px solid transparent !important;
+  background:
+    linear-gradient(var(--bg-raised), var(--bg-raised)) padding-box,
+    var(--chevron) border-box,
+    #ffffff border-box;
+  background-size: auto, 28px 28px, auto;
+}
+
+.declared {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35em;
+  padding: 0 0.36em 0.04em;
+  margin-inline: 0.14em;
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius-field);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.label-pair {
+  display: grid;
+  gap: 0.15em;
+}
+
+.label-pair > :last-child {
+  color: var(--fg-dim);
+  font-size: 0.86em;
+  font-weight: 450;
+}
+
+/* The wordmark: "ASAD." in the heaviest cut, period included. */
 .brand-wordmark {
   font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.045em;
-  line-height: 0.94;
-  /* The name is 15 unspaced Hangul syllables. Korean must break between
-     syllables, never inside one, and `keep-all` alone will not wrap a run
-     with no spaces in it — `anywhere` is what lets the two-line lockup
-     hold its shape at 320px without a mid-syllable hyphen. */
+  font-weight: 820;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 
-/* The upper line: same family, deliberately narrower and quieter, so the
-   lockup reads as a sentence that starts hedging and ends shrugging. */
 .brand-wordmark-lead {
   font-weight: 500;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   color: var(--fg-muted);
 }
 
-/* The one typographic interruption the brand gets. A caption/timecode voice
-   borrowed from subtitles — used for section labels and annotations, never
-   for anything the user has to read at speed. */
+/* Section and field captions: the small print of a customs form. Sentence
+   case, never tracked-out capitals. */
 .brand-caption {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  font-weight: 500;
-  /* 0.02em, not the 0.08em a Latin caption would take. CSS cannot track by
-     script, and Hangul syllables are already generously side-beared — Latin
-     letter-spacing on "무엇을 하시나요" opens visible holes between the
-     syllables and reads as broken kerning. The mono face and the size carry
-     the caption voice on their own. */
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0;
   color: var(--fg-dim);
   font-variant-numeric: tabular-nums;
 }
 
-/* A correction mark: struck text with the replacement following it. This is
-   the brand's core gesture — the wrong word is still legible under the line,
-   because being understood anyway is the whole point. */
+/* Struck text with its replacement following: kept for name corrections. */
 .brand-struck {
   text-decoration: line-through;
   text-decoration-color: var(--brand-red);
@@ -516,46 +616,27 @@ select:focus-visible,
   color: var(--fg-dim);
 }
 
-/* An annotation underline — the wobble of a pen, not a border. Drawn as a
-   background so it sits under descenders instead of clipping them. */
 .brand-underline {
-  background-image: linear-gradient(
-    to right,
-    var(--brand-red) 0,
-    var(--brand-red) 100%
-  );
-  background-repeat: no-repeat;
-  background-position: 0 calc(100% - 0.06em);
-  background-size: 100% 2px;
-  padding-bottom: 0.08em;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
 }
 
-/* Deliberate misalignment, used exactly once per screen at most: the nudge
-   that makes a heading look mistyped until you notice it is consistent.
-   Capped at 3px — beyond that it stops reading as intent and starts reading
-   as a broken layout. */
+/* Retired device: kept as a no-op so old markup does not tilt. */
 .brand-nudge {
-  transform: translateY(-2px) rotate(-0.6deg);
   display: inline-block;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .brand-nudge {
-    transform: none;
-  }
-}
-
-/* On the console the brand red has to clear a near-black background, which
-   #c81e1e does not. Nothing else about the console palette changes. */
 [data-surface="live"] {
   --brand-red: var(--brand-red-on-dark);
 }
 
-/* The ? → ✓ resolve. Fires once, on a success, and never loops. */
+/* A delivery confirmation: fires once, on success, never loops. */
 @keyframes mark-resolve {
   from {
     opacity: 0;
-    transform: scale(0.8);
+    transform: scale(0.85);
   }
   to {
     opacity: 1;
@@ -564,5 +645,53 @@ select:focus-visible,
 }
 
 .mark-resolve {
-  animation: mark-resolve 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  animation: mark-resolve 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .airmail-band[data-state="moving"] {
+    animation: none;
+  }
+}
+
+/* A customs grid: cells share hairlines instead of floating as cards.
+   Put on the grid container; its direct children are the cells. */
+.ruled-grid {
+  gap: 0;
+  border-top: 1px solid var(--line-strong);
+  border-left: 1px solid var(--line-strong);
+}
+
+/* Each cell draws its own right and bottom rule, so a short last row leaves
+   empty space empty instead of filling it with the rule colour. */
+.ruled-grid > * {
+  border: 0 !important;
+  border-right: 1px solid var(--line-strong) !important;
+  border-bottom: 1px solid var(--line-strong) !important;
+  border-radius: 0 !important;
+}
+
+/* A disclosure drawn as a chevron, not the browser's triangle glyph. */
+summary.disclosure {
+  list-style: none;
+}
+
+summary.disclosure::-webkit-details-marker {
+  display: none;
+}
+
+summary.disclosure::before {
+  content: "";
+  display: inline-block;
+  width: 0.45em;
+  height: 0.45em;
+  margin: 0 0.55em 0.1em 0.1em;
+  border-right: 1.8px solid currentColor;
+  border-bottom: 1.8px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 160ms ease-out;
+}
+
+details[open] > summary.disclosure::before {
+  transform: rotate(45deg);
 }

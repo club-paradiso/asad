@@ -106,7 +106,7 @@
     pad.className="keypad";
     ["1","2","3","4","5","6","7","8","9","clear","0","erase"].forEach(function(key){
       var button=doc.createElement("button");
-      button.type="button";button.className="btn key";button.disabled=disabled;
+      button.type="button";button.className=key==="clear"?"btn key keyClear":"btn key";button.disabled=disabled;
       button.textContent=key==="erase"?"⌫":key==="clear"?labels[5]:key;
       if(key==="erase")button.setAttribute("aria-label",labels[8]);
       button.onclick=function(){press(key);};

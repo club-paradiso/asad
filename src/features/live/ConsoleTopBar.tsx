@@ -20,6 +20,7 @@
  * Interactive controls still keep a 44px touch target; shaving eight pixels off
  * a button is not worth missed taps in the middle of a sentence.
  */
+import { AirmailBand } from "@/components/brand/AirmailBand";
 import type { ConnectionState, ContextMode, SubsystemHealth } from "@/types";
 import { Button, StatusDot } from "@/components/ui/primitives";
 import type { AiState } from "./AiStatus";
@@ -292,8 +293,15 @@ export function ConsoleTopBar({
       ? `${shortTag(sourceLanguage)} → ${shortTag(targetLanguage)}`
       : null;
 
+  const band =
+    status.state === "live"
+      ? "live"
+      : status.state === "error" || status.state === "offline"
+        ? "error"
+        : "idle";
+
   return (
-    <header className="flex h-11 shrink-0 items-center gap-2 border-b border-[var(--line)] bg-[var(--bg-raised)] pl-3 pr-1 text-[0.7rem] sm:pl-4 tall:h-12 tall:text-[0.75rem]">
+    <header className="relative flex h-11 shrink-0 items-center gap-2 border-b border-[var(--line)] bg-[var(--bg-raised)] pl-3 pr-1 text-[0.7rem] sm:pl-4 tall:h-12 tall:text-[0.75rem]">
       {/* One live region, announced only when the reading changes. A partial
           transcript must never reach a screen reader token by token, so nothing
           that updates continuously lives in here. */}
@@ -390,6 +398,12 @@ export function ConsoleTopBar({
       >
         End
       </Button>
+      {/* Airmail band along the bottom edge: coloured while the session is
+          live, grey while it is connecting or paused, red when it has
+          stopped. Positioned inside the header so the console's fixed grid
+          rows are untouched. The same state is in the status text, so the
+          band is hidden from assistive tech. */}
+      <AirmailBand state={band} className="pointer-events-none absolute inset-x-0 bottom-0" />
     </header>
   );
 }

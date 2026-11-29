@@ -16,7 +16,7 @@
   var BOOKING={yes:"예약함",no:"예약 안 함",unsure:"모름"};
   var BOOKING_LIST={yes:"예약함",no:"예약 안 함",unsure:"예약 모름"};
   // One fixed color per counter so desks (and their requests) are told apart at a glance.
-  var COUNTER_COLORS=["#087d70","#2456c4","#7b3fc1","#b4520e","#b02f6e","#3d7a1d"];
+  var COUNTER_COLORS=["#1d44a6","#1d6a45","#9a5b00","#0e6e7e","#a1255b","#3b4766"];
   function counterColor(n){ if(!Number(n))return "#3f5f62"; return COUNTER_COLORS[(Number(n)-1+COUNTER_COLORS.length)%COUNTER_COLORS.length]; }
   function counterChip(n,cls){
     var chip=A.el("span",Number(n)?n+"번 창구":"창구",cls||"counterChip");
@@ -311,7 +311,7 @@
     else if(live.step==="review")status=live.booking?"보내기 직전":"예약 여부 고르는 중";
     else status="요청 받음"+(live.seq?" #"+live.seq:"");
     var head=A.el("div",null,"mirrorHead");
-    A.add(head,A.el("span","민원인 화면","mirrorLabel"),
+    A.add(head,
       live?A.el("span",clock(live.updatedAt),"mirrorTime"):null);
     var h=A.el("h2",status,"mirrorStatus"+(live && live.step==="sent"?" is-sent":""));
     var hasLang=!!(live && live.language);

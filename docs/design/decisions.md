@@ -1,3 +1,5 @@
+> **Note (2026-11-30):** D2 (ink as the action colour) is superseded by the airmail redesign: airmail blue is now the action colour and red still never fills a button. See [`DESIGN.md`](../../DESIGN.md).
+
 # Design decisions
 
 Only the ones with a real alternative. Each says what was rejected and why, so

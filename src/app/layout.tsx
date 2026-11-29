@@ -1,37 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, IBM_Plex_Sans } from "next/font/google";
+import "@fontsource-variable/public-sans";
 import "./globals.css";
 import "./public-ui.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { BRAND, BRAND_TITLE } from "@/lib/brand";
 
 /**
- * Two faces, self-hosted.
+ * Fonts are self-hosted and never fetched from a CDN at runtime: a booth on
+ * church wifi or a counter PC on a locked-down network cannot wait on one.
  *
- * `next/font` downloads these at BUILD time and serves them from this origin,
- * which is the point: a booth on church wifi cannot afford a blocking request
- * to fonts.gstatic.com ninety seconds before a service, and the service worker
- * can only cache what this origin serves.
- *
- * Latin only, deliberately. Hangul stays on the system stack below — Apple SD
- * Gothic Neo and Pretendard are better Korean faces than anything worth
- * shipping a megabyte for, and the original metrics tuning was done against
- * them.
+ *  - Public Sans (Latin, Vietnamese, Latin-ext) is bundled from
+ *    @fontsource-variable/public-sans, imported above.
+ *  - Pretendard Variable (Hangul) is served from /fonts/pretendard as a
+ *    dynamic subset: the browser downloads only the unicode ranges a page
+ *    actually uses, so a Korean screen pays for a few hundred kilobytes, not
+ *    the whole face.
  */
-const display = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["500", "700", "800"],
-  variable: "--ff-display",
-  display: "swap",
-});
-
-const body = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  variable: "--ff-body",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
   metadataBase: new URL("https://asad-what.vercel.app"),
   title: BRAND_TITLE,
@@ -75,12 +59,18 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#12100e",
+  themeColor: "#1d44a6",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable}`}>
+    <html lang="en">
+      <head>
+        {/* eslint-disable-next-line @next/next/no-css-tags -- a static,
+            same-origin font stylesheet; it must not be bundled because its
+            92 unicode-range files are fetched only when a glyph needs them. */}
+        <link rel="stylesheet" href="/fonts/pretendard/pretendardvariable-dynamic-subset.css" />
+      </head>
       <body className="min-h-[100dvh] antialiased">
         {children}
         <ServiceWorker />

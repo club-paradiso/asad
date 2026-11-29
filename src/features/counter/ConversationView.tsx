@@ -11,6 +11,7 @@
  * do that when one phone shows one language. It costs vertical space and is
  * worth every pixel.
  */
+import { CloseIcon } from "@/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import type { Participant, RiskSpan } from "@/counter/types";
 import { findLanguage } from "@/counter/languages";
@@ -125,7 +126,8 @@ function withRisksHighlighted(
         <mark
           key={index}
           title={checkLabel}
-          className="rounded bg-[var(--accent-dim)] px-1 font-semibold text-[var(--accent)] decoration-clone"
+          data-declared
+          className="declared bg-transparent text-inherit"
         >
           {/* A highlighted span is very often exactly the thing that reorders:
               a status code, a date, an office number. */}
@@ -255,12 +257,13 @@ export function ConversationView({
                 data-status={message.status}
                 aria-busy={pending || undefined}
                 className={cn(
-                  "max-w-[88%] rounded-2xl border px-3.5 py-2.5 sm:max-w-[78%]",
+                  "max-w-[88%] rounded-[var(--radius-panel)] border-[1.5px] px-4 py-3 sm:max-w-[78%]",
                   mine
-                    ? "border-[color-mix(in_srgb,var(--accent)_35%,transparent)] bg-[var(--accent-dim)]"
-                    : "border-[var(--line)] bg-[var(--bg-raised)]",
-                  failed && "border-[color-mix(in_srgb,var(--danger)_50%,transparent)]",
-                  pending && "border-dashed",
+                    ? "border-[color-mix(in_srgb,var(--accent)_40%,var(--line))] bg-[color-mix(in_srgb,var(--accent)_6%,var(--bg-raised))]"
+                    : "border-[var(--line-strong)] bg-[var(--bg-raised)]",
+                  failed && "border-2 border-[var(--danger)]",
+                  // Airmail in transit: a chevron border until the translation is delivered.
+                  pending && "in-transit",
                   correctedIds.has(message.id) && "opacity-60",
                 )}
                 dir={
@@ -462,7 +465,7 @@ export function ConversationView({
                       title={actions.discard}
                       className="grid min-h-9 min-w-9 place-items-center rounded border border-[var(--line-strong)] text-base leading-none hover:text-[var(--fg)]"
                     >
-                      <span aria-hidden>×</span>
+                      <CloseIcon />
                     </button>
                   )}
                 </div>
