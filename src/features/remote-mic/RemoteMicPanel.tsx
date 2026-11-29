@@ -389,7 +389,8 @@ export function RemoteMicPanel({
 
 function Check({ ok, label }: { ok: boolean; label: string }) {
   return (
-    <li className="flex gap-2">
+    <li className="flex gap-2" data-ok={ok ? "true" : "false"}>
+      <span className="sr-only">{ok ? "완료: " : "대기: "}</span>
       <span aria-hidden className={ok ? "text-[var(--ok)]" : "text-[var(--fg-dim)]"}>
         {ok ? <CheckIcon /> : <span className="inline-block size-[0.8em] rounded-full border-[1.5px] border-current align-[-0.05em]" />}
       </span>

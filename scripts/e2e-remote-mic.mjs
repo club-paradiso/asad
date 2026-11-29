@@ -306,8 +306,11 @@ Object.assign(metrics, {
   candidateType: stats?.localCandidateType ?? null,
 });
 const preflightOk = await until(async () => {
-  const text = await desk.page.getByLabel("원격 마이크 점검").innerText();
-  return /✓\s*1\./.test(text) && /✓\s*2\./.test(text) && /✓\s*3\./.test(text) ? text : null;
+  // Each check row carries data-ok (the tick is a drawn icon, not a glyph).
+  const panel = desk.page.getByLabel("원격 마이크 점검");
+  const done = await panel.locator('li[data-ok="true"]').allInnerTexts();
+  const text = done.join(" | ");
+  return ["1.", "2.", "3."].every((n) => done.some((row) => row.includes(n))) ? text : null;
 }, 15_000);
 check("preflight separates pairing, samples and usable level (all verified)", !!preflightOk);
 await desk.page.getByText("5. 올바른 소리입니다.").click();
