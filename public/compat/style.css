@@ -241,3 +241,7 @@ body.is-sending .site-head{border-bottom:0;padding-bottom:21px;background-image:
 .site-head small{color:#56627f;font-weight:600}
 .site-head div{text-align:right}
 @media(max-width:560px){.site-head img{height:32px;width:auto}.site-head div{text-align:left}}
+/* Keep all 15 languages on the first screen of a portrait iPad. */
+.grid.langGrid .tile,.langGrid .tile{min-height:72px}
+@media(min-width:900px){.langGrid .tile{min-height:74px}}
+@media(max-width:560px){.langGrid .tile{min-height:60px}}
