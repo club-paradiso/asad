@@ -35,7 +35,7 @@ jobs:
           if(Object.keys(d.locales).length!==12||Object.values(d.locales).some(x=>x.services.length!==20||x.services.some(v=>!v)||!x.kiosk))process.exit(1);
           NODE
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: apps/visitor-intake
       - id: deployment
