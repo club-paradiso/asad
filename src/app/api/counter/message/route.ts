@@ -5,13 +5,13 @@
  * with its translation, or stored as `failed`. The backing session store may be
  * shared Redis, so every read/write is awaited and atomic at the store layer.
  *
- * Quick phrases short-circuit the model entirely.
+ * Quick phrases with both labels short-circuit the model entirely.
  */
 import { NextResponse } from "next/server";
 import { counterMessageSchema } from "@/lib/schema";
 import { appendMessage, counterStore, sourceLangFor, targetLangFor } from "@/counter/store";
 import { normaliseCode } from "@/counter/codes";
-import { resolveQuickPhrase } from "@/counter/quick-phrases";
+import { phrasesFor, phraseText, resolveQuickPhrase } from "@/counter/quick-phrases";
 import { detectRisks } from "@/counter/risks";
 import { extractCriticalValues } from "@/counter/integrity";
 import { assessTranslation, semanticChecksEnabled } from "@/counter/admin/assess";
@@ -197,6 +197,11 @@ export async function POST(request: Request) {
   };
 
   if (source === "quick-phrase") {
+    const phrase = phrasesFor(from).find((item) => item.id === text);
+    const label = phrase && phraseText(phrase, originalLang);
+    if (!label) {
+      return NextResponse.json({ error: "Invalid quick phrase." }, { status: 400 });
+    }
     const resolved = resolveQuickPhrase(text, originalLang, targetLang);
     if (resolved) {
       const message: Omit<CounterMessage, "seq"> = {
@@ -223,6 +228,9 @@ export async function POST(request: Request) {
         duplicate: persisted.duplicate,
       });
     }
+    // Only the source label exists. Translate the words the sender saw,
+    // never the transport ID (e.g. "show-id").
+    text = label;
   }
 
   if (source === "confirm") {
@@ -314,7 +322,7 @@ export async function POST(request: Request) {
   const base = {
     id: nextId(),
     from,
-    source,
+    source: source === "quick-phrase" ? "text" as const : source,
     clientRequestId,
     originalText: text,
     originalLang,

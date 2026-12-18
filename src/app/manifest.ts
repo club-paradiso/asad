@@ -8,6 +8,12 @@ export default function manifest(): MetadataRoute.Manifest {
     description: BRAND.description,
     start_url: "/",
     scope: "/",
+    shortcuts: [
+      { name: "한마디 특급", url: "/#express" },
+      { name: "창구 대화", url: "/counter" },
+      { name: "실시간 통역 보조", url: "/live" },
+      { name: "이어폰으로 듣기", url: "/listen" },
+    ],
     display: "standalone",
     // Ink, not the console's near-black. The first screen a launched PWA
     // shows is the paper launcher, and the splash/chrome should belong to the

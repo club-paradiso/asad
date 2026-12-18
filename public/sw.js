@@ -1,4 +1,4 @@
-const CACHE = "tong-yuck-shell-v3";
+const CACHE = "tong-yuck-shell-v4";
 const OFFLINE = "asad-offline-shell-v2";
 const READY = "/offline-v2/shell-ready";
 const SHELL = ["/", "/live", "/prep", "/sessions", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
@@ -9,11 +9,30 @@ const RUNTIME = new Set([
   "/offline-v2/ort-wasm-simd-threaded.jsep.wasm",
   "/offline-v2/ko-check.wav",
 ]);
-const asset = (path) => RUNTIME.has(path) || /^\/_next\/static\/[\w./-]+$/.test(path);
+const asset = (path) => RUNTIME.has(path) || /^\/_next\/static\/[\w./~-]+$/.test(path);
+
+// The first visit loads JS before the worker takes control. Cache the home
+// document's own hashed assets during install so Express can reopen offline.
+// Never fetch API responses, visitor routes, or the optional speech runtime.
+async function prepareLauncher(cache) {
+  const page = await fetch("/", { redirect: "error", cache: "reload" });
+  if (!page.ok || !page.headers.get("content-type")?.startsWith("text/html")) return;
+  const markup = await page.clone().text();
+  const assets = new Set();
+  for (const match of markup.matchAll(/(?:src|href)="(\/_next\/static\/[\w./~-]+\.(?:css|js))(?:\?[^"]*)?"/g)) {
+    assets.add(match[1]);
+  }
+  if (![...assets].some((path) => path.endsWith(".js"))) return;
+  await cache.addAll([...assets]);
+  await cache.put("/", page);
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE)
-    .then((cache) => Promise.allSettled(SHELL.map((url) => cache.add(url))))
+    .then((cache) => Promise.allSettled([
+      prepareLauncher(cache),
+      ...SHELL.filter((url) => url !== "/").map((url) => cache.add(url)),
+    ]))
     .then(() => self.skipWaiting()));
 });
 
@@ -107,7 +126,9 @@ self.addEventListener("fetch", (event) => {
     const offline = await prepared.match(url.pathname);
     if (offline) return offline;
     const shell = await caches.open(CACHE);
-    const cached = await shell.match(request);
+    // Vercel can append a deployment query to content-hashed chunks.
+    const cached = await shell.match(request) ?? (url.pathname.startsWith("/_next/static/")
+      ? await shell.match(url.pathname) : undefined);
     if (cached) return cached;
     const response = await fetch(request);
     if (response.ok && response.type === "basic" && !RUNTIME.has(url.pathname)) {

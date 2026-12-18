@@ -40,3 +40,8 @@ tools/audio-probe/audio-probe
 /public/offline-v1/ort-wasm-*
 
 /public/offline-v1/TRANSFORMERS-LICENSE.txt
+
+/public/offline-v2/transformers.min.js
+/public/offline-v2/ort-wasm-*
+/public/offline-v2/ko-check.wav
+/public/offline-v2/TRANSFORMERS-LICENSE.txt

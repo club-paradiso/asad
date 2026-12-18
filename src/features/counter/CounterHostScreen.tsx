@@ -12,7 +12,7 @@
  */
 import { CheckIcon } from "@/components/ui/icons";
 import { AirmailBand } from "@/components/brand/AirmailBand";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { COUNTER_LANGUAGES, findLanguage } from "@/counter/languages";
@@ -532,9 +532,12 @@ function SetupScreen({
   accessPrompt?: ReactNode;
 }) {
   const disclosure = useCounterDisclosure();
-  const languages = useMemo(
-    () => [...COUNTER_LANGUAGES].sort((a, b) => rank(a.code) - rank(b.code)),
-    [],
+  const [expanded, setExpanded] = useState(false);
+  // Keep the saved choice visible even if it isn't one of the common three.
+  const common = ["ko-KR", "en-US", "zh-CN"];
+  const visible = [...common, common.includes(hostLang) ? "ja-JP" : hostLang];
+  const languages = expanded ? COUNTER_LANGUAGES : COUNTER_LANGUAGES.filter(
+    ({ code }) => visible.includes(code),
   );
 
   if (configured && !editing) {
@@ -583,6 +586,7 @@ function SetupScreen({
           {starting ? "준비 중…" : "새 민원 시작"}
         </button>
 
+        <ExpressLink />
         <footer className="mt-auto flex items-center justify-between pt-4 text-xs text-[var(--fg-dim)]">
           <Link href="/" className="hover:text-[var(--fg)]">
             ← 모드 선택
@@ -603,8 +607,15 @@ function SetupScreen({
       />
 
       <section className="flex flex-col gap-3">
-        <Label>1 · 직원 언어</Label>
-        <div className="ruled-grid grid grid-cols-2 sm:grid-cols-3">
+        <div className="flex items-center justify-between">
+          <Label>1 · 직원 언어</Label>
+          <button type="button" aria-expanded={expanded} aria-controls="staff-languages"
+            className="min-h-11 px-2 text-sm font-semibold text-[var(--accent)]"
+            onClick={() => setExpanded(!expanded)}>
+            {expanded ? "접기" : "전체 언어 보기"}
+          </button>
+        </div>
+        <div id="staff-languages" className="ruled-grid grid grid-cols-2 sm:grid-cols-4">
           {languages.map((language) => {
             const selected = language.code === hostLang;
             return (
@@ -685,6 +696,7 @@ function SetupScreen({
         {starting ? "준비 중…" : "QR 코드 띄우기"}
       </button>
 
+      <ExpressLink />
       <footer className="mt-auto flex items-center justify-between pt-4 text-xs text-[var(--fg-dim)]">
         <Link href="/" className="hover:text-[var(--fg)]">
           ← 모드 선택
@@ -754,8 +766,10 @@ function AccessKeyPrompt({ onUnlocked }: { onUnlocked: () => void }) {
   );
 }
 
-const rank = (code: string): number => {
-  if (code === "ko-KR") return 0;
-  if (code === "en-US") return 1;
-  return 2;
-};
+function ExpressLink() {
+  return (
+    <Link href="/#express" className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-[var(--accent)] underline underline-offset-4">
+      QR 없이 한 화면으로 대화하기 · 한마디 특급
+    </Link>
+  );
+}
