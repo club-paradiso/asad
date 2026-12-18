@@ -18,6 +18,7 @@ export function PhraseDesk() {
   const [prompt, setPrompt] = useState(initial);
   const [answer, setAnswer] = useState<string | null>(null);
   const [flipped, setFlipped] = useState(false);
+  const present = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const language = languages.find((item) => item.code === code)!;
   const direction = language.rtl ? "rtl" : "ltr";
@@ -25,8 +26,8 @@ export function PhraseDesk() {
 
   return (
     <section className={`gu-panel ${styles.desk}`} id="express" aria-labelledby="express-title">
-      <DeskTitle desk="express"><h1 id="express-title">한마디 특급</h1></DeskTitle>
-      <p className={styles.hint}>문장을 골라 상대방에게 화면을 보여주세요.</p>
+      <DeskTitle desk="express"><h1 id="express-title">한 화면으로 대화하기</h1></DeskTitle>
+      <p className={styles.hint}>인터넷 없이도 돼요. 아래에서 질문을 골라 보여주세요.</p>
       <label>
         <span>상대방 언어</span><span aria-hidden="true" className="float-right">{languages.length}개 언어</span>
         <select aria-label="상대방 언어" value={code} onChange={(event) => setCode(event.target.value)}>
@@ -40,13 +41,19 @@ export function PhraseDesk() {
         </select>
       </label>
       <p className={styles.preview} lang={code} dir={direction} aria-live="polite">{prompt.text[code]}</p>
-      <button className={`gu-action ${styles.present}`} type="button" onClick={() => {
+      <button ref={present} className={`gu-action ${styles.present}`} type="button" onClick={() => {
         setAnswer(null);
         setFlipped(false);
         dialog.current?.showModal();
+        dialog.current?.querySelector("[data-flipped]")?.scrollTo?.(0, 0);
       }}>크게 보여주고 답 받기</button>
 
-      <dialog ref={dialog} className={styles.sheet} aria-label="한마디 특급" onClose={() => setAnswer(null)}>
+      <div className={styles.shortcuts} role="group" aria-label="자주 쓰는 질문">
+        {([["appointment", "예약"], ["show-id", "신분증"], ["wait-moment", "대기"], ["write-it", "작성"]] as const)
+          .map(([id, label]) => <button key={id} type="button" aria-pressed={prompt.id === id}
+            onClick={() => setPrompt(prompts.find(item => item.id === id)!)}>{label}</button>)}
+      </div>
+      <dialog ref={dialog} className={styles.sheet} aria-label="한마디 특급" onClose={() => { setAnswer(null); present.current?.focus(); }}>
         <div className={styles.frame}>
           <div className={styles.controls}>
             <button type="button" onClick={() => dialog.current?.close()}><CloseIcon /> 닫기</button>
@@ -58,7 +65,7 @@ export function PhraseDesk() {
               <div className={styles.answers}>
                 {replies.map((item) => (
                   <button type="button" key={item.id} aria-pressed={item.id === answer}
-                    onClick={() => setAnswer(item.id === answer ? null : item.id)}>
+                    onClick={() => setAnswer(item.id)}>
                     {item.text[code]}
                   </button>
                 ))}

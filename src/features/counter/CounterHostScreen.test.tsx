@@ -190,3 +190,23 @@ describe("Counter Mode, staff side, on a private deployment", () => {
     expect(screen.queryByLabelText("접근 키를 입력해 주세요")).toBeNull();
   });
 });
+
+it("offers a separate offline conversation without losing the current QR session", async () => {
+  mockCounterApi(() => json({ session: sessionView() }));
+  await openSession();
+  await screen.findByText("QR 코드를 스캔해 주세요");
+  const connection = vi.spyOn(window.navigator, "onLine", "get");
+  try {
+    connection.mockReturnValue(false);
+    fireEvent(window, new Event("offline"));
+    const alternative = screen.getByRole("link", { name: /한 화면으로 대화하기/ });
+    expect(alternative.getAttribute("href")).toBe("/#express");
+    expect(alternative.getAttribute("target")).toBe("_blank");
+    connection.mockReturnValue(true);
+    fireEvent(window, new Event("online"));
+    expect(screen.queryByRole("link", { name: /한 화면으로 대화하기/ })).toBeNull();
+    expect(screen.getByText("QR 코드를 스캔해 주세요")).toBeTruthy();
+  } finally {
+    connection.mockRestore();
+  }
+});

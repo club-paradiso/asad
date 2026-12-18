@@ -150,3 +150,16 @@
 [data-large-text="true"] .preview { font-size: 1.65rem; }
 [data-large-text="true"] .question { font-size: clamp(2.25rem, min(11vw, 11vh), 5.5rem); }
 [data-large-text="true"] .answers { font-size: clamp(1.25rem, 3vw, 1.65rem); }
+
+.shortcuts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.shortcuts button {
+  min-height: 44px;
+  flex: 1 0 auto;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  color: var(--accent);
+  font-weight: 700;
+  padding: 6px 10px;
+}
+.shortcuts button[aria-pressed="true"] { color: var(--fg); border-color: var(--fg); background: #ffda40; }
+[data-large-text="true"] .shortcuts button { font-size: 1.25rem; }

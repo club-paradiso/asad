@@ -11,7 +11,7 @@ const files = new Map(Object.values(registry).flatMap(({ repo, revision, files }
   files.map(({ path }) => [`https://huggingface.co/${repo}/resolve/${revision}/${path}`, `${repo}/${path}`])));
 const browser = await chromium.launch(chromiumLaunchOptions({
   args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
-    `--use-file-for-fake-audio-capture=${resolve("public/offline-v1/ko-check.wav")}`],
+    `--use-file-for-fake-audio-capture=${resolve("public/offline-v2/ko-check.wav")}`],
 }));
 try {
   const context = await browser.newContext({ permissions: ["microphone"], viewport: { width: 1180, height: 820 } });
@@ -56,20 +56,20 @@ try {
   await page.goto(`${base}/live`);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await openAdvanced(page);
-  const download = page.getByRole("button", { name: "Download Offline Models", exact: true });
+  const download = page.getByRole("button", { name: "음성 인식과 번역 받기", exact: true });
   await download.click();
-  await page.getByRole("alert").filter({ hasText: /fetch|download|network|load|failed/i })
+  await page.getByRole("alert").filter({ hasText: /저장 공간|fetch|download|network|load|failed/i })
     .waitFor({ timeout: 35_000 }).catch(async (error) => {
-      console.error("Preparation status:", await page.getByRole("region", { name: "Offline interpretation" }).innerText(),
+      console.error("Preparation status:", await page.getByRole("region", { name: "오프라인 통역" }).innerText(),
         "weight requests:", weightRequests, "page errors:", errors);
       throw error;
     });
   console.log("PASS interrupted download surfaced an error");
   await download.click();
   try {
-    await page.getByRole("status").filter({ hasText: /^Offline Ready$/ }).waitFor({ timeout: 110_000 });
+    await page.getByRole("status").filter({ hasText: /^오프라인 준비 완료$/ }).waitFor({ timeout: 110_000 });
   } catch (error) {
-    console.error("Preparation status:", await page.getByRole("region", { name: "Offline interpretation" }).innerText(),
+    console.error("Preparation status:", await page.getByRole("region", { name: "오프라인 통역" }).innerText(),
       "weight requests:", weightRequests, "page errors:", errors);
     throw error;
   }
@@ -99,7 +99,7 @@ try {
   await page.unroute(quotaRoute, quota);
   await page.reload();
   await openAdvanced(page);
-  await page.getByRole("status").filter({ hasText: /^Offline Ready$/ }).waitFor({ timeout: 60_000 });
+  await page.getByRole("status").filter({ hasText: /^오프라인 준비 완료$/ }).waitFor({ timeout: 60_000 });
   await chooseRecogniser(page, "webspeech");
   let serverResult;
   page.on("response", async (response) => {
@@ -114,8 +114,8 @@ try {
 
   await page.goto(`${base}/live`);
   await openAdvanced(page);
-  await page.getByRole("status").filter({ hasText: /^Offline Ready$/ }).waitFor({ timeout: 60_000 });
-  await page.getByRole("checkbox", { name: "Offline Mode" }).check();
+  await page.getByRole("status").filter({ hasText: /^오프라인 준비 완료$/ }).waitFor({ timeout: 60_000 });
+  await page.getByRole("checkbox", { name: "인터넷 없이 통역하기" }).check();
   const dataRequests = [];
   const track = (request) => {
     const url = new URL(request.url());
@@ -127,7 +127,7 @@ try {
   await context.setOffline(true);
   await page.reload({ waitUntil: "domcontentloaded" });
   await openAdvanced(page);
-  await page.getByRole("status").filter({ hasText: /^Offline Ready$/ }).waitFor({ timeout: 75_000 });
+  await page.getByRole("status").filter({ hasText: /^오프라인 준비 완료$/ }).waitFor({ timeout: 75_000 });
   await page.setViewportSize({ width: 820, height: 1180 });
   await start(page);
   await page.getByText(/fair|make sense/i).first().waitFor({ timeout: 40_000 });

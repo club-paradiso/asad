@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import models from "@/providers/offline/models.json";
-import { InferenceWorker } from "@/providers/offline/runtime";
+import { InferenceWorker, prepareShell } from "@/providers/offline/runtime";
 import english from "./en-ko.json";
 
 type State = "checking" | "available" | "loading" | "ready" | "failed" | "unsupported" | number;
@@ -57,6 +57,10 @@ export class TranslationPack {
     try {
       if (download) {
         this.update(0);
+        if (process.env.NODE_ENV === "production") {
+          await prepareShell(true);
+          if (version !== this.version) return;
+        }
         await this.client.request("translation", "download", undefined, undefined, (ratio) => {
           if (version === this.version) this.update(Math.floor(ratio * 100));
         });

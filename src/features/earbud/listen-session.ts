@@ -1,4 +1,4 @@
-import { QUICK_PHRASES } from "@/counter/quick-phrases";
+import { knownPhrase } from "@/counter/phrase-match";
 import { findLanguage } from "@/lib/languages";
 import { guardedFetch } from "@/lib/session-client";
 import { beginBrowserTranslatorPreparation, type BrowserTranslatorSession } from "@/providers/llm/browser-translator";
@@ -15,15 +15,6 @@ export type ListenCallbacks = {
   warning: (message: string) => void;
   failed: (message: string) => void;
 };
-
-function phraseKey(text: string) {
-  return text.trim().toLowerCase().replace(/[.!?。？！]+$/u, "");
-}
-
-export function knownPhrase(text: string, source: string, target: string) {
-  const key = phraseKey(text);
-  return QUICK_PHRASES.find((p) => p.text[source] && phraseKey(p.text[source]) === key)?.text[target];
-}
 
 // Only use a language pack already available on this device. Never silently
 // start a large download or hold a live microphone waiting for a pack.
@@ -54,7 +45,7 @@ async function deviceTranslator(source: string, target: string, signal: AbortSig
 // Warm only the chosen graph from the sound check. Never send microphone
 // input or wait for this speculative request before starting recognition.
 export function warmServer(source: string, target: string) {
-  if (!usesAsadTranslation(source, target)) return;
+  if (navigator.onLine === false || !usesAsadTranslation(source, target)) return;
   void guardedFetch("/api/earbud/translate", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ source, target, prepare: true }), cache: "no-store",
@@ -77,9 +68,10 @@ export class ListenSession {
   private startup?: ReturnType<typeof setTimeout>;
 
   constructor(private source: string, private target: string, private ui: ListenCallbacks,
-    private readonly pack?: (text: string, signal: AbortSignal) => Promise<string>) {
+    private readonly pack?: (text: string, signal: AbortSignal) => Promise<string>,
+    private readonly offlineOnly = false) {
     const { signal } = this.controller;
-    this.preparation = pack ? Promise.resolve(null) : deviceTranslator(source, target, signal).catch(() => null);
+    this.preparation = pack || offlineOnly ? Promise.resolve(null) : deviceTranslator(source, target, signal).catch(() => null);
   }
 
   // Opening the mic can change the Bluetooth output. Discard recognition
@@ -219,6 +211,10 @@ export class ListenSession {
         const translation = (await translator.translate(text, { signal })).trim();
         if (validTranslation(text, translation, source, target)) return { translation, via: "기기 내 번역" };
       } catch { /* The disclosed free provider remains available. */ }
+    }
+    // Never send a draft entered in an offline session after reconnecting.
+    if (this.offlineOnly || navigator.onLine === false) {
+      return "인터넷이 없어요. 아래에서 준비된 문장을 고르거나 연결 후 새로 시작하세요.";
     }
     const quota = usesAsadTranslation(source, target)
       ? "1분 뒤 다시 시도하세요. 그동안 아래의 준비된 질문과 답을 이용할 수 있어요."

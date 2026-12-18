@@ -386,7 +386,7 @@ export function extractCriticalValues(text: string, language?: string): Critical
   collect(
     "money",
     new RegExp(
-      `(?:[₩$€£¥]\\s*[+-]?\\d[\\d\\s,.]*|[+-]?\\d[\\d\\s,.]*\\s*(?:(?:원|달러|엔|위안|円|元)|(?:KRW|USD|EUR|GBP|JPY|CNY|RMB|${CURRENCY_WORDS})(?![\\p{L}])))`,
+      `(?:(?:[₩$€£¥]|\\b(?:KRW|USD|EUR|GBP|JPY|CNY|RMB)\\b)\\s*[+-]?\\d[\\d\\s,.]*|[+-]?\\d[\\d\\s,.]*\\s*(?:(?:원|달러|엔|위안|円|元)|(?:KRW|USD|EUR|GBP|JPY|CNY|RMB|(?:South\\s+)?Korean\\s+won|${CURRENCY_WORDS})(?![\\p{L}])))`,
       "giu",
     ),
     (raw) => moneyKey(raw),
@@ -560,14 +560,10 @@ export function validateTranslationIntegrity(
   sourceLanguage?: string,
   targetLanguage?: string,
 ): TranslationIntegrity {
-  const source = relaxDurations(
-    extractCriticalValues(sourceText, sourceLanguage),
-    extractCriticalValues(targetText, targetLanguage),
-  );
-  const target = relaxDurations(
-    extractCriticalValues(targetText, targetLanguage),
-    extractCriticalValues(sourceText, sourceLanguage),
-  );
+  const originals = extractCriticalValues(sourceText, sourceLanguage);
+  const translations = extractCriticalValues(targetText, targetLanguage);
+  const source = relaxDurations(originals, translations);
+  const target = relaxDurations(translations, originals);
   const used = new Set<number>();
   const issues: IntegrityIssue[] = [];
 
@@ -628,4 +624,14 @@ export function validateTranslationIntegrity(
   });
 
   return { status: issues.length ? "mismatch" : "verified", issues };
+}
+
+// A counter operator can review a name against an ID. In a conversation,
+// natural transliterations such as New York → 뉴욕 are expected. Keep all
+// other findings on that same utterance, even when a name was localized.
+export function hasConversationMismatch(
+  source: string, translation: string, sourceLanguage: string, targetLanguage: string,
+) {
+  return validateTranslationIntegrity(source, translation, sourceLanguage, targetLanguage)
+    .issues.some((issue) => issue.kind !== "name");
 }

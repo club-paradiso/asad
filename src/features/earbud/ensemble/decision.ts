@@ -32,7 +32,20 @@ function sourceNegative(source: string): boolean | null {
   return /\b(?:not|never|no|cannot|can't|won't|don't|doesn't|didn't|haven't|hasn't|isn't|aren't|without)\b/i.test(source);
 }
 /** Accept a clock rendered naturally as Korean hh시 mm분, not arbitrary numbers. */
+function normalizedClocks(text: string) {
+  function clock(hour: string, minute: string | undefined, pm: boolean) {
+    const h = Number(hour) % 12 + (pm ? 12 : 0);
+    return String(h).padStart(2, "0") + ":" + (minute ?? "00").padStart(2, "0");
+  }
+  return text.replace(/(오전|오후)\s*(0?[1-9]|1[0-2])\s*시(?!간)(?:\s*(\d{1,2})\s*분|\s*(반))?/gu,
+    (_, period, hour, minute, half) => clock(hour, half ? "30" : minute, period === "오후"))
+    .replace(/(?<![\d:])\b(0?[1-9]|1[0-2])(?::([0-5]\d))?\s*([ap])\.?\s?m\b\.?/gi,
+      (_, hour, minute, period) => clock(hour, minute, period.toLowerCase() === "p"));
+}
+
 export function preservesCriticalTokens(source: string, translated: string): boolean {
+  source = normalizedClocks(source);
+  translated = normalizedClocks(translated);
   const preserved = new Set(criticalTokens(translated));
   // Korean 10시 30분 → English 10:30 is an equivalent clock, not a
   // missing number. Compare the whole time before accepting components.

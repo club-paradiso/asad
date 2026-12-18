@@ -22,14 +22,17 @@ Test with a fresh profile, no browser Translator and no installed pack. Select t
 
 ### Optional device translation packs
 
-On supported browsers, open **기기에서만 번역하기 (선택)** and select **기기 번역팩 설치** before starting. Each direction is optional. Wi-Fi and sufficient available memory are recommended. First-use estimates include the shared ASAD runtime. Files come directly from Hugging Face at fixed revisions. Only complete, size- and SHA-256-verified assets are published to browser storage. A sample translation checks the vocabulary before the pack is enabled. Cancel or retry an interrupted download. The browser may evict unused data.
+On supported browsers, open **인터넷 없이 번역하려면 (선택)** and select **기기 번역팩 설치** before starting. Each direction is optional. Wi-Fi and sufficient available memory are recommended. First-use estimates include the shared ASAD runtime. Files come directly from Hugging Face at fixed revisions. Only complete, size- and SHA-256-verified assets are published to browser storage. A sample translation checks the vocabulary before the pack is enabled. Cancel or retry an interrupted download. The browser may evict unused data.
 
 | Direction | First use | Model |
 | --- | --- | --- |
 | English to Korean | ~313 MB | [bjkang12104/opus-mt-en-ko](https://huggingface.co/bjkang12104/opus-mt-en-ko/tree/490ec7f05f217827b0eea2678104f4b0f19d1139) with separate English source.spm and Korean decoder vocabulary |
 | Korean to English | ~151 MB | [Xenova/opus-mt-ko-en](https://huggingface.co/Xenova/opus-mt-ko-en/tree/d9fa1ac6008242100fecb4fff9b0a5917a1be81f) shared with Live |
 
-Once **기기 번역팩 사용 중** appears, fixed phrases and device inference are the only translation paths. A failure never forwards that turn to a server. Browser dictation, voice playback, page loading and runtime assets may still require connectivity. Deleting the selected pack also removes that direction from shared browser storage. Do not rely on machine translations for consequential decisions.
+Once **✓ 이 기기에서 번역 중** appears, fixed phrases and device inference are the only translation paths. A failure never forwards that turn to a server. On the public deployment, let the service worker finish installing online. Offline, reopen the home page in the same browser and select **글로 번역하기**. Choose from 30 prepared English/Korean sentences in either direction or type new sentences with an installed pack. The offline session remains local after reconnecting until you stop it. Offline speech recognition and earphone playback are disabled here. Browser storage eviction requires another online visit and possibly another download.
+
+Run `node scripts/e2e-listen-offline.mjs http://localhost:3000` against the production build with public listening enabled to exercise both real models. Add `--phrases-only` to skip model downloads.
+Deleting the selected pack also removes that direction from shared browser storage. Do not rely on machine translations for consequential decisions.
 
 To check a real installation, install each direction in turn, verify the ready label, translate a new sentence such as “Where can I buy a bus ticket?” or “오늘은 바다를 보러 가고 싶어요.” and check there are no requests to `/api/earbud/translate`. Reload to check restoration, then remove the selected pack.
 
