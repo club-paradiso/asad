@@ -146,6 +146,7 @@ export function StartScreen() {
   const [sourceOverride, setSourceOverride] = useState<SttProviderId | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [finished, setFinished] = useState<StoredSession | null>(null);
+  const [reviewSource, setReviewSource] = useState<SttProviderId | null>(null);
   const [advanced, setAdvanced] = useState(false);
   const [boothPreflightVerified, setBoothPreflightVerified] = useState(false);
 
@@ -186,8 +187,11 @@ export function StartScreen() {
     [browserSttAvailable, config],
   );
 
-  const source = offlineMode ? "offline" : settings.speechEngine === "local" ? "offline"
-    : settings.speechEngine === "browser" ? "webspeech" : sourceOverride ?? configuredSource;
+  const source = offlineMode ? "offline"
+    : sourceOverride === "demo" ? "demo"
+    : settings.speechEngine === "local" ? "offline"
+    : settings.speechEngine === "browser" ? "webspeech"
+    : sourceOverride ?? configuredSource;
   const [audioMode, setAudioMode] = useState<AudioMode>("device");
   const [remoteSourceConfirmed, setRemoteSourceConfirmed] = useState(false);
   const remoteMode = audioMode === "remote" && source !== "demo" && source !== "offline";
@@ -383,8 +387,8 @@ export function StartScreen() {
   }
 
   const blocked = rows.some((row) => row.level === "blocked");
-  const mayStart =
-    consent.mayStart &&
+  const interpretation = rows.find((row) => row.label === "AI");
+  const setupReady =
     !pairProblem &&
     !blocked &&
     (!offlineMode || offlineReady) &&
@@ -422,19 +426,24 @@ export function StartScreen() {
    * Start the session.
    *
    * Called synchronously from a click handler — the button's, or the
-   * disclosure's "I understand". Both are user gestures, which is what keeps
+   * disclosure's acceptance button. Both are user gestures, which is what keeps
    * Safari's recogniser permission alive.
    */
   const beginSession = () => {
     // Belt and braces around the invariant: nothing starts while consent is
     // unresolved, or on a pair that cannot work.
-    if (!mayStart) return;
+    if (!setupReady) return;
+    if (consent.phase === "needed") {
+      setReviewSource(source);
+      return;
+    }
+    if (!consent.mayStart) return;
     setScreen("live");
     void session.start();
   };
 
   return (
-    <div data-surface="launcher" className={styles.screen}>
+    <div lang="ko" data-surface="launcher" className={styles.screen}>
       <div className={styles.shell}>
         <header className={styles.topbar}>
           <Link href="/" className={styles.brand} aria-label="ASAD 홈">
@@ -443,267 +452,233 @@ export function StartScreen() {
             <span className={styles.brandLabel}>실시간 통역 보조</span>
           </Link>
           <nav className={styles.navigation} aria-label="페이지 이동">
-            <Link href="/counter">창구 대화</Link>
-            <Link href="/diagnostics">기기 진단</Link>
-            <Link href="/">홈</Link>
+            <Link href="/">홈으로</Link>
           </nav>
         </header>
 
         <main className={styles.layout}>
           <div className={styles.workspace}>
             <div className={styles.intro}>
-              <h1>말을 옮기는 일에<br />집중하세요.</h1>
-              <p>설교·발표·회의를 직접 통역하는 사람을 위한 작업 공간입니다.
-                ASAD가 원문 흐름과 표현 제안을 정리하고, 최종 통역은 사람이 합니다.</p>
+              <h1>발표 통역하기</h1>
+              <p>발표자의 말을 듣고 원문과 번역 제안을 화면에 띄워요.</p>
             </div>
-
-            <section className={styles.primaryPanel} aria-labelledby="language-setup-heading">
-              <div className={styles.panelHeading}>
-                <span className={styles.stepNumber}>01</span>
-                <div>
-                  <h2 id="language-setup-heading">통역 언어 선택</h2>
-                  <p>어떤 언어를 듣고, 어떤 언어로 옮기시나요?</p>
-                </div>
-              </div>
-              <LanguagePair
-                source={sourceLanguage}
-                target={targetLanguage}
-                onSourceChange={(value) =>
-                  updateSettings({ ...settings, sourceLanguage: value })
-                }
-                onTargetChange={(value) =>
-                  updateSettings({ ...settings, targetLanguage: value })
-                }
-                onSwap={
-                  source === "demo"
-                    ? undefined
-                    : () =>
-                        updateSettings({
-                          ...settings,
-                          sourceLanguage: targetLanguage,
-                          targetLanguage: sourceLanguage,
-                        })
-                }
-              />
-
-            {pairProblem && (
-              <p role="alert" className="text-sm font-medium text-[var(--danger)]">
-                {PAIR_PROBLEM_KO[pairProblem]}
-              </p>
-            )}
-            {blocked && (
-              <p role="alert" className="mt-3 text-sm font-medium text-[var(--danger)]">
-                세션을 시작하기 전에 아래 준비 상태에서 연결 문제를 확인하세요.
-              </p>
-            )}
-
-            <Button
-              tone="primary"
-              size="lg"
-              disabled={!mayStart}
-              onClick={beginSession}
-              className={styles.startButton}
-            >
-              {consent.phase === "checking"
-                ? "개인정보 설정 확인 중…"
-                : consent.phase === "needed"
-                  ? "개인정보 확인하고 시작"
-                  : source === "demo"
-                    ? "데모 실행"
-                    : "통역 보조 시작"}
-            </Button>
-            <p className={styles.consentFootnote}>마이크는 시작할 때 활성화됩니다. AI가 제안한 문장은 실제 통역 전에 확인하세요.</p>
-            </section>
-
-            <section className={styles.settingsPanel} aria-labelledby="audio-setup-heading">
-              <div className={styles.panelHeading}>
-                <span className={styles.stepNumber}>02</span>
-                <div>
-                  <h2 id="audio-setup-heading">오디오 및 통역 설정</h2>
-                  <p>기본 설정으로 시작하거나, 사용하는 장비에 맞게 조정하세요.</p>
-                </div>
-              </div>
-
-            {/* --- Optional hints, never prerequisites ----------------------- */}
-            <div className={styles.quickSettings}>
-              <HintSelect
-                label="상황"
-                value={settings.context}
-                onChange={(value) => updateSettings({ ...settings, context: value })}
-                options={(Object.keys(CONTEXT_LABEL_KO) as ContextMode[]).map((mode) => ({
-                  value: mode,
-                  label: mode === "auto" ? `상황: ${CONTEXT_LABEL_KO.auto}` : CONTEXT_LABEL_KO[mode],
-                }))}
-                title="보통은 자동으로 두세요. ASAD가 말에서 상황을 알아서 읽습니다."
-              />
-
-              <Link
-                href="/prep"
-                className="inline-flex min-h-11 items-center rounded-lg border border-[var(--line)] bg-[var(--bg-raised)] px-3 text-sm text-[var(--fg-muted)] hover:border-[var(--line-strong)] hover:text-[var(--fg)]"
-              >
-                용어·준비
-                {prep.speaker || prep.title ? (
-                  <span className="ml-1.5 text-[var(--accent)]">·</span>
-                ) : null}
-              </Link>
-
-              {canChooseAudioInput && audioInputs.supported && (
-                <select
-                  aria-label="오디오 입력 장치"
-                  value={audioDeviceId}
-                  onChange={(event) => audioInputs.setDeviceId(event.target.value)}
-                  className="min-h-11 max-w-[16rem] rounded-lg border border-[var(--line)] bg-[var(--bg-raised)] px-3 text-sm text-[var(--fg-muted)] outline-none focus-visible:border-[var(--accent)]"
-                >
-                  {audioDeviceId && !audioInputs.selectionAvailable ? (
-                    <option value={audioDeviceId} disabled>
-                      이전에 선택한 입력 · 연결 끊김
-                    </option>
-                  ) : null}
-                  <option value="">오디오: 시스템 기본값</option>
-                  {audioInputs.devices
-                    .filter((device) => device.deviceId !== "default")
-                    .map((device) => (
-                      <option key={device.deviceId} value={device.deviceId}>
-                        {device.label}
-                      </option>
-                    ))}
-                </select>
-              )}
-            </div>
-
-            {/* --- Where the audio comes from -------------------------------- */}
-            {source !== "demo" && (
-              <fieldset className={styles.audioSection}>
-                <legend>소리를 받을 기기</legend>
-                <div role="radiogroup" aria-label="오디오 입력 방식" className={styles.audioChoices}>
-                  <AudioModeOption
-                    checked={audioMode === "device"}
-                    onSelect={() => setAudioMode("device")}
-                    title="이 기기의 마이크"
-                    detail="내장 마이크 또는 연결된 USB·오디오 인터페이스"
-                  />
-                  <AudioModeOption
-                    checked={audioMode === "remote"}
-                    onSelect={() => setAudioMode("remote")}
-                    title="휴대폰 마이크 연결"
-                    detail="QR코드로 휴대폰을 연결해 소리를 입력합니다."
-                  />
-                </div>
-                {audioMode === "device" && (
-                  <p className="text-xs leading-relaxed text-[var(--fg-dim)]">
-                    기본적으로 이 기기의 입력을 사용합니다. macOS에서는 연속성 카메라로 연결한 iPhone 마이크를 시스템 입력 장치에서 선택할 수도 있습니다.
-                  </p>
-                )}
-                {remoteMode && (
-                  <RemoteMicPanel
-                    remote={remote}
-                    level={remoteLevel}
-                    preflight={remoteCheck}
-                    onSourceConfirmedChange={setRemoteSourceConfirmed}
-                    sttCompatible={rawAudioSource}
-                    sttNotice={remoteSttNotice}
-                    worship={settings.context === "worship" || settings.context === "auto"}
-                  />
-                )}
-              </fieldset>
-            )}
-
-            {/* Advanced settings are optional, and never block the simple path. */}
-
-            <details
-              open={advanced}
-              onToggle={(event) => setAdvanced((event.target as HTMLDetailsElement).open)}
-              className={styles.advanced}
-            >
-              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 text-sm font-medium marker:content-none">
-                <span>
-                  <span className="font-semibold text-[var(--accent)]">고급 설정</span>
-                  <span className="ml-2 text-sm text-[var(--fg-muted)]">
-                    인식 방식 · 지연 · 지난 세션
-                  </span>
-                </span>
-                <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 text-[var(--accent)]" fill="none">
-                  <path
-                    d="m7.5 4.5 5.5 5.5-5.5 5.5"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </summary>
-              <div className="flex flex-col gap-4 border-t border-[var(--line)] px-4 py-3.5">
-                <OfflineSettings settings={settings} onChange={updateSettings} />
-                {!offlineMode && settings.speechEngine === "auto" && <HintSelect
-                  label="인식"
-                  value={source}
-                  onChange={(value) => setSourceOverride(value)}
-                  options={sources.map((id) => ({
-                    value: id,
-                    label: `인식: ${SOURCE_LABEL_KO[id] ?? STT_PROVIDER_INFO[id].label}`,
-                  }))}
-                  title="음성 인식을 어디서 할지 고릅니다."
-                />}
-                <HintSelect
-                  label="지연"
-                  value={settings.lag}
-                  onChange={(value) => updateSettings({ ...settings, lag: value })}
-                  options={[
-                    { value: "fast", label: "지연: 빠르게 (~1초)" },
-                    { value: "balanced", label: "지연: 기본 (~2–3초)" },
-                    { value: "safe", label: "지연: 안전하게 (~4–6초)" },
-                  ]}
-                  title="화자보다 얼마나 뒤에서 따라갈지 정합니다."
+            <section className={styles.primaryPanel} aria-label="통역 언어 선택">
+              <fieldset disabled={source === "demo"} className="min-w-0">
+                <LanguagePair
+                  source={sourceLanguage}
+                  target={targetLanguage}
+                  onSourceChange={(value) =>
+                    updateSettings({ ...settings, sourceLanguage: value })
+                  }
+                  onTargetChange={(value) =>
+                    updateSettings({ ...settings, targetLanguage: value })
+                  }
+                  onSwap={
+                    source === "demo"
+                      ? undefined
+                      : () =>
+                          updateSettings({
+                            ...settings,
+                            sourceLanguage: targetLanguage,
+                            targetLanguage: sourceLanguage,
+                          })
+                  }
                 />
-                <Link
-                  href="/sessions"
-                  className="text-sm text-[var(--fg-muted)] underline-offset-4 hover:text-[var(--fg)] hover:underline"
-                >
-                  지난 세션 보기
-                </Link>
-              </div>
-            </details>
+              </fieldset>
+              {/* --- Where the audio comes from -------------------------------- */}
+              {source !== "demo" && source !== "offline" && (
+                <fieldset className={styles.audioSection}>
+                  <legend>마이크</legend>
+                  <div role="radiogroup" aria-label="오디오 입력 방식" className={styles.audioChoices}>
+                    <AudioModeOption
+                      checked={audioMode === "device"}
+                      onSelect={() => setAudioMode("device")}
+                      title="이 기기의 마이크"
+                      detail="내장 또는 USB"
+                    />
+                    <AudioModeOption
+                      checked={audioMode === "remote"}
+                      onSelect={() => setAudioMode("remote")}
+                      title="휴대폰 마이크 연결"
+                      detail="QR로 연결"
+                    />
+                  </div>
+                  {remoteMode && (
+                    <RemoteMicPanel
+                      remote={remote}
+                      level={remoteLevel}
+                      preflight={remoteCheck}
+                      onSourceConfirmedChange={setRemoteSourceConfirmed}
+                      sttCompatible={rawAudioSource}
+                      sttNotice={remoteSttNotice}
+                      worship={settings.context === "worship" || settings.context === "auto"}
+                    />
+                  )}
+                </fieldset>
+              )}
+
+              {blocked && rows.filter((row) => row.level === "blocked").map((row) => (
+                <p key={row.label} role="alert" className="mt-3 text-sm font-medium text-[var(--danger)]">{row.detail || row.value}</p>
+              ))}
+              {!setupReady && !blocked && (
+                <p role="alert" className="mt-3 text-sm text-[var(--danger)]">고급 설정에서 입력 장치와 오프라인 모델을 확인해 주세요.</p>
+              )}
+              {source === "demo" ? (
+                <p className={styles.consentFootnote}>데모는 마이크 없이 한국어 예시를 영어로 보여줘요.
+                  {sourceOverride === "demo" && configuredSource !== "demo" && (
+                    <button type="button" className="ml-2 min-h-11 underline" onClick={() => setSourceOverride(null)}>실시간 통역으로 돌아가기</button>
+                  )}
+                </p>
+              ) : interpretation?.level === "limited" && (
+                <p className={styles.consentFootnote}>{interpretation.value} · 아래에서 연결 상태를 확인할 수 있어요.</p>
+              )}
+
+              <Button
+                tone="primary"
+                size="lg"
+                disabled={!setupReady || (!consent.mayStart && consent.phase !== "needed")}
+                onClick={beginSession}
+                className={styles.startButton}
+              >
+                {consent.phase === "checking"
+                  ? "개인정보 설정 확인 중…"
+                  : consent.phase === "needed"
+                    ? "개인정보 확인하고 시작"
+                    : source === "demo"
+                      ? "데모 실행"
+                      : "통역 보조 시작"}
+              </Button>
+              {source !== "demo" && <p className={styles.consentFootnote}>시작할 때 마이크를 사용해요. 이름과 숫자는 직접 확인하세요.</p>}
+            </section>
+            <section className={styles.settingsPanel} aria-label="추가 설정">
+              {/* Advanced settings are optional, and never block the simple path. */}
+
+              <details
+                open={advanced}
+                onToggle={(event) => setAdvanced((event.target as HTMLDetailsElement).open)}
+                className={styles.advanced}
+              >
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 text-sm font-medium marker:content-none">
+                  <span>
+                    <span className="font-semibold text-[var(--accent)]">고급 설정</span>
+                    <span className="ml-2 text-sm text-[var(--fg-muted)]">
+                      음성 인식 · 통역 속도 · 자료
+                    </span>
+                  </span>
+                  <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 text-[var(--accent)]" fill="none">
+                    <path
+                      d="m7.5 4.5 5.5 5.5-5.5 5.5"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </summary>
+                <div className="flex flex-col gap-4 border-t border-[var(--line)] px-4 py-3.5">
+                  {/* --- Optional hints, never prerequisites ----------------------- */}
+                  <div className={styles.quickSettings}>
+                    <HintSelect
+                      label="상황"
+                      value={settings.context}
+                      onChange={(value) => updateSettings({ ...settings, context: value })}
+                      options={(Object.keys(CONTEXT_LABEL_KO) as ContextMode[]).map((mode) => ({
+                        value: mode,
+                        label: mode === "auto" ? `상황: ${CONTEXT_LABEL_KO.auto}` : CONTEXT_LABEL_KO[mode],
+                      }))}
+                      title="보통은 자동으로 두세요. ASAD가 말에서 상황을 알아서 읽습니다."
+                    />
+
+                    <Link
+                      href="/prep"
+                      className="inline-flex min-h-11 items-center rounded-lg border border-[var(--line)] bg-[var(--bg-raised)] px-3 text-sm text-[var(--fg-muted)] hover:border-[var(--line-strong)] hover:text-[var(--fg)]"
+                    >
+                      용어·준비
+                      {prep.speaker || prep.title ? (
+                        <span className="ml-1.5 text-[var(--accent)]">·</span>
+                      ) : null}
+                    </Link>
+
+                    {canChooseAudioInput && audioInputs.supported && (
+                      <select
+                        aria-label="오디오 입력 장치"
+                        value={audioDeviceId}
+                        onChange={(event) => audioInputs.setDeviceId(event.target.value)}
+                        className="min-h-11 max-w-[16rem] rounded-lg border border-[var(--line)] bg-[var(--bg-raised)] px-3 text-sm text-[var(--fg-muted)] outline-none focus-visible:border-[var(--accent)]"
+                      >
+                        {audioDeviceId && !audioInputs.selectionAvailable ? (
+                          <option value={audioDeviceId} disabled>
+                            이전에 선택한 입력 · 연결 끊김
+                          </option>
+                        ) : null}
+                        <option value="">오디오: 시스템 기본값</option>
+                        {audioInputs.devices
+                          .filter((device) => device.deviceId !== "default")
+                          .map((device) => (
+                            <option key={device.deviceId} value={device.deviceId}>
+                              {device.label}
+                            </option>
+                          ))}
+                      </select>
+                    )}
+                  </div>
+
+                  <OfflineSettings
+                    settings={settings}
+                    onChange={(next) => {
+                      if (next.speechEngine !== settings.speechEngine) setSourceOverride(null);
+                      updateSettings(next);
+                    }}
+                  />
+                  {!offlineMode && settings.speechEngine === "auto" && <HintSelect
+                    label="인식"
+                    value={source}
+                    onChange={(value) => setSourceOverride(value)}
+                    options={sources.map((id) => ({
+                      value: id,
+                      label: `인식: ${SOURCE_LABEL_KO[id] ?? STT_PROVIDER_INFO[id].label}`,
+                    }))}
+                    title="음성 인식을 어디서 할지 고릅니다."
+                  />}
+                  <HintSelect
+                    label="지연"
+                    value={settings.lag}
+                    onChange={(value) => updateSettings({ ...settings, lag: value })}
+                    options={[
+                      { value: "fast", label: "지연: 빠르게 (~1초)" },
+                      { value: "balanced", label: "지연: 기본 (~2–3초)" },
+                      { value: "safe", label: "지연: 안전하게 (~4–6초)" },
+                    ]}
+                    title="화자보다 얼마나 뒤에서 따라갈지 정합니다."
+                  />
+                  <Link
+                    href="/sessions"
+                    className="text-sm text-[var(--fg-muted)] underline-offset-4 hover:text-[var(--fg)] hover:underline"
+                  >
+                    지난 세션 보기
+                  </Link>
+                </div>
+              </details>
             </section>
 
-            {/* On smaller screens show checks below setup, never in a hidden side rail. */}
-            <div className={styles.mobileReadiness}>
+            <details className={styles.advanced}>
+              <summary>연결 상태와 마이크 점검</summary>
               <Readiness rows={rows} demo={source === "demo"} />
-            </div>
-
-            <p className={styles.keyboardHelp}>
-              통역 중 단축키 ·{" "}
-              <strong className="font-semibold text-[var(--fg)]">Space</strong> 멈춤 ·{" "}
-              <strong className="font-semibold text-[var(--fg)]">T</strong> 프롬프터 ·{" "}
-              <strong className="font-semibold text-[var(--fg)]">K</strong> 원문 ·{" "}
-              <strong className="font-semibold text-[var(--fg)]">G</strong> 용어 ·{" "}
-              <strong className="font-semibold text-[var(--fg)]">+/−</strong> 글자 크기
-            </p>
+              <Link href="/booth-preflight" className="block p-4 text-[var(--accent)]">마이크 및 음향 점검</Link>
+              <p className="p-4 text-sm">Space 멈춤 · T 프롬프터 · K 원문 · G 용어 · +/− 글자 크기</p>
+            </details>
           </div>
-
-          <aside className={styles.aside}>
-            <div className={styles.asideIntro}>
-              <span className={styles.stepNumber}>03</span>
-              <div>
-                <h2>시작 전 확인</h2>
-                <p>연결 상태와 제한 사항을 한눈에 확인하세요.</p>
-              </div>
-            </div>
-            <Readiness rows={rows} demo={source === "demo"} />
-            <div className={styles.asideLinks}>
-              <span>다른 기능이 필요하신가요?</span>
-              <Link href="/counter">외국인과 직접 대화하기 →</Link>
-              <Link href="/booth-preflight">마이크 및 음향 사전 점검 →</Link>
-            </div>
-          </aside>
         </main>
 
         {/* Shown BEFORE anything opens. Accepting is the user gesture that
           starts the session, so consent and Safari's permission model are
           satisfied by the same tap. */}
-        {consent.phase === "needed" && (
+        {setupReady && consent.phase === "needed" && reviewSource === source && (
           <PrivacyDisclosure
+            onCancel={() => setReviewSource(null)}
             providers={consent.providers}
             onAccept={() => {
+              setReviewSource(null);
               consent.grant();
               // Not `beginSession()`: `consent` is the value captured by this
               // render, where the phase is still "needed", so the guard inside
@@ -712,6 +687,7 @@ export function StartScreen() {
               void session.start();
             }}
             onUseLocalOnly={() => {
+              setReviewSource(null);
               consent.decline();
               setSourceOverride("demo");
             }}

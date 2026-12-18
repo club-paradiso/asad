@@ -38,7 +38,6 @@ import { Composer } from "./Composer";
 import { CounterEndedScreen } from "./CounterEndedScreen";
 import { QuickPhraseBar } from "./QuickPhraseBar";
 import { ProviderNotice, useCounterDisclosure } from "./ProviderNotice";
-import { VoiceReadinessButton } from "./VoiceReadinessButton";
 import { sessionEndCopy } from "./session-end-copy";
 import { scheduleCounterExit } from "./counter-exit";
 import { ConfirmEndButton } from "./ConfirmEndButton";
@@ -327,15 +326,16 @@ function LanguagePicker({
     const priority = new Set<string>(PRIORITY_LANGUAGES);
     const first = COUNTER_LANGUAGES.filter((l) => priority.has(l.code));
     const rest = COUNTER_LANGUAGES.filter((l) => !priority.has(l.code));
-    return [...first, ...rest];
-  }, []);
+    const list = [...first, ...rest];
+    return list.sort((a, b) => Number(b.code === suggested) - Number(a.code === suggested));
+  }, [suggested]);
 
   const t = stringsFor(selected);
 
   return (
     <div data-surface="launcher" className="min-h-[100dvh] w-full">
-    <div className="mx-auto flex min-h-[100dvh] w-full max-w-2xl flex-col gap-5 px-4 py-7">
-      <header className="flex flex-col items-center gap-3 text-center">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-[max(16px,var(--safe-top))]">
+      <header className="flex items-center justify-center gap-3 text-center">
         <Mark size={32} title="ASAD" />
         <div>
           <h1 className="text-xl font-semibold text-[var(--fg)]">
@@ -347,7 +347,7 @@ function LanguagePicker({
         </div>
       </header>
 
-      <div className="ruled-grid grid grid-cols-2">
+      <div className="ruled-grid grid max-h-[46dvh] grid-cols-2 overflow-y-auto">
         {ordered.map((language) => {
           const active = language.code === selected;
           return (
@@ -396,7 +396,7 @@ function LanguagePicker({
       )}
 
       <div
-        className="sticky bottom-0 mt-auto bg-[var(--bg)] pt-3"
+        className="bg-[var(--bg)]"
         style={{ paddingBottom: "calc(0.75rem + var(--safe-bottom))" }}
         // Everything below the grid is written in the language the visitor has
         // highlighted, so it takes that language's direction rather than the
@@ -404,11 +404,12 @@ function LanguagePicker({
         // warning icon off the wrong end.
         dir={findLanguage(selected)?.rtl ? "rtl" : "ltr"}
       >
-        <p className="mb-2 text-center text-xs text-[var(--fg-dim)]">
+        <p className="mb-1 text-center font-semibold" lang={selected}>{findLanguage(selected)?.endonym}</p>
+        <p className="mb-2 text-center text-sm text-[var(--fg-dim)]">
           {t.pickLanguageHint}
         </p>
         <ProviderNotice disclosure={disclosure} strings={t} className="mb-2.5" />
-        <VoiceReadinessButton lang={selected} className="mb-2.5" />
+
         <button
           type="button"
           disabled={joining}

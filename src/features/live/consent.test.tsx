@@ -152,7 +152,9 @@ describe("the launcher", () => {
     render(<StartScreen />);
 
     // The disclosure is showing…
-    await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "개인정보 확인하고 시작" }));
+    await screen.findByRole("dialog");
     // …and nothing derived from the microphone has been sent. `/api/config`
     // and `/api/session` are fine: they carry no transcript and are what
     // decide whether to proceed.
@@ -164,10 +166,11 @@ describe("the launcher", () => {
     render(<StartScreen />);
 
     const start = await screen.findByRole("button", { name: /개인정보 확인하고 시작/ });
-    expect(start.hasAttribute("disabled")).toBe(true);
-    // Even forced, it must not start. The button being disabled is the
-    // affordance; the guard inside beginSession is the guarantee.
     fireEvent.click(start);
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: "설정으로 돌아가기" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.localStorage.getItem("tong-yuck:free-tier-privacy-ack-v2")).toBeNull();
     expect(cloudCalls()).toEqual([]);
   });
 
@@ -191,7 +194,9 @@ describe("the launcher", () => {
     stubFetch(PROVIDER, "fail");
     render(<StartScreen />);
 
-    await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "개인정보 확인하고 시작" }));
+    await screen.findByRole("dialog");
     expect(screen.getByRole("dialog").textContent).toMatch(/could not be loaded/i);
     expect(cloudCalls()).toEqual([]);
   });
@@ -201,7 +206,9 @@ describe("the launcher", () => {
     stubFetch([], "non-ok");
     render(<StartScreen />);
 
-    await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "개인정보 확인하고 시작" }));
+    await screen.findByRole("dialog");
     expect(screen.getByRole("dialog").textContent).toMatch(/could not be loaded/i);
     expect(cloudCalls()).toEqual([]);
   });
@@ -210,10 +217,12 @@ describe("the launcher", () => {
     stubFetch(PROVIDER);
     render(<StartScreen />);
 
-    await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "개인정보 확인하고 시작" }));
+    await screen.findByRole("dialog");
     expect(cloudCalls()).toEqual([]);
 
-    fireEvent.click(screen.getByRole("button", { name: /i understand/i }));
+    fireEvent.click(screen.getByRole("button", { name: /동의하고 통역 시작/ }));
 
     // The gate must OPEN as well as close: a permanently shut gate passes
     // every test above and ships a launcher that never listens.
@@ -232,7 +241,9 @@ describe("the launcher", () => {
     // Starts on demo…
     expect(screen.getByRole("button", { name: /데모 실행/ })).toBeTruthy();
     // …and once the real source arrives, the gate has followed it.
-    await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "개인정보 확인하고 시작" }));
+    await screen.findByRole("dialog");
     expect(cloudCalls()).toEqual([]);
   });
 
@@ -240,9 +251,11 @@ describe("the launcher", () => {
     stubFetch([]);
     render(<StartScreen />);
 
-    await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "개인정보 확인하고 시작" }));
+    await screen.findByRole("dialog");
     expect(screen.getByRole("dialog").textContent).toMatch(/microphone audio/i);
-    fireEvent.click(screen.getByRole("button", { name: /i understand/i }));
+    fireEvent.click(screen.getByRole("button", { name: /동의하고 통역 시작/ }));
     await waitFor(() => expect(calls.some((url) => url.includes("/api/stt/token"))).toBe(true));
   });
 });

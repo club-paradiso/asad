@@ -8,7 +8,7 @@
  * script. Acknowledging one therefore must not silently count as acknowledging
  * the other.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/primitives";
 import { useCapability } from "@/hooks/useCapability";
 
@@ -53,30 +53,7 @@ export function hasAcknowledged(context: PrivacyDisclosureContext = "live"): boo
   }
 }
 
-const COPY: Record<
-  PrivacyDisclosureContext,
-  {
-    label: string;
-    title: string;
-    intro: string;
-    sensitivity: string;
-    accept: string;
-    localOnly: string;
-    detailsDoc: string;
-  }
-> = {
-  live: {
-    label: "Before your first live session",
-    title: "This setup sends what is said to a free AI service",
-    intro:
-      "With the current configuration, the Korean transcript and the English assistance are sent to:",
-    sensitivity:
-      "A live session carries whatever the speaker says — names, testimonies, medical or legal detail, an unpublished manuscript. If this one is sensitive, use local-only mode: it sends nothing anywhere, and Scripture, terminology and wordplay detection all still work.",
-    accept: "I understand — continue",
-    localOnly: "Use local-only mode",
-    detailsDoc: "docs/privacy.md",
-  },
-  prep: {
+const prepCopy = {
     label: "Before using AI preparation",
     title: "This brief may send your prep material to a free AI service",
     intro:
@@ -86,7 +63,6 @@ const COPY: Record<
     accept: "I understand — build brief",
     localOnly: "Build local-only brief",
     detailsDoc: "docs/prep-privacy.md",
-  },
 };
 
 export function PrivacyDisclosure({
@@ -94,11 +70,13 @@ export function PrivacyDisclosure({
   onAccept,
   onUseLocalOnly,
   context = "live",
+  onCancel,
 }: {
   providers: DisclosureProvider[];
   onAccept: () => void;
   onUseLocalOnly: () => void;
   context?: PrivacyDisclosureContext;
+  onCancel?: () => void;
 }) {
   // Derived, not stored: whether the disclosure is due is a function of the
   // configured providers and what this browser has already accepted. Setting
@@ -106,7 +84,7 @@ export function PrivacyDisclosure({
   const acknowledged = useCapability(() => hasAcknowledged(context), true);
   const [dismissed, setDismissed] = useState(false);
   const visible = providers.length > 0 && !acknowledged && !dismissed;
-  const copy = COPY[context];
+  const copy = prepCopy;
 
   const acknowledge = useCallback(() => {
     try {
@@ -125,7 +103,50 @@ export function PrivacyDisclosure({
     else onUseLocalOnly();
   };
 
+  const modal = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = modal.current;
+    if (!visible || !element) return;
+    if (element.showModal) element.showModal();
+    else element.setAttribute("open", "");
+    return () => element.close?.();
+  }, [visible]);
+
   if (!visible) return null;
+  if (context === "live") {
+    return (
+      <dialog ref={modal} onCancel={onCancel} aria-labelledby="live-privacy-title"
+        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg bg-white p-5 text-[var(--fg)] backdrop:bg-black/60">
+        <h2 id="live-privacy-title" className="text-xl font-bold">마이크를 켜기 전에</h2>
+        <p className="mt-3 text-sm leading-relaxed">
+          음성이나 발언 내용이 외부 서비스로 전송될 수 있어요. 민감한 내용은 말하지 마세요.
+        </p>
+        <ul className="my-4 grid gap-3 text-sm leading-relaxed">
+          {providers.map((provider) => (
+            <li key={provider.label}>
+              {provider.label === "Browser speech-recognition service" ? (
+                <p>브라우저가 음성을 인식하기 위해 마이크 소리를 브라우저 제공사로 보낼 수 있어요.</p>
+              ) : (
+                <><strong>{provider.label}</strong>
+                <p>{provider.label === "Cloud interpretation provider"
+                  ? "제공자 정보를 불러오지 못했어요. 전송 대상을 확인할 수 없습니다."
+                  : provider.label === "Deepgram speech recognition" || provider.label === "OpenAI speech recognition"
+                    ? "음성을 글로 바꾸기 위해 마이크 소리를 실시간 전송해요."
+                    : "무료 서비스가 발언 내용과 번역을 제품 개선에 사용할 수 있어요."}</p>
+                <p lang="en" className="mt-1 text-xs text-[var(--fg-muted)]">{provider.note}</p></>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p className="mb-4 text-sm text-[var(--fg-muted)]">동의하면 이 브라우저에 선택을 기억해요.</p>
+        <div className="grid gap-2">
+          <Button tone="primary" onClick={() => choose("cloud")}>동의하고 통역 시작</Button>
+          <Button onClick={() => choose("local-only")}>전송 없이 데모로 전환</Button>
+          <button type="button" onClick={onCancel} className="min-h-11 text-sm">설정으로 돌아가기</button>
+        </div>
+      </dialog>
+    );
+  }
 
   return (
     <div

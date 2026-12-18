@@ -1,7 +1,7 @@
 .desk {
   min-width: 0;
   padding: clamp(18px, 2vw, 26px);
-  border: 2px solid var(--accent);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-panel);
   background: white;
   scroll-margin-top: 16px;
@@ -13,13 +13,13 @@
   align-items: baseline;
   color: var(--accent);
 }
-.heading h2 {
+.heading h1 {
   font-size: 1.5rem;
   font-weight: 830;
   letter-spacing: -.035em;
 }
 .heading span {
-  font-style: italic;
+
   font-weight: 780;
   font-size: .875rem;
 }
@@ -29,7 +29,9 @@
   font-size: .875rem;
   margin: 3px 0 14px;
 }
+.desk label { display: block; margin-top: 16px; font-size: .875rem; color: var(--fg-muted); }
 .desk select {
+  color: var(--fg);
   display: block;
   width: 100%;
   min-height: 48px;
