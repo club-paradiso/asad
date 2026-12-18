@@ -175,3 +175,22 @@ describe("launcher input kind", () => {
     expect(input.level).toBe("ready");
   });
 });
+
+describe("on-device Whisper turbo readiness", () => {
+  const language = (input: Partial<Parameters<typeof readinessRows>[0]>) =>
+    readinessRows({ config: configWithDisclosure, source: "offline", ...input })
+      .find((row) => row.label === "언어");
+
+  it("accepts the counter's eight languages online and keeps Korean tiny on Korean → English", () => {
+    for (const tag of ["ko-KR", "en-US", "zh-CN", "ru-RU", "mn-MN", "vi-VN", "id-ID", "hi-IN"]) {
+      const target = tag === "ko-KR" ? "en-US" : "ko-KR";
+      expect(language({ localSpeechModel: "speechTurbo", sourceLanguage: tag, targetLanguage: target })?.level).toBe("ready");
+    }
+    expect(language({ sourceLanguage: "mn-MN", targetLanguage: "ko-KR" })?.level).toBe("blocked");
+  });
+
+  it("blocks a language outside the eight and keeps offline mode on Korean → English", () => {
+    expect(language({ localSpeechModel: "speechTurbo", sourceLanguage: "th-TH", targetLanguage: "ko-KR" })?.level).toBe("blocked");
+    expect(language({ localSpeechModel: "speechTurbo", offlineMode: true, sourceLanguage: "mn-MN", targetLanguage: "ko-KR" })?.level).toBe("blocked");
+  });
+});

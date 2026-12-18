@@ -9,6 +9,7 @@ import {
   prefetchSttCredentials,
 } from "@/providers/stt";
 import type { CounterProfileId } from "@/counter/profiles";
+import { localRuntime, turboLanguage } from "@/providers/offline/runtime";
 import {
   CounterSpeechController,
   type CounterVoiceFailure,
@@ -35,6 +36,13 @@ export function useVoiceInput(
   const preparing = useRef(false);
   const cancelledWhilePreparing = useRef(false);
   const lastPartial = useRef("");
+
+  // A staff device that already downloaded on-device Whisper loads it here,
+  // so the first turn does not wait for a 566 MB graph. Without a cached
+  // model this returns at once and downloads nothing.
+  useEffect(() => {
+    if (turboLanguage(lang)) void localRuntime.prepare(["speechTurbo"], false);
+  }, [lang]);
 
   const prewarm = useCallback(() => {
     if (!counterCode || !counterToken || !languageCanBeHeard) return;

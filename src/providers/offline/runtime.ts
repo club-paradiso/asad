@@ -16,6 +16,8 @@ interface ModelState {
 interface OfflineState {
   translation: ModelState;
   speech: ModelState;
+  /** Multilingual Whisper large-v3-turbo on WebGPU. Opt-in, never auto-downloaded. */
+  speechTurbo: ModelState;
   shell: boolean;
   speechRoute?: string;
   translationRoute?: string;
@@ -38,12 +40,46 @@ const ASSETS = ["inference.js", "source-vocab.mjs", "transformers.min.js", "ort-
 const SHELL_CACHE = "asad-offline-shell-v2";
 const MARKER = "/offline-v2/shell-ready";
 const empty = (): ModelState => ({ status: "unavailable", samples: [] });
-const INITIAL: OfflineState = { translation: empty(), speech: empty(), shell: false };
+const INITIAL: OfflineState = { translation: empty(), speech: empty(), speechTurbo: empty(), shell: false };
 const WORD = /[a-z]{2,}/i;
 const SPEECH_SAMPLE_TEXT = /공평|확실히/;
 export const isEnglishTranslation = (source: string, text: string) =>
   !!text.trim() && source.trim() !== text.trim() && WORD.test(text) &&
   (text.match(/[a-z]/gi)?.length ?? 0) > (text.match(/[가-힣]/g)?.length ?? 0);
+
+/** Options a single run may carry. Only speech models read them. */
+export interface RunOptions {
+  /** Whisper language code, e.g. "mn". Never auto-detected for Turbo. */
+  language?: string;
+}
+
+/**
+ * The counter's eight languages, as Whisper codes. Turbo is offered only for
+ * these: each is a language Whisper lists, and each is one the 8-language CI
+ * check transcribes. Anything else stays on the paths that already serve it.
+ */
+export const TURBO_LANGUAGES = ["ko", "en", "zh", "ru", "mn", "vi", "id", "hi"] as const;
+export const turboLanguage = (tag: string | undefined): string | null => {
+  const base = tag?.trim().split(/[-_]/)[0]?.toLowerCase();
+  return base && (TURBO_LANGUAGES as readonly string[]).includes(base) ? base : null;
+};
+
+/**
+ * Why this device cannot run Turbo, or null when it can.
+ *
+ * Turbo is WebGPU only, on purpose: the ~566 MB q4f16 graph needs float16
+ * shaders, and on the WASM CPU path one 30-second Whisper window takes far
+ * longer than a counter turn can wait. A device that cannot run it is told so
+ * before anything is downloaded, rather than after.
+ */
+export async function turboUnsupportedReason(): Promise<string | null> {
+  const gpu = (globalThis.navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ features: Set<string> } | null> } })?.gpu;
+  if (!gpu) return "이 브라우저는 WebGPU를 지원하지 않아 기기 안 Whisper를 쓸 수 없어요. 최신 크롬이나 엣지에서 열어 주세요.";
+  const adapter = await gpu.requestAdapter().catch(() => null);
+  if (!adapter) return "이 기기에서 WebGPU 그래픽 장치를 찾지 못해 기기 안 Whisper를 쓸 수 없어요.";
+  if (!adapter.features.has("shader-f16")) return "이 기기의 그래픽 장치가 float16 연산(shader-f16)을 지원하지 않아 기기 안 Whisper를 쓸 수 없어요.";
+  return null;
+}
 
 export const localModelInfo = (kind: LocalModel) => ({
   ...models[kind],
@@ -66,7 +102,7 @@ export class InferenceWorker {
   }
 
   request(kind: LocalModel, action: "download" | "run", input?: string | Float32Array,
-    signal?: AbortSignal, progress?: (ratio: number) => void): Promise<Reply> {
+    signal?: AbortSignal, progress?: (ratio: number) => void, options?: RunOptions): Promise<Reply> {
     if (signal?.aborted) return Promise.reject(new DOMException("Cancelled", "AbortError"));
     if (this.pending.size >= 3) return Promise.reject(new Error("Local inference is busy. Try again."));
     this.worker ??= new Worker(RUNTIME + "inference.js", { type: "module", name: "asad-local-inference" });
@@ -85,11 +121,17 @@ export class InferenceWorker {
       // ONNX cannot interrupt a running graph. Reject its result immediately
       // while keeping its slot counted until the graph settles or times out.
       const abort = () => reject(new DOMException("Cancelled", "AbortError"));
+      const bytes = this.specs[kind].files.reduce((sum, file) => sum + file.bytes, 0);
+      // Turbo is ~566 MB: allow ~0.5 MB/s before calling a download stuck, and
+      // its first run also compiles WebGPU shaders for a large graph.
+      const limit = action === "download"
+        ? Math.max(300_000, Math.round(bytes / 500))
+        : kind === "speechTurbo" ? 120_000 : 25_000;
       const timer = setTimeout(() => {
         this.resetWorker(action === "download"
           ? "Model download timed out. Retry to resume verified files."
           : "Local inference timed out. The worker was restarted to free memory.");
-      }, action === "download" ? 300_000 : 25_000);
+      }, limit);
       const fail = (error: Error) => { cleanup(); reject(error); };
       this.pending.set(id, {
         receive: (reply) => {
@@ -103,7 +145,7 @@ export class InferenceWorker {
       });
       signal?.addEventListener("abort", abort, { once: true });
       try {
-        worker.postMessage({ id, kind, action, input, spec: this.specs[kind] },
+        worker.postMessage({ id, kind, action, input, options, spec: this.specs[kind] },
           input instanceof Float32Array ? [input.buffer] : []);
       } catch (error) {
         fail(error instanceof Error ? error : new Error("Could not submit local inference."));
@@ -156,9 +198,13 @@ class LocalRuntime extends InferenceWorker {
     }
   }
 
-  async run(kind: LocalModel, input: string | Float32Array, signal?: AbortSignal) {
+  async run(kind: LocalModel, input: string | Float32Array, signal?: AbortSignal, options?: RunOptions) {
+    if (kind === "speechTurbo" && !options?.language) {
+      // Whisper would otherwise guess, and a guess is how Mongolian becomes Russian.
+      throw new Error("기기 안 Whisper에는 인식할 언어가 필요해요.");
+    }
     try {
-      const reply = await this.request(kind, "run", input, signal);
+      const reply = await this.request(kind, "run", input, signal, undefined, options);
       return { text: reply.result?.trim() ?? "", reply };
     } catch (error) {
       if (!(error instanceof Error && error.name === "AbortError")) {
@@ -206,6 +252,10 @@ class LocalRuntime extends InferenceWorker {
         for (const kind of kinds) {
           if (!current()) return;
           if (!download && !(await caches.has(modelCacheName(kind)))) continue;
+          if (kind === "speechTurbo") {
+            const reason = await turboUnsupportedReason();
+            if (reason) throw new Error(reason);
+          }
           if (download) {
             const exists = await caches.has(modelCacheName(kind));
             const storage = await navigator.storage?.estimate?.().catch(() => undefined);
@@ -218,7 +268,8 @@ class LocalRuntime extends InferenceWorker {
           }
           this.patch(kind, { status: "loading", error: undefined });
           const sample = kind === "translation" ? "오늘 날씨가 좋습니다." : await speechFixture();
-          const { text, reply } = await this.run(kind, sample);
+          const { text, reply } = await this.run(kind, sample, undefined,
+            kind === "speechTurbo" ? { language: "ko" } : undefined);
           if (!current()) return;
           if (typeof sample === "string" ? !isEnglishTranslation(sample, text) : !SPEECH_SAMPLE_TEXT.test(text)) {
             throw new Error("The local model did not pass its inference check.");

@@ -1,0 +1,86 @@
+# Verify the pinned on-device Whisper large-v3-turbo files and measure them.
+#
+# Runs only when the model registry, the browser worker or this check changes,
+# because it downloads ~566 MB of model files and a few FLEURS test clips.
+# No secrets and no paid APIs: Hugging Face downloads are anonymous.
+#
+# Results are written as check annotations (one per language plus the pin
+# check) so they can be read from the pull request without opening logs.
+name: Whisper turbo model check
+
+on:
+  pull_request:
+    paths:
+      - src/providers/offline/models.json
+      - public/offline-v2/inference.js
+      - scripts/bench-whisper-turbo.mjs
+      - .github/workflows/whisper-turbo.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: whisper-turbo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Pin and 8-language check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Model cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/turbo/models
+          key: whisper-turbo-${{ hashFiles('src/providers/offline/models.json') }}
+
+      - name: Download, verify and transcribe
+        id: bench
+        continue-on-error: true
+        run: node scripts/bench-whisper-turbo.mjs "$RUNNER_TEMP/turbo" "$RUNNER_TEMP/turbo/report.json"
+
+      - name: Annotate pin check
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = process.env.RUNNER_TEMP + "/turbo/report.json";
+            if (!fs.existsSync(path)) { console.log("::error title=Whisper turbo::No report was written. Check the bench step."); process.exit(0); }
+            const r = JSON.parse(fs.readFileSync(path, "utf8"));
+            const files = r.files.map(f => `${f.ok ? "OK" : "MISMATCH"} ${f.path} ${f.bytes} ${f.sha256}`).join("%0A");
+            const head = `revision ${r.revision} (pinned ${r.pinnedRevision}) pinned=${r.pinned} load=${r.loadMs}ms peakRSS=${r.peakRssMiB}MiB ${r.environment}`;
+            console.log(`::notice title=Whisper turbo pin::${head}%0A${files}${r.loadError ? "%0ALOAD ERROR " + r.loadError : ""}`);
+          '
+
+      - name: Annotate languages
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = process.env.RUNNER_TEMP + "/turbo/report.json";
+            if (!fs.existsSync(path)) process.exit(0);
+            const r = JSON.parse(fs.readFileSync(path, "utf8"));
+            const clean = (s) => String(s).replace(/[\r\n%]/g, " ").slice(0, 300);
+            for (const l of r.languages) {
+              const rows = l.rows.map(x => `${x.seconds}s ${x.ms}ms CER ${x.cer}%0A  ref: ${clean(x.reference)}%0A  out: ${clean(x.output)}`).join("%0A");
+              console.log(`::notice title=Whisper turbo ${l.tag}::mean CER ${l.meanCer} mean ${l.meanMs}ms${l.failure ? " FAILURE " + clean(l.failure) : ""}%0A${rows}`);
+            }
+          '
+
+      - name: Fail when the bench failed
+        if: steps.bench.outcome != 'success'
+        run: exit 1

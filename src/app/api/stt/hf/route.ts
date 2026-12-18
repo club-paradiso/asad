@@ -11,6 +11,7 @@ import { normaliseCode } from "@/counter/codes";
 import { counterStore } from "@/counter/store";
 import { isSensitiveCounterProfile } from "@/counter/profiles";
 import { findLanguage } from "@/counter/languages";
+import { whisperLanguage } from "@/providers/stt/language";
 import { MAX_COUNTER_UTTERANCE_BYTES } from "@/providers/stt/audio";
 import {
   COUNTER_TOKEN_HEADER,
@@ -44,9 +45,17 @@ export async function POST(request: Request) {
   if (audio.byteLength > MAX_COUNTER_UTTERANCE_BYTES + 44) {
     return error(413, "Voice input is too long. Please use a shorter turn or type your message.");
   }
+  // The visitor chose this language on their own screen. Whisper is told it
+  // instead of guessing from a few seconds of audio: auto-detection is what
+  // turns Mongolian into Russian and Hindi into Urdu. An unknown tag is refused
+  // rather than defaulted, because forcing the wrong language is worse than
+  // asking the visitor to type.
   const language = typeof body.language === "string" && findLanguage(body.language)
     ? body.language
-    : "en-US";
+    : null;
+  if (!language || !whisperLanguage(language)) {
+    return error(400, "Voice fallback does not support this language. Please type your message.");
+  }
 
   // Do not trust a browser-supplied profile. Look up the transient session and
   // fail closed if it is unavailable: a generic provider must never receive a
@@ -97,6 +106,22 @@ export function parseHfTranscription(value: unknown): string | null {
   return typeof text === "string" && text.trim() ? text.trim().slice(0, 4000) : null;
 }
 
+/** Hugging Face's OpenAI-compatible speech-to-text endpoint. */
+export const HF_TRANSCRIPTIONS_URL = "https://router.huggingface.co/v1/audio/transcriptions";
+
+/**
+ * Pin the provider unless the deployment pinned one itself.
+ *
+ * Without a suffix the router may pick any provider serving the model. Pinning
+ * keeps visitor audio on the same provider ASAD has always used and makes a
+ * provider outage an explicit error instead of a silent move elsewhere.
+ */
+export function pinnedHfModel(model: string): string {
+  const name = model.trim();
+  const [, provider] = name.split(":");
+  return provider ? name : `${name}:hf-inference`;
+}
+
 export async function requestHfTranscription(input: {
   token: string;
   model: string;
@@ -104,31 +129,34 @@ export async function requestHfTranscription(input: {
   language: string;
   fetcher?: typeof fetch;
 }): Promise<{ ok: true; text: string } | { ok: false; status: number; message: string; retryAfter?: string }> {
+  const whisper = whisperLanguage(input.language);
+  if (!whisper) {
+    return { ok: false, status: 400, message: "Voice fallback does not support this language. Please type your message." };
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), HF_TIMEOUT_MS);
   try {
-    // Raw WAV is the documented ASR request format when no optional parameters
-    // are sent. Whisper auto-detects language; preserving that avoids wrongly
-    // forcing regional language tags into a provider-specific schema.
     // Copy into an ArrayBuffer, rather than forwarding a Buffer/typed-array
-    // view whose backing store could be shared. It also keeps the Fetch body
-    // type portable across Node and Vercel's runtime typings.
-    const requestBody = new Uint8Array(input.audio.byteLength);
-    requestBody.set(input.audio);
-    const response = await (input.fetcher ?? fetch)(
-      `https://router.huggingface.co/hf-inference/models/${encodeURIComponent(input.model)}`,
-      {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${input.token}`,
-          "content-type": "audio/wav",
-          accept: "application/json",
-        },
-        body: requestBody.buffer,
-        signal: controller.signal,
-        cache: "no-store",
+    // view whose backing store could be shared.
+    const wav = new Uint8Array(input.audio.byteLength);
+    wav.set(input.audio);
+    // The raw-bytes ASR request cannot carry a language. The OpenAI-compatible
+    // route can, and Hugging Face documents `language` (ISO 639-1) for it.
+    const form = new FormData();
+    form.set("model", pinnedHfModel(input.model));
+    form.set("language", whisper.code);
+    form.set("response_format", "json");
+    form.set("file", new Blob([wav.buffer], { type: "audio/wav" }), "turn.wav");
+    const response = await (input.fetcher ?? fetch)(HF_TRANSCRIPTIONS_URL, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${input.token}`,
+        accept: "application/json",
       },
-    );
+      body: form,
+      signal: controller.signal,
+      cache: "no-store",
+    });
     const json = await response.json().catch(() => null);
     const text = response.ok ? parseHfTranscription(json) : null;
     if (text) return { ok: true, text };

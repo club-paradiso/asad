@@ -129,15 +129,24 @@ async function load(kind, spec) {
   if (models.has(kind)) return models.get(kind);
   if (!(await complete(spec))) throw new Error("Local model is incomplete. Prepare it again in Settings.");
   const started = performance.now();
-  const task = kind === "speech" ? "automatic-speech-recognition" : "translation";
-  // WASM is the supported baseline. The WebGPU backend is deliberately opt-in
-  // at the protocol level and never used by the live console without validation.
-  const preferences = spec.experimentalGpu && navigator.gpu ? ["webgpu", "wasm"] : ["wasm"];
+  const task = kind === "speech" || kind === "speechTurbo" ? "automatic-speech-recognition" : "translation";
+  // WASM is the supported baseline. A spec that declares `device: "webgpu"`
+  // (Whisper large-v3-turbo) runs on WebGPU only: on WASM one 30-second window
+  // of that model is far too slow for a counter turn, so there is no CPU
+  // fallback to fall into silently. The page checks support before download;
+  // this check repeats it inside the worker that actually runs the graph.
+  if (spec.device === "webgpu") {
+    const adapter = navigator.gpu ? await navigator.gpu.requestAdapter().catch(() => null) : null;
+    if (!adapter) throw new Error("WebGPU is unavailable in this browser, so on-device Whisper cannot run.");
+    if (!adapter.features.has("shader-f16")) throw new Error("This GPU lacks shader-f16, so on-device Whisper cannot run.");
+  }
+  const preferences = spec.device === "webgpu" ? ["webgpu"]
+    : spec.experimentalGpu && navigator.gpu ? ["webgpu", "wasm"] : ["wasm"];
   for (const device of preferences) {
     try {
       loadingSpec = spec;
       const run = await pipeline(task, spec.repo, {
-        revision: spec.revision, dtype: "q8", device, local_files_only: true,
+        revision: spec.revision, dtype: spec.dtype ?? "q8", device, local_files_only: true,
         session_options: { enableCpuMemArena: false },
       });
       const translate = spec.repo === "bjkang12104/opus-mt-en-ko" ? await englishEncoder(run, spec) : null;
@@ -145,7 +154,7 @@ async function load(kind, spec) {
       models.set(kind, loaded);
       return loaded;
     } catch (error) {
-      if (device === "wasm") throw error;
+      if (device === preferences.at(-1)) throw error;
     } finally {
       loadingSpec = undefined;
     }
@@ -154,7 +163,7 @@ async function load(kind, spec) {
 
 let tail = Promise.resolve();
 self.addEventListener("message", ({ data }) => {
-  const { id, kind, spec, action, input } = data;
+  const { id, kind, spec, action, input, options } = data;
   const publish = (message) => self.postMessage({ id, ...message });
   tail = tail.then(async () => {
     if (action === "probe") {
@@ -171,11 +180,14 @@ self.addEventListener("message", ({ data }) => {
       publish({ ok: true });
       return;
     }
+    if (kind === "speechTurbo" && !options?.language) throw new Error("On-device Whisper needs a language.");
     const { run, translate, device, setupMs } = await load(kind, spec);
     publish({ loading: false });
     const started = performance.now();
     const result = kind === "speech"
       ? (await run(input, { language: "ko", task: "transcribe", return_timestamps: false, max_new_tokens: 96 })).text
+      : kind === "speechTurbo"
+      ? (await run(input, { language: options?.language, task: "transcribe", return_timestamps: false, max_new_tokens: 160 })).text
       : translate ? await translate(input)
       : (await run(input, { max_new_tokens: 160, truncation: true })).at(0)?.translation_text;
     publish({ ok: true, result, ms: performance.now() - started, device, setupMs });

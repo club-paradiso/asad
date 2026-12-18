@@ -25,6 +25,7 @@ import {
   sttLanguageSupport,
 } from "@/providers/stt/capability";
 import { sttKeyterms } from "@/counter/domain-vocabulary";
+import { localRuntime, turboLanguage } from "@/providers/offline/runtime";
 import type { CounterProfileId } from "@/counter/profiles";
 import { VoiceAttemptTrace, type VoiceFailureCategory } from "./voice-diagnostics";
 
@@ -75,8 +76,22 @@ export interface CounterSpeechDependencies {
     code?: string;
     counterToken?: string;
   }): Promise<string>;
+  /**
+   * Whether this device has verified on-device Whisper large-v3-turbo for the
+   * language. Optional so existing callers keep their behaviour.
+   */
+  localWhisperReady?(language: string): boolean;
+  transcribeLocal?(input: { pcm16: ArrayBuffer; language: string }): Promise<string>;
   connectTimeoutMs: number;
   stableDelayMs: number;
+}
+
+/** PCM16 little-endian → float samples for the local worker. */
+export function pcm16ToFloat32(buffer: ArrayBuffer): Float32Array {
+  const view = new DataView(buffer);
+  const samples = new Float32Array(Math.floor(buffer.byteLength / 2));
+  for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768;
+  return samples;
 }
 
 /** Optional context that only sharpens recognition; never required to listen. */
@@ -94,6 +109,15 @@ const DEFAULT_DEPENDENCIES: CounterSpeechDependencies = {
   cloudAudioSupported: () => MicrophoneCapture.isSupported(),
   hfFallbackSupported: () => MicrophoneCapture.isSupported(),
   transcribeHf: transcribeWithHuggingFace,
+  localWhisperReady: (language) =>
+    !!turboLanguage(language) && localRuntime.snapshot().speechTurbo.status === "ready",
+  transcribeLocal: async ({ pcm16, language }) => {
+    const code = turboLanguage(language);
+    if (!code) throw new Error("On-device Whisper does not cover this language.");
+    const { text, reply } = await localRuntime.run("speechTurbo", pcm16ToFloat32(pcm16), undefined, { language: code });
+    localRuntime.record("speechTurbo", reply);
+    return text;
+  },
   connectTimeoutMs: 4500,
   // Trailing silence before a turn is treated as finished. Raised from 1.4 s:
   // people at a counter pause mid-sentence to find a word, and ending their
@@ -241,6 +265,28 @@ export class CounterSpeechController {
       return this.complete("", false, "unsupported-language");
     }
 
+    // A device where staff prepared on-device Whisper uses it first: the
+    // audio never leaves the device. It fails closed — an error here is shown
+    // as an error, never quietly retried through a recogniser that would send
+    // the same audio to a browser vendor or Hugging Face.
+    if (
+      this.dependencies.localWhisperReady?.(this.language) &&
+      this.dependencies.transcribeLocal &&
+      this.dependencies.cloudAudioSupported()
+    ) {
+      trace.provider("local-whisper", "native");
+      const transcribeLocal = this.dependencies.transcribeLocal;
+      try {
+        const text = await this.attemptBatch((pcm16) => transcribeLocal({ pcm16, language: this.language }));
+        trace.finish(text.trim() ? undefined : "no-speech");
+        return this.complete(text, false);
+      } catch (error) {
+        const failure = toFailure(error);
+        trace.finish(diagnosticCategory(failure));
+        return this.complete("", false, failure);
+      }
+    }
+
     let credentials: SttCredentials | null = null;
     let usedFallback = false;
 
@@ -338,7 +384,12 @@ export class CounterSpeechController {
     if (batchSupportsLanguage && this.dependencies.hfFallbackSupported()) {
       trace.provider("hf", "fallback-only");
       try {
-        const text = await this.attemptHuggingFace();
+        const text = await this.attemptBatch((pcm16) => this.dependencies.transcribeHf({
+          pcm16,
+          language: this.language,
+          code: this.counterCode,
+          counterToken: this.counterToken,
+        }));
         trace.finish(text.trim() ? undefined : "no-speech");
         return this.complete(text, usedFallback);
       } catch (error) {
@@ -584,7 +635,7 @@ export class CounterSpeechController {
   }
 
   /** Capture only one spoken turn, then submit its in-memory PCM buffer once. */
-  private async attemptHuggingFace(): Promise<string> {
+  private async attemptBatch(transcribe: (pcm16: ArrayBuffer) => Promise<string>): Promise<string> {
     if (this.disposed) throw new AttemptError("stopped");
 
     const audio = new Pcm16UtteranceBuffer();
@@ -653,12 +704,7 @@ export class CounterSpeechController {
       // finished turn must never keep capturing while audio is in flight.
       await microphone.stop().catch(() => {});
       microphone = null;
-      return await this.dependencies.transcribeHf({
-        pcm16: audio.toArrayBuffer(),
-        language: this.language,
-        code: this.counterCode,
-        counterToken: this.counterToken,
-      });
+      return await transcribe(audio.toArrayBuffer());
     } finally {
       if (silenceTimer) clearTimeout(silenceTimer);
       if (maxTimer) clearTimeout(maxTimer);
