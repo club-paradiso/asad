@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCapability } from "@/hooks/useCapability";
 import { guardedFetch } from "@/lib/session-client";
-import { getAudioSessionState, setAudioSessionMode, testToneWav } from "./audio-routing";
+import { getAudioSessionState, setAudioSessionMode, testToneWav, type SessionAudioMode } from "./audio-routing";
 import { MAX_EARBUD_AUDIO_BACKLOG } from "./speakable";
 
 export type EarbudPlaybackMode = "browser" | "gemini";
@@ -12,6 +12,19 @@ interface PendingSpeech { text: string; queuedAt: number }
 const STALE_AFTER_MS = 8_000;
 const BROWSER_START_TIMEOUT_MS = 2_800;
 const BROWSER_FINISH_TIMEOUT_MS = 10_000;
+
+// Use the same voice selection for both the user's check and each translation.
+function speech(text: string, language: string) {
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = language;
+  utterance.rate = 1.12;
+  const target = language.toLowerCase();
+  const voices = window.speechSynthesis.getVoices();
+  utterance.voice = voices.find(v => v.lang.toLowerCase() === target)
+    ?? voices.find(v => v.lang.toLowerCase().startsWith(target.split("-")[0] + "-"))
+    ?? null;
+  return utterance;
+}
 
 export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
   const supported = useCapability(() =>
@@ -22,7 +35,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
   const [status, setStatus] = useState<AudioStatus>("idle");
   const [notice, setNotice] = useState<string | null>(null);
   const [routeTest, setRouteTest] = useState<"untested" | "playing" | "played" | "failed">("untested");
-  const [voiceTest, setVoiceTest] = useState<"untested" | "started" | "ended" | "failed">("untested");
+  const [voiceTest, setVoiceTest] = useState<"untested" | "pending" | "started" | "ended" | "failed">("untested");
   const [audioSession, setAudioSession] = useState("unknown");
   const backlog = useRef<PendingSpeech[]>([]);
   const busy = useRef(false);
@@ -57,6 +70,8 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
     busy.current = false;
     clearResources();
     setStatus("idle");
+    setNotice(null);
+    setVoiceTest("untested");
   }, [clearResources]);
 
   useEffect(() => () => {
@@ -157,13 +172,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
     }
     const synth = window.speechSynthesis;
     synth.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = targetRef.current;
-    utterance.rate = 1.12;
-    const target = targetRef.current.toLowerCase();
-    utterance.voice = synth.getVoices().find(v => v.lang.toLowerCase() === target)
-      ?? synth.getVoices().find(v => v.lang.toLowerCase().startsWith(target.split("-")[0] + "-"))
-      ?? null;
+    const utterance = speech(text, targetRef.current);
     setStatus("preparing");
     let started = false;
     utterance.onstart = () => {
@@ -178,26 +187,28 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
       }, BROWSER_FINISH_TIMEOUT_MS);
     };
     utterance.onend = () => finish(token);
-    utterance.onerror = e => {
+    utterance.onerror = () => {
       if (generation.current !== token) return;
       setStatus("error");
-      setNotice(`Safari 음성 합성 오류: ${e.error}. 오디오 파일 출력을 시도해.`);
+      setNotice("음성을 재생하지 못했어요. 출력 장치를 확인한 뒤 다시 듣기를 누르세요.");
       backlog.current = [];
       if (watchdog.current) clearTimeout(watchdog.current);
       busy.current = false;
     };
     try {
-      synth.resume();
-      synth.speak(utterance);
+      // Install before speak(). A synchronous onstart must keep its finish timer.
       watchdog.current = setTimeout(() => {
         if (token !== generation.current || started) return;
         synth.cancel();
-        setNotice("Safari 음성 합성기가 시작되지 않았어. 음성 테스트/오디오 파일 방식으로 점검해.");
+        setNotice("음성이 시작되지 않았어요. 출력 장치를 확인한 뒤 다시 듣기를 누르세요.");
         setStatus("error");
         backlog.current = [];
         busy.current = false;
       }, BROWSER_START_TIMEOUT_MS);
+      synth.resume();
+      synth.speak(utterance);
     } catch {
+      if (watchdog.current) clearTimeout(watchdog.current);
       setStatus("error");
       setNotice("브라우저 음성 재생을 시작할 수 없어.");
       busy.current = false;
@@ -237,28 +248,36 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
     void audio.play().catch(() => setRouteTest("failed"));
   }, [stop]);
 
-  const testVoice = useCallback(() => {
+  const testVoice = useCallback((mode: SessionAudioMode = "playback") => {
     stop();
-    setVoiceTest("untested");
-    setAudioSessionMode("playback");
+    setAudioSessionMode(mode);
     setAudioSession(getAudioSessionState());
     const token = generation.current;
     if (selected.current === "browser" && "speechSynthesis" in window) {
-      const utterance = new SpeechSynthesisUtterance(targetRef.current === "en-US"
-        ? "ASAD English speech output test." : "ASAD 한국어 음성 재생 점검입니다.");
-      utterance.lang = targetRef.current;
-      let responded = false;
-      utterance.onstart = () => { responded = true; if (generation.current === token) setVoiceTest("started"); };
-      utterance.onend = () => { responded = true; if (generation.current === token) setVoiceTest("ended"); };
-      utterance.onerror = () => { if (generation.current === token) setVoiceTest("failed"); };
+      setVoiceTest("pending");
+      const utterance = speech(targetRef.current === "en-US"
+        ? "ASAD English speech output test." : "ASAD 한국어 음성 재생 점검입니다.", targetRef.current);
+      const finishTest = (state: "ended" | "failed") => {
+        if (generation.current !== token) return;
+        generation.current++;
+        if (watchdog.current) clearTimeout(watchdog.current);
+        setVoiceTest(state);
+        if (state === "failed") window.speechSynthesis.cancel();
+      };
+      utterance.onstart = () => {
+        if (generation.current !== token) return;
+        setVoiceTest("started");
+        if (watchdog.current) clearTimeout(watchdog.current);
+        watchdog.current = setTimeout(() => finishTest("failed"), BROWSER_FINISH_TIMEOUT_MS);
+      };
+      utterance.onend = () => finishTest("ended");
+      utterance.onerror = () => finishTest("failed");
       try {
         window.speechSynthesis.cancel();
         window.speechSynthesis.resume();
+        watchdog.current = setTimeout(() => finishTest("failed"), 3500);
         window.speechSynthesis.speak(utterance);
-        watchdog.current = setTimeout(() => {
-          if (generation.current === token && !responded) setVoiceTest("failed");
-        }, 3_500);
-      } catch { setVoiceTest("failed"); }
+      } catch { finishTest("failed"); }
     } else {
       enqueue("ASAD 한국어 음성 재생 점검입니다.");
       setVoiceTest("started"); // Request dispatched, not an assertion of audible output.

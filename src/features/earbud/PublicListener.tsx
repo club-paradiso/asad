@@ -28,7 +28,7 @@ export function PublicListener() {
   const [status, setStatus] = useState("");
   const [result, setResult] = useState<ListenResult | null>(null);
   const [draft, setDraft] = useState("");
-  const [tested, setTested] = useState(false);
+  const speakResults = useRef(false);
   const [heard, setHeard] = useState(false);
   const session = useRef<ListenSession | null>(null);
   const audio = useSpeechPlayback(target);
@@ -39,9 +39,13 @@ export function PublicListener() {
   const voice = audio.supported && audio.enabled;
   const { pack, state, busy, translate } = useTranslationPack(source, target);
   const direct = usesAsadTranslation(source, target);
-  const canStart = !busy && !earbudPairProblem(source, target) && (!voice || (tested && heard && audio.voiceTest !== "failed"));
+  const canStart = !busy && !earbudPairProblem(source, target);
+  const checking = active && voice && !heard;
+  const testing = audio.voiceTest === "pending" || audio.voiceTest === "started";
+  const micReady = typing || status === "듣는 중";
 
   const release = useCallback(() => {
+    speakResults.current = false;
     session.current?.stop();
     session.current = null;
     silence();
@@ -55,7 +59,7 @@ export function PublicListener() {
     setDraft("");
     setResult(null);
     setWarning("");
-    setTested(false);
+    setStatus("");
     setHeard(false);
   }, [release]);
 
@@ -70,13 +74,36 @@ export function PublicListener() {
     };
   }, [release, stop]);
 
+  useEffect(() => {
+    if (!checking || typing) return;
+    const timer = setTimeout(() => {
+      stop();
+      setWarning("소리 확인 시간이 지나 마이크를 껐어요. 다시 시작해 주세요.");
+    }, 60000);
+    return () => clearTimeout(timer);
+  }, [checking, typing, stop]);
+
+  useEffect(() => {
+    if (!active || !voice) return;
+    // Some browsers also fire devicechange on initial permission. There
+    // is no confirmed route to invalidate before the first test starts.
+    const changed = () => {
+      if (!session.current || (!heard && audio.voiceTest === "untested")) return;
+      stop();
+      setWarning("오디오 장치가 바뀌어 통역을 멈췄어요. 이어폰을 확인하고 다시 시작하세요.");
+    };
+    const devices = navigator.mediaDevices;
+    devices?.addEventListener?.("devicechange", changed);
+    return () => devices?.removeEventListener?.("devicechange", changed);
+  }, [active, voice, heard, audio.voiceTest, stop]);
+
   const callbacks = (): ListenCallbacks => ({
     status: setStatus, partial: setPartial, warning: setWarning,
     failed: (message) => { stop(); setWarning(message); setTyped(true); },
     result: (answer) => {
       setWarning("");
       setResult(answer);
-      if (voice) audio.enqueue(answer.translation);
+      if (speakResults.current) audio.enqueue(answer.translation);
     },
   });
 
@@ -90,8 +117,21 @@ export function PublicListener() {
     session.current = next;
     if (!typing) {
       audio.prepareMic();
-      next.start();
+      next.start({ checkOutput: voice });
+    } else if (voice) {
+      audio.testVoice();
     }
+    if (voice && !translate && !busy) warmServer(source, target);
+  };
+
+  const confirm = (withSound: boolean) => {
+    if (!session.current || !checking || !micReady) return;
+    if (withSound && audio.voiceTest !== "ended") return;
+    silence();
+    speakResults.current = withSound;
+    if (!withSound) audio.setPlayback(false);
+    session.current.confirmOutput();
+    setHeard(withSound);
   };
 
   return (
@@ -104,8 +144,9 @@ export function PublicListener() {
       <main className="mx-auto grid max-w-xl gap-3 px-4 pt-4 pb-[max(24px,env(safe-area-inset-bottom))] break-keep">
         {active ? <h1 className="text-3xl font-bold">{findLanguage(source)?.ko} → {findLanguage(target)?.ko}</h1> :
           <DeskTitle desk="listen"><h1>이어폰 통역</h1></DeskTitle>}
+        {warning && <p role="alert" className="text-[var(--danger)]">{warning}</p>}
         {!active ? <>
-          <p className="text-[var(--fg-muted)]">이어폰을 연결하고 한 문장씩 말해 보세요. 한영 통역은 설치 없이 바로 쓸 수 있어요.</p>
+          <p className="text-[var(--fg-muted)]">한영 통역은 설치 없이 쓸 수 있어요. AirPods는 iPhone 제어 센터에서 재생 대상으로 선택해 주세요.</p>
           <div className="gu-panel grid gap-4 rounded-lg border border-[var(--line)] bg-white p-4">
             <div className="grid grid-cols-2 gap-3">
               <label className="min-w-0 text-sm font-semibold">말하는 언어
@@ -160,19 +201,6 @@ export function PublicListener() {
                 <button className="min-h-11 px-2 underline" onClick={pack.cancel}>취소</button>
               </div>}
             </div>}
-            {voice && <>
-              <button className={tested ? button : primary} onClick={() => {
-                setHeard(false);
-                setTested(true);
-                audio.testVoice();
-                if (!tested && !translate && !busy) warmServer(source, target);
-              }}>{tested ? "테스트 음성 다시 듣기" : "이어폰 소리 확인"}</button>
-              {tested && audio.voiceTest !== "failed" && <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input type="checkbox" checked={heard} className="size-5" onChange={(e) => setHeard(e.target.checked)} />
-                이어폰에서 테스트 음성이 들렸어요
-              </label>}
-              {tested && audio.voiceTest === "failed" && <p role="alert">재생에 실패했어요. 기기의 음량과 출력 장치를 확인해 주세요.</p>}
-            </>}
             {!audio.supported && <p>이 기기는 음성 출력을 지원하지 않아 자막만 표시해요.</p>}
             <p className="text-sm leading-relaxed text-[var(--fg-muted)]">
               {!typing && "브라우저 제공사에 음성이 전송될 수 있어요. "}
@@ -181,9 +209,9 @@ export function PublicListener() {
                 "기기 내 번역이 안 되거나 지원 확인이 2초를 넘기면 문장을 OpenRouter와 연결된 모델로 보내요. "}
               상대방의 동의를 받고 개인정보는 말하거나 입력하지 마세요.
             </p>
-            {(!voice || tested) && <button className={primary} disabled={!canStart} onClick={begin}>
-              {voice ? "동의하고 통역 시작" : "동의하고 자막 시작"}
-            </button>}
+            <button className={primary} disabled={!canStart} onClick={begin}>
+              {!voice ? "동의하고 자막 시작" : typing ? "동의하고 이어폰 소리 확인" : "동의하고 마이크 켜기"}
+            </button>
           </div>
           {audio.supported && <button className="min-h-11 text-sm font-semibold text-[var(--accent)]" onClick={() => {
             stop();
@@ -195,39 +223,62 @@ export function PublicListener() {
             <p role="status">{audio.status === "speaking" ? "번역 읽는 중" : status}</p>
             <button className={button} onClick={stop}>통역 종료</button>
           </div>
-          <section className="gu-panel grid gap-3 rounded-lg border border-[var(--line)] bg-white p-4" aria-label="통역 결과">
-            {result ? <>
-              <p className="text-sm text-[var(--fg-muted)]">{result.via}</p>
-              <p lang={target} aria-live="polite" className="text-2xl font-bold [overflow-wrap:anywhere]">{result.translation}</p>
-              <p lang={source} dir="auto" className="text-[var(--fg-muted)] [overflow-wrap:anywhere]">{result.original}</p>
-              {voice && <button className={button} onClick={() => { silence(); audio.enqueue(result.translation); }}>다시 듣기</button>}
-            </> : <p>{typing ? "문장을 입력하면 여기에 번역이 표시돼요." : "한 문장씩 말하고 잠깐 쉬어 주세요."}</p>}
-            {partial && <p lang={source} dir="auto" className="border-t pt-3 [overflow-wrap:anywhere]">{partial}</p>}
-          </section>
-          {typing && <form className="grid gap-3" onSubmit={(event) => {
-            event.preventDefault();
-            session.current?.submit(draft);
-            setDraft("");
-          }}>
-            <textarea className="min-h-24 rounded-md border bg-white p-3 text-base" aria-label="번역할 문장" placeholder="번역할 문장" dir="auto"
-              value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} />
-            <button className={primary} disabled={!draft.trim() || status === "번역 중" || status === "첫 번역 준비 중…"}>번역하기</button>
-          </form>}
-          {!typing && <button className={button} onClick={() => {
-            // Some browsers leave an utterance in the interim state. Let the
-            // listener verify and submit it manually, without a second capture.
-            session.current?.stop();
-            silence();
-            setAudioSessionMode("auto");
-            setTyped(true);
-            setDraft(partial.slice(0, 500));
-            setPartial("");
-            setStatus("입력 대기");
-            session.current = new ListenSession(source, target, callbacks(), translate);
-          }}>{partial ? "마이크 끄고 인식한 문장 수정" : "마이크 끄고 직접 입력으로 전환"}</button>}
-          <p className="text-sm text-[var(--fg-muted)]">이름·숫자·부정 표현은 원문과 대조하세요. 통역 종료 시 화면의 대화를 지워요.</p>
+          {checking ? <section className="gu-panel grid gap-3 bg-white p-4" aria-label="이어폰 확인">
+            <h2 className="text-xl font-bold">{typing ? "이어폰 소리 확인" : "마이크를 켠 상태로 소리 확인"}</h2>
+            <p className="text-sm text-[var(--fg-muted)]">
+              {typing ? "" : "확인 중에는 인식한 말을 번역하지 않아요. "}
+              테스트 음성이 이어폰에서만 들리는지 확인하세요.
+            </p>
+            {audio.voiceTest === "failed" && <p role="alert">재생에 실패했어요. 음량과 출력 장치를 확인한 뒤 다시 시도하세요.</p>}
+            {audio.voiceTest === "ended" && <button className={primary} disabled={!micReady} onClick={() => confirm(true)}>
+              이어폰에서 들렸어요 · 통역 시작
+            </button>}
+            <button className={audio.voiceTest === "ended" ? button : primary} disabled={!micReady || testing}
+              onClick={() => audio.testVoice(typing ? "playback" : "play-and-record")}>
+              {testing ? "테스트 음성 재생 중…" : audio.voiceTest === "untested" ? "이어폰 소리 확인" : "테스트 음성 다시 듣기"}
+            </button>
+            <button className={button} disabled={!micReady} onClick={() => confirm(false)}>소리 없이 자막만 보기</button>
+          </section> : <>
+            <section className="gu-panel grid gap-3 rounded-lg border border-[var(--line)] bg-white p-4" aria-label="통역 결과">
+              {result ? <>
+                <p className="text-sm text-[var(--fg-muted)]">{result.via}</p>
+                <p lang={target} aria-live="polite" className="text-2xl font-bold [overflow-wrap:anywhere]">{result.translation}</p>
+                <p lang={source} dir="auto" className="text-[var(--fg-muted)] [overflow-wrap:anywhere]">{result.original}</p>
+                {voice && <button className={button} onClick={() => { silence(); audio.enqueue(result.translation); }}>다시 듣기</button>}
+              </> : <p>{typing ? "문장을 입력하면 여기에 번역이 표시돼요." : "한 문장씩 말하고 잠깐 쉬어 주세요."}
+                {!typing && direct && !partial && <span className="mt-2 block text-sm text-[var(--fg-muted)]">
+                  이렇게 말해 보세요. <q lang={source}>{source === "en-US" ? "The train arrives in five minutes." : "오늘은 바다를 보러 가고 싶어요."}</q>
+                </span>}</p>}
+              {partial && <p lang={source} dir="auto" className="border-t pt-3 [overflow-wrap:anywhere]">{partial}</p>}
+            </section>
+            {typing && <form className="grid gap-3" onSubmit={(event) => {
+              event.preventDefault();
+              session.current?.submit(draft);
+              setDraft("");
+            }}>
+              <textarea className="min-h-24 rounded-md border bg-white p-3 text-base" aria-label="번역할 문장" placeholder="번역할 문장" dir="auto"
+                value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} />
+              <button className={primary} disabled={!draft.trim() || status === "번역 중" || status === "첫 번역 준비 중…"}>번역하기</button>
+            </form>}
+            {!typing && <button className={button} onClick={() => {
+              // Some browsers leave an utterance in the interim state. Let the
+              // listener verify and submit it manually, without a second capture.
+              session.current?.stop();
+              silence();
+              // Switching off capture may switch the output back to the phone.
+              speakResults.current = false;
+              setHeard(false);
+              setAudioSessionMode("auto");
+              setTyped(true);
+              setDraft(partial.slice(0, 500));
+              setPartial("");
+              setStatus("입력 대기");
+              session.current = new ListenSession(source, target, callbacks(), translate);
+              if (voice) audio.testVoice();
+            }}>{partial ? "마이크 끄고 인식한 문장 수정" : "마이크 끄고 직접 입력으로 전환"}</button>}
+            <p className="text-sm text-[var(--fg-muted)]">이름·숫자·부정 표현은 원문과 대조하세요. 통역 종료 시 화면의 대화를 지워요.</p>
+          </>}
         </>}
-        {warning && <p role="alert" className="text-[var(--danger)]">{warning}</p>}
         {active && audio.notice && <p role="alert">{audio.notice}</p>}
         <Link href="/#express" className="min-h-11 text-center font-semibold text-[var(--accent)]">준비된 질문과 답 보기</Link>
       </main>
