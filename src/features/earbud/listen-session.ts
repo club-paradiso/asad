@@ -9,6 +9,7 @@ import { validTranslation } from "./validated";
 export type ListenResult = { original: string; translation: string; via: string };
 export type ListenCallbacks = {
   status: (status: string) => void;
+  inputDetected?: () => void;
   partial: (text: string) => void;
   result: (value: ListenResult) => void;
   warning: (message: string) => void;
@@ -87,6 +88,7 @@ export class ListenSession {
 
   confirmOutput() {
     this.checkingOutput = false;
+    this.mic?.setInputCheck();
   }
 
   start({ checkOutput = false } = {}) {
@@ -94,6 +96,9 @@ export class ListenSession {
     const mic = new WebSpeechProvider({ language: this.source, finalOnly: true });
     this.mic = mic;
     const { signal } = this.controller;
+    if (checkOutput) mic.setInputCheck(() => {
+      if (!signal.aborted) this.ui.inputDetected?.();
+    });
     const fail = () => {
       if (signal.aborted) return;
       this.stop();

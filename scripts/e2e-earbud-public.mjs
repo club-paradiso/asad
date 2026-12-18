@@ -1,14 +1,15 @@
 // Start a local production build with the mock public-free environment in
 // docs/earbud-mode.md. Speech APIs and responses are simulated, never billed.
 import { strict as assert } from "node:assert";
-import { chromium, webkit } from "playwright";
+import { chromium, webkit, devices } from "playwright";
 import { chromiumLaunchOptions } from "./browser.mjs";
 
 const base = process.argv[2] ?? "http://localhost:3000";
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch(engine === chromium ? chromiumLaunchOptions() : { executablePath: engine.executablePath() });
   try {
-    const page = await browser.newPage({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "ko-KR" });
+    const iphone = engine === webkit;
+    const page = await browser.newPage({ ...(iphone ? devices["iPhone 15"] : {}), serviceWorkers: "block", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "ko-KR" });
     page.setDefaultTimeout(12000);
     const errors = [];
     page.on("pageerror", (err) => errors.push(err.message));
@@ -67,6 +68,27 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await page.evaluate(() => window.starts), 0);
     if (process.env.EARBUD_SCREENSHOT) await page.screenshot({ path: process.env.EARBUD_SCREENSHOT + engine.name() + ".png", fullPage: true });
     await click(mic);
+    if (iphone) {
+      await page.getByText("iPhone 마이크 + AirPods").waitFor();
+      const detected = page.getByText("말소리 인식됨", { exact: true });
+      const waiting = page.getByText("말소리 기다리는 중");
+      await waiting.waitFor();
+      await page.evaluate(() => window.mic.emit("Only testing the input."));
+      await detected.waitFor();
+      assert.equal(await page.getByText("Only testing the input.").count(), 0);
+      await click("입력 다시 확인");
+      await waiting.waitFor();
+      await click(test);
+      await page.getByText(confirm).waitFor();
+      await page.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event("devicechange")));
+      await waiting.waitFor();
+      assert.equal(await page.getByText(confirm).count(), 0);
+      assert.equal(await page.evaluate(() => window.starts), 1);
+      await page.evaluate(() => window.mic.emit("Testing the new input."));
+      await detected.waitFor();
+      assert.equal(sent.length, 0);
+      await page.evaluate(() => { window.routes = []; window.spoken = []; });
+    }
     await click(test);
     await page.getByText(confirm).waitFor();
     await page.evaluate(() => {
@@ -104,6 +126,7 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await page.getByLabel("들을 언어").inputValue(), "en-US");
     await click("직접 입력");
     await click("동의하고 이어폰 소리 확인");
+    assert.equal(await page.getByText("iPhone 마이크 + AirPods").count(), 0);
     await click(confirm);
     assert.deepEqual(await page.evaluate(() => window.routes.at(-1)), ["playback", false, "en-US"]);
     await page.getByLabel("번역할 문장").fill("역이 어디예요?");

@@ -8,6 +8,12 @@ On the public Vercel deployment, the existing free-only OpenRouter policy enable
 - Only final speech results are submitted automatically. If the browser never finalizes an utterance, switch to typing and check the draft. Stopping or hiding the page ends capture and clears results. Active devices, voice languages, routing and simultaneous input/output require actual hardware verification.
 - The server enforces session, origin, body, rate and language checks. No paid recovery provider is enabled. A quota or failure is displayed instead of reading the original aloud. Numbers and negations still require human review.
 
+### iPhone built-in input and AirPods output
+
+On iPhone, connect AirPods and open the mic after consent. In Control Center, use the browser control at the top, then Input → iPhone Microphone if offered. Choose AirPods as the playback destination. [Apple input instructions](https://support.apple.com/ko-kr/guide/iphone/iph8dc8a5c3c/ios). Safari chooses the input for Web Speech. The page cannot force an audio track or know which microphone it used.
+
+Before playing the test, ask the other speaker to say a short sentence near the phone. The input indicator comes from the same recognition instance used for translation. It indicates speech recognition only. The test never displays or submits those words to translation. A device change while checking on iPhone resets both checks. If the page is hidden, microphone capture stops and must be restarted manually. After confirmation a reported device change ends the session. If an output switch is not reported, the browser may still play through the phone speaker. Stop before disconnecting.
+
 ### No-install English ↔ Korean
 
 The sound check can warm the selected server model without sending a transcript. The first request per server instance fetches the immutable OPUS-MT files from Hugging Face, checks SHA-256 and size, and loads the local CPU graph. Only model files are requested from the registry. The server removes temporary files after loading and shares the model across requests. Incoming utterances and translations are never cached by this path. Model or validation failures never forward a turn to OpenRouter. The public configuration guard, session checks, request limits and hosting resource limits remain in force. The first sentence may take longer on a cold instance.

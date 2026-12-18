@@ -9,7 +9,7 @@ function delayedDevice() {
   vi.stubGlobal("Translator", factory);
   const network = vi.fn().mockResolvedValue(Response.json({ translation: "곧 도착합니다." }));
   vi.stubGlobal("fetch", network);
-  const ui = { result: vi.fn(), warning: vi.fn(), partial: vi.fn(), status: vi.fn(), failed: vi.fn() };
+  const ui = { inputDetected: vi.fn(), result: vi.fn(), warning: vi.fn(), partial: vi.fn(), status: vi.fn(), failed: vi.fn() };
   const session = new ListenSession("en-US", "ko-KR", ui);
   return { ready, network, local, session, ui, factory };
 }
@@ -139,13 +139,15 @@ it("keeps the first direct server turn alive during cold start and bounds the ne
   session.stop();
 });
 
-it("discards microphone input during the output test and ignores late events after stop", async () => {
+it.each(["finalized", "retracted"])("discards %s microphone checks and accepts the first real sentence", async (outcome) => {
+  let retract!: () => void;
   let emit!: (text: string, isFinal: boolean) => void;
   vi.stubGlobal("SpeechRecognition", class {
     onstart!: () => void;
     onresult!: (event: unknown) => void;
     start() {
       this.onstart();
+      retract = () => this.onresult({ resultIndex: 0, results: [] });
       emit = (transcript, isFinal) => this.onresult({
         resultIndex: 0,
         results: [{ isFinal, length: 1, 0: { transcript, confidence: 1 } }],
@@ -157,11 +159,16 @@ it("discards microphone input during the output test and ignores late events aft
   ready("unavailable");
   session.start({ checkOutput: true });
   emit("Checking the sound", false);
+  expect(ui.inputDetected).toHaveBeenCalledWith();
   emit("Checking the sound.", true);
+  emit("Delayed check", false);
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(ui.partial).not.toHaveBeenCalled();
   expect(network).not.toHaveBeenCalled();
+  if (outcome === "retracted") retract();
   session.confirmOutput();
+  if (outcome === "finalized") emit("Delayed check result.", true);
+  expect(ui.inputDetected).toHaveBeenCalledTimes(3);
   emit("We will arrive soon.", true);
   await vi.waitFor(() => expect(ui.result).toHaveBeenCalledOnce());
   session.stop();

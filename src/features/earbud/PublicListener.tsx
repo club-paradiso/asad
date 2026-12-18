@@ -29,6 +29,9 @@ export function PublicListener() {
   const [result, setResult] = useState<ListenResult | null>(null);
   const [draft, setDraft] = useState("");
   const speakResults = useRef(false);
+  const probing = useRef(false);
+  const [detected, setDetected] = useState(false);
+  const iphone = useCapability(() => /iPhone/i.test(navigator.userAgent));
   const [heard, setHeard] = useState(false);
   const session = useRef<ListenSession | null>(null);
   const audio = useSpeechPlayback(target);
@@ -41,10 +44,12 @@ export function PublicListener() {
   const direct = usesAsadTranslation(source, target);
   const canStart = !busy && !earbudPairProblem(source, target);
   const checking = active && voice && !heard;
+  const iphoneCheck = checking && !typing && iphone;
   const testing = audio.voiceTest === "pending" || audio.voiceTest === "started";
   const micReady = typing || status === "듣는 중";
 
   const release = useCallback(() => {
+    probing.current = false;
     speakResults.current = false;
     session.current?.stop();
     session.current = null;
@@ -61,15 +66,23 @@ export function PublicListener() {
     setWarning("");
     setStatus("");
     setHeard(false);
+    setDetected(false);
   }, [release]);
 
   useEffect(() => {
-    const hidden = () => { if (document.hidden) stop(); };
-    window.addEventListener("pagehide", stop);
+    const hidden = () => {
+      if (!document.hidden) return;
+      stop();
+      if (iphoneCheck) setWarning("화면을 벗어나 마이크를 껐어요. 다시 켜고 입력과 출력을 확인하세요.");
+    };
     document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, [iphoneCheck, stop]);
+
+  useEffect(() => {
+    window.addEventListener("pagehide", stop);
     return () => {
       window.removeEventListener("pagehide", stop);
-      document.removeEventListener("visibilitychange", hidden);
       release();
     };
   }, [release, stop]);
@@ -83,21 +96,35 @@ export function PublicListener() {
     return () => clearTimeout(timer);
   }, [checking, typing, stop]);
 
+  const resetProbe = useCallback(() => {
+    silence();
+    setDetected(false);
+    probing.current = true;
+  }, [silence]);
+
   useEffect(() => {
     if (!active || !voice) return;
     // Some browsers also fire devicechange on initial permission. There
     // is no confirmed route to invalidate before the first test starts.
     const changed = () => {
-      if (!session.current || (!heard && audio.voiceTest === "untested")) return;
+      if (!session.current) return;
+      // Selecting the iPhone input during setup is expected. Reset both
+      // checks without ending capture or authorising any speech output.
+      if (iphoneCheck && !speakResults.current) {
+        resetProbe();
+        return;
+      }
+      if (!heard && audio.voiceTest === "untested") return;
       stop();
       setWarning("오디오 장치가 바뀌어 통역을 멈췄어요. 이어폰을 확인하고 다시 시작하세요.");
     };
     const devices = navigator.mediaDevices;
     devices?.addEventListener?.("devicechange", changed);
     return () => devices?.removeEventListener?.("devicechange", changed);
-  }, [active, voice, heard, audio.voiceTest, stop]);
+  }, [active, voice, heard, audio.voiceTest, stop, iphoneCheck, resetProbe]);
 
   const callbacks = (): ListenCallbacks => ({
+    inputDetected: () => { if (probing.current) setDetected(true); },
     status: setStatus, partial: setPartial, warning: setWarning,
     failed: (message) => { stop(); setWarning(message); setTyped(true); },
     result: (answer) => {
@@ -116,6 +143,7 @@ export function PublicListener() {
     const next = new ListenSession(source, target, callbacks(), translate);
     session.current = next;
     if (!typing) {
+      probing.current = iphone && voice;
       audio.prepareMic();
       next.start({ checkOutput: voice });
     } else if (voice) {
@@ -128,6 +156,7 @@ export function PublicListener() {
     if (!session.current || !checking || !micReady) return;
     if (withSound && audio.voiceTest !== "ended") return;
     silence();
+    probing.current = false;
     speakResults.current = withSound;
     if (!withSound) audio.setPlayback(false);
     session.current.confirmOutput();
@@ -146,7 +175,9 @@ export function PublicListener() {
           <DeskTitle desk="listen"><h1>이어폰 통역</h1></DeskTitle>}
         {warning && <p role="alert" className="text-[var(--danger)]">{warning}</p>}
         {!active ? <>
-          <p className="text-[var(--fg-muted)]">한영 통역은 설치 없이 쓸 수 있어요. AirPods는 iPhone 제어 센터에서 재생 대상으로 선택해 주세요.</p>
+          <p className="text-[var(--fg-muted)]">{iphone && !typing && voice
+            ? "AirPods를 연결하세요. 마이크를 켜면 iPhone 내장 마이크를 선택하는 방법을 안내해요."
+            : "이어폰을 연결하고 한 문장씩 말해 보세요. 한영 통역은 설치 없이 쓸 수 있어요."}</p>
           <div className="gu-panel grid gap-4 rounded-lg border border-[var(--line)] bg-white p-4">
             <div className="grid grid-cols-2 gap-3">
               <label className="min-w-0 text-sm font-semibold">말하는 언어
@@ -224,17 +255,40 @@ export function PublicListener() {
             <button className={button} onClick={stop}>통역 종료</button>
           </div>
           {checking ? <section className="gu-panel grid gap-3 bg-white p-4" aria-label="이어폰 확인">
-            <h2 className="text-xl font-bold">{typing ? "이어폰 소리 확인" : "마이크를 켠 상태로 소리 확인"}</h2>
-            <p className="text-sm text-[var(--fg-muted)]">
-              {typing ? "" : "확인 중에는 인식한 말을 번역하지 않아요. "}
-              테스트 음성이 이어폰에서만 들리는지 확인하세요.
-            </p>
+            {iphoneCheck ? <>
+              <h2 className="text-xl font-bold">iPhone 마이크 + AirPods</h2>
+              <div className="grid gap-1 text-sm leading-relaxed">
+                <h3 className="font-bold">1. 상대방의 말은 iPhone으로</h3>
+                <p>제어 센터 상단의 브라우저 버튼 → 입력에서 <strong>iPhone 마이크</strong>를 선택하세요. 메뉴가 없으면 iOS가 정한 마이크를 사용해요.</p>
+                <p className="text-[var(--fg-muted)]">상대방이 iPhone 가까이에서 짧게 말해 보세요. 확인 중에는 번역하지 않아요.</p>
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
+                  <span role="status" className="font-semibold text-[var(--accent)]">
+                    {detected ? "말소리 인식됨" : audio.voiceTest !== "untested" ? "입력 확인 건너뜀" : micReady ? "말소리 기다리는 중" : "마이크 연결 중"}
+                  </span>
+                  <button className="min-h-11 underline" onClick={resetProbe}>입력 다시 확인</button>
+                </div>
+                <p className="text-xs text-[var(--fg-muted)]">사용 중인 마이크 이름은 제어 센터에서만 확인할 수 있어요.</p>
+              </div>
+              <div className="grid gap-1 border-t border-[var(--line)] pt-3 text-sm leading-relaxed">
+                <h3 className="font-bold">2. 번역은 AirPods로</h3>
+                <p>제어 센터에서 재생 대상을 <strong>AirPods</strong>로 선택하고, 테스트 음성이 이어폰에서만 들리는지 확인하세요.</p>
+              </div>
+            </> : <>
+              <h2 className="text-xl font-bold">{typing ? "이어폰 소리 확인" : "마이크를 켠 상태로 소리 확인"}</h2>
+              <p className="text-sm text-[var(--fg-muted)]">
+                {typing ? "" : "확인 중에는 인식한 말을 번역하지 않아요. "}
+                테스트 음성이 이어폰에서만 들리는지 확인하세요.
+              </p>
+            </>}
             {audio.voiceTest === "failed" && <p role="alert">재생에 실패했어요. 음량과 출력 장치를 확인한 뒤 다시 시도하세요.</p>}
             {audio.voiceTest === "ended" && <button className={primary} disabled={!micReady} onClick={() => confirm(true)}>
               이어폰에서 들렸어요 · 통역 시작
             </button>}
             <button className={audio.voiceTest === "ended" ? button : primary} disabled={!micReady || testing}
-              onClick={() => audio.testVoice(typing ? "playback" : "play-and-record")}>
+              onClick={() => {
+                probing.current = false;
+                audio.testVoice(typing ? "playback" : "play-and-record");
+              }}>
               {testing ? "테스트 음성 재생 중…" : audio.voiceTest === "untested" ? "이어폰 소리 확인" : "테스트 음성 다시 듣기"}
             </button>
             <button className={button} disabled={!micReady} onClick={() => confirm(false)}>소리 없이 자막만 보기</button>

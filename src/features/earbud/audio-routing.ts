@@ -8,7 +8,9 @@ export function setAudioSessionMode(mode: SessionAudioMode): boolean {
   const session = (navigator as NavigatorWithAudioSession).audioSession;
   if (!session) return false;
   try {
-    session.type = mode;
+    // A sound check should not reconfigure the session after the listener
+    // has selected a microphone in Control Center.
+    if (session.type !== mode) session.type = mode;
     return session.type === mode;
   } catch {
     return false;
