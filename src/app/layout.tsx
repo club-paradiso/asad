@@ -51,13 +51,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // The console is a fixed-viewport application. Pinch-zoom on a live console
-  // loses the interpreter their layout mid-sentence, and the font-scale
-  // control does the job properly instead.
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  userScalable: true,
   viewportFit: "cover",
   themeColor: BRAND.primaryColor,
 };

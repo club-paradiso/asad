@@ -1,5 +1,6 @@
 "use client";
 
+import { useReadingSize } from "@/components/brand/ReadingSize";
 import { DeskTitle } from "@/components/brand/DeskTitle";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -14,11 +15,12 @@ import { earbudPairProblem, usesAsadTranslation, type EarbudOutputLanguage } fro
 import { useTranslationPack } from "./useTranslationPack";
 import { useSpeechPlayback } from "./useSpeechPlayback";
 
-const button = "min-h-12 rounded-md border border-[var(--line-strong)] bg-white px-3 font-semibold text-[var(--accent)]";
+const button = "min-h-12 rounded-md border border-[#586788] bg-white px-3 font-semibold text-[var(--accent)]";
 const primary = "gu-action min-h-14 rounded-md bg-[var(--accent)] px-3 font-bold text-white disabled:opacity-50";
-const select = "mt-2 min-h-12 w-full rounded-md border border-[var(--line-strong)] bg-white px-2 text-base";
+const select = "mt-1 min-h-12 w-full rounded-md border border-[#586788] bg-white px-2 text-base";
 
 export function PublicListener() {
+  const reading = useReadingSize();
   const [source, setSource] = useState("en-US");
   const [target, setTarget] = useState<EarbudOutputLanguage>("ko-KR");
   const [typed, setTyped] = useState(false);
@@ -47,6 +49,30 @@ export function PublicListener() {
   const iphoneCheck = checking && !typing && iphone;
   const testing = audio.voiceTest === "pending" || audio.voiceTest === "started";
   const micReady = typing || status === "듣는 중";
+
+  const stage = !active ? "setup" : checking ? "sound" : typing ? "write" : "listen";
+  const previous = useRef(stage);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
+  const confirmedButton = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+
+  // A stage change replaces the control the visitor just used. Keep focus
+  // with the task, without interrupting reading on each recognition event.
+  useEffect(() => {
+    if (previous.current === stage) return;
+    previous.current = stage;
+    if (stage === "setup") startButton.current?.focus();
+    else if (stage === "write") input.current?.focus();
+    else heading.current?.focus();
+  }, [stage]);
+
+  useEffect(() => {
+    if (checking && audio.voiceTest === "ended" && micReady &&
+        (!document.activeElement || document.activeElement === document.body)) {
+      confirmedButton.current?.focus();
+    }
+  }, [checking, audio.voiceTest, micReady]);
 
   const release = useCallback(() => {
     probing.current = false;
@@ -91,7 +117,7 @@ export function PublicListener() {
     if (!checking || typing) return;
     const timer = setTimeout(() => {
       stop();
-      setWarning("소리 확인 시간이 지나 마이크를 껐어요. 다시 시작해 주세요.");
+      setWarning("소리 확인 시간이 지나 마이크를 껐어요. 다시 마이크를 켜 주세요.");
     }, 60000);
     return () => clearTimeout(timer);
   }, [checking, typing, stop]);
@@ -123,13 +149,14 @@ export function PublicListener() {
     return () => devices?.removeEventListener?.("devicechange", changed);
   }, [active, voice, heard, audio.voiceTest, stop, iphoneCheck, resetProbe]);
 
-  const callbacks = (): ListenCallbacks => ({
+  const callbacks = (writing = typing): ListenCallbacks => ({
     inputDetected: () => { if (probing.current) setDetected(true); },
     status: setStatus, partial: setPartial, warning: setWarning,
     failed: (message) => { stop(); setWarning(message); setTyped(true); },
     result: (answer) => {
       setWarning("");
       setResult(answer);
+      if (writing) setDraft((text) => text.trim() === answer.original ? "" : text);
       if (speakResults.current) audio.enqueue(answer.translation);
     },
   });
@@ -164,25 +191,29 @@ export function PublicListener() {
   };
 
   return (
-    <div lang="ko" data-surface="launcher" className="min-h-dvh">
+    <div lang="ko" data-surface="launcher" data-large-text={reading.large} className="min-h-dvh">
       <header className="gu-bar pt-[env(safe-area-inset-top)]">
-        <Link href="/" prefetch={false} className="mx-auto flex min-h-14 max-w-xl items-center justify-between px-4 text-sm font-semibold">
-          <Wordmark variant="compact" /> 홈으로
-        </Link>
+        <div className="mx-auto flex min-h-14 max-w-xl flex-wrap items-center justify-between gap-2 px-4 py-1">
+          <Link href="/" prefetch={false} className="flex min-h-11 items-center gap-2 font-bold">
+            <Wordmark variant="compact" /> 홈으로
+          </Link>
+          {reading.control}
+        </div>
       </header>
-      <main className="mx-auto grid max-w-xl gap-3 px-4 pt-4 pb-[max(24px,env(safe-area-inset-bottom))] break-keep">
-        {active ? <h1 className="text-3xl font-bold">{findLanguage(source)?.ko} → {findLanguage(target)?.ko}</h1> :
-          <DeskTitle desk="listen"><h1>이어폰 통역</h1></DeskTitle>}
-        {warning && <p role="alert" className="text-[var(--danger)]">{warning}</p>}
+      <main id="main-content" className="mx-auto grid max-w-xl grid-cols-1 gap-3 px-4 pt-3 pb-[max(24px,env(safe-area-inset-bottom))] break-keep [overflow-wrap:anywhere]">
+        {active ? <h1 tabIndex={-1} ref={heading} className="scroll-mt-20 text-2xl font-bold">
+          {findLanguage(source)?.ko} → {findLanguage(target)?.ko}
+          <span className="sr-only">{checking ? " 이어폰 확인" : " 통역 시작"}</span>
+        </h1> : <DeskTitle desk="listen"><h1>이어폰 통역</h1></DeskTitle>}
+        {warning && <p role="alert" className="rounded-lg bg-white p-3 font-semibold text-[#972505]">{warning}</p>}
         {!active ? <>
-          <p className="text-[var(--fg-muted)]">{iphone && !typing && voice
-            ? "AirPods를 연결하세요. 마이크를 켜면 iPhone 내장 마이크를 선택하는 방법을 안내해요."
-            : "이어폰을 연결하고 한 문장씩 말해 보세요. 한영 통역은 설치 없이 쓸 수 있어요."}</p>
-          <div className="gu-panel grid gap-4 rounded-lg border border-[var(--line)] bg-white p-4">
-            <div className="grid grid-cols-2 gap-3">
-              <label className="min-w-0 text-sm font-semibold">말하는 언어
+          <div className="gu-panel grid grid-cols-1 gap-3 bg-white p-4">
+            <h2 className="text-lg font-bold">{voice ? "1. 언어 선택" : "언어 선택"}</h2>
+            <div className="listen-languages grid grid-cols-2 gap-3">
+              <label className="min-w-0 font-semibold">{typing ? "입력할 언어" : "말하는 언어"}
                 <select className={select} value={source} onChange={(e) => {
                   const lang = e.target.value;
+                  setWarning("");
                   setSource(lang);
                   if (lang === target) {
                     setTarget(lang === "ko-KR" ? "en-US" : "ko-KR");
@@ -192,7 +223,7 @@ export function PublicListener() {
                   {LIVE_SOURCE_LANGUAGES.map((lang) => <option key={lang.id} value={lang.id}>{lang.ko}</option>)}
                 </select>
               </label>
-              <label className="min-w-0 text-sm font-semibold">들을 언어
+              <label className="min-w-0 font-semibold">{voice ? "들을 언어" : "자막 언어"}
                 <select className={select} value={target} onChange={(e) => {
                   const lang = e.target.value as EarbudOutputLanguage;
                   stop();
@@ -204,84 +235,92 @@ export function PublicListener() {
                 </select>
               </label>
             </div>
-            {canListen ? <div className="grid grid-cols-2 gap-2" role="group" aria-label="입력 방식">
-              {["마이크", "직접 입력"].map((name, index) => (
-                <button key={name} className={button + " aria-pressed:ring-2 aria-pressed:ring-[var(--accent)]"} aria-pressed={typed === !!index}
-                  onClick={() => setTyped(!!index)}>{name}</button>
-              ))}
-            </div> : <p className="text-sm">이 브라우저나 언어에서 음성 인식을 지원하지 않아 직접 입력으로 시작해요.</p>}
-            {pack && state !== "unsupported" && <div className="grid gap-1 text-sm">
-              {state === "ready" ? <div className="flex items-center justify-between">
-                <span role="status" className="font-bold">✓ 기기 번역팩 사용 중</span>
-                <button className="min-h-11 px-2 underline" onClick={() => {
-                  if (window.confirm("이 방향의 번역팩을 삭제할까요? ASAD의 다른 화면에서도 사용할 수 없게 돼요.")) void pack.remove();
-                }}>삭제</button>
-              </div> : state === "available" || state === "failed" ? <>
-                {state === "failed" && <p role="alert">번역팩을 열지 못했어요. 저장 공간과 연결을 확인하고 다시 시도해 주세요.</p>}
-                <details open={state === "failed"}>
-                  <summary className="cursor-pointer py-3 text-[var(--fg-muted)] underline">기기에서만 번역하기 (선택)</summary>
-                  <p className="mb-2">번역할 문장을 ASAD에 보내지 않으려면 설치하세요. Wi-Fi를 권장해요.</p>
-                  <button className={button} onClick={() => void pack.prepare(true)}>
-                    {state === "failed" ? "설치 다시 시도" : "기기 번역팩 설치"} · 약 {pack.megabytes}MB
-                  </button>
-                </details>
-                {state === "failed" && <button className="min-h-11 underline" onClick={pack.cancel}>번역팩 없이 계속</button>}
-              </> : <div className="flex min-h-12 items-center justify-between">
-                <span role="status">{typeof state === "number" ? "번역팩 받는 중 " + state + "%" :
-                  state === "loading" ? "번역 시험 중…" : "번역팩 확인 중…"}</span>
-                <button className="min-h-11 px-2 underline" onClick={pack.cancel}>취소</button>
-              </div>}
-            </div>}
-            {!audio.supported && <p>이 기기는 음성 출력을 지원하지 않아 자막만 표시해요.</p>}
-            <p className="text-sm leading-relaxed text-[var(--fg-muted)]">
-              {!typing && "브라우저 제공사에 음성이 전송될 수 있어요. "}
-              {translate ? "번역은 이 기기에서만 처리해요. " : direct ?
-                "기기에서 번역할 수 없으면 문장을 ASAD 서버에서 번역해요. " :
-                "기기 내 번역이 안 되거나 지원 확인이 2초를 넘기면 문장을 OpenRouter와 연결된 모델로 보내요. "}
-              상대방의 동의를 받고 개인정보는 말하거나 입력하지 마세요.
+            <p className="font-medium" role="status">
+              {typing
+                ? voice ? "이어폰을 연결하세요. 소리를 확인한 뒤 문장을 입력해요." : "문장을 입력하면 번역이 화면에 나와요."
+                : <>{voice && "이어폰을 연결하세요. "}마이크 사용을 물으면 <strong>‘허용’</strong>을 누르세요.</>}
             </p>
-            <button className={primary} disabled={!canStart} onClick={begin}>
-              {!voice ? "동의하고 자막 시작" : typing ? "동의하고 이어폰 소리 확인" : "동의하고 마이크 켜기"}
+            {!canListen && <p>지금은 글로 입력할 수 있어요. 말로 하려면 Safari나 Chrome에서 열고 언어를 확인하세요.</p>}
+            {!audio.supported && <p>이 기기에서는 번역을 자막으로 보여 드려요.</p>}
+            <p id="listen-consent" className="text-sm leading-relaxed text-[var(--fg-muted)]">
+              상대방의 동의를 받고 개인정보는 빼 주세요.{" "}
+              {!typing && "음성은 브라우저 제공사에 전송될 수 있어요. "}
+              {translate ? "번역은 이 기기에서 처리해요." : direct ?
+                "필요할 때 ASAD 서버로 문장을 보내 번역해요." :
+                "기기에서 바로 번역할 수 없으면 OpenRouter와 연결된 번역 서비스로 문장을 보내요."}
+            </p>
+            <button className={primary} ref={startButton} aria-describedby="listen-consent" disabled={!canStart} onClick={begin}>
+              {busy ? state === "failed" ? "아래에서 번역 방법을 선택하세요" : "번역 준비 중…" :
+                !voice ? "동의하고 자막 시작" : typing ? "동의하고 이어폰 소리 확인" : "동의하고 마이크 켜기"}
             </button>
+            {(canListen || audio.supported) && <div className="flex flex-wrap gap-2">
+              {canListen && <button className={button + " grow"} onClick={() => {
+                setWarning("");
+                setTyped(!typed);
+              }}>{typed ? "마이크로 말하기" : "직접 입력"}</button>}
+              {audio.supported && <button className={button + " grow"} onClick={() => {
+                stop();
+                audio.setPlayback(!audio.enabled);
+              }}>{voice ? "자막만 보기" : "이어폰 음성 켜기"}</button>}
+            </div>}
           </div>
-          {audio.supported && <button className="min-h-11 text-sm font-semibold text-[var(--accent)]" onClick={() => {
-            stop();
-            audio.setPlayback(!audio.enabled);
-          }}>{voice ? "소리가 안 들려요 · 자막만 사용" : "이어폰 음성 켜기"}</button>}
-          <p className="text-sm text-[var(--fg-muted)]">화면을 열어 두세요. 다른 앱으로 이동하면 통역이 종료돼요.{!translate && !direct && " 이 언어는 무료 서버 한도에 따라 통역이 중단될 수 있어요."}</p>
+          {pack && state !== "unsupported" && <div className="grid gap-1 text-sm">
+            {state === "ready" ? <div className="flex items-center justify-between">
+              <span role="status" className="font-bold">✓ 이 기기에서 번역 중</span>
+              <button className="min-h-11 px-2 underline" onClick={() => {
+                if (window.confirm("이 방향의 번역팩을 삭제할까요? ASAD의 다른 화면에서도 사용할 수 없게 돼요.")) void pack.remove();
+              }}>번역팩 삭제</button>
+            </div> : state === "available" || state === "failed" ? <>
+              {state === "failed" && <p role="alert">번역팩을 열지 못했어요. 저장 공간과 연결을 확인하고 다시 시도해 주세요.</p>}
+              <details open={state === "failed"}>
+                <summary className="cursor-pointer py-3 text-[var(--fg-muted)] underline">내 기기에서 번역하기 (선택)</summary>
+                <p className="mb-2">번역할 문장을 ASAD에 보내지 않으려면 설치하세요. Wi-Fi를 권장해요.</p>
+                <button className={button} onClick={() => void pack.prepare(true)}>
+                  {state === "failed" ? "설치 다시 시도" : "기기 번역팩 설치"} · 약 {pack.megabytes}MB
+                </button>
+              </details>
+              {state === "failed" && <button className="min-h-11 underline" onClick={pack.cancel}>번역팩 없이 계속</button>}
+            </> : <div className="flex min-h-12 items-center justify-between">
+              <span role="status">{typeof state === "number" ? "번역팩 받는 중 " + state + "%" :
+                state === "loading" ? "번역 준비 중…" : "번역팩 확인 중…"}</span>
+              <button className="min-h-11 px-2 underline" onClick={pack.cancel}>취소</button>
+            </div>}
+          </div>}
+          {!direct && !translate && <details className="text-[var(--fg-muted)]">
+            <summary className="min-h-11 cursor-pointer py-2">이 언어의 번역 방법과 이용 한도</summary>
+            <p>기기에서 2초 안에 번역 준비가 되지 않으면 외부 서비스로 번역해요. 무료 한도에 도달하면 아래의 준비된 질문과 답을 이용하세요.</p>
+          </details>}
         </> : <>
           <div className="flex items-center justify-between">
-            <p role="status">{audio.status === "speaking" ? "번역 읽는 중" : status}</p>
+            <p role="status">{audio.status === "speaking" ? "번역 읽는 중" : checking && !typing && micReady ? "마이크 켜짐" : status}</p>
             <button className={button} onClick={stop}>통역 종료</button>
           </div>
           {checking ? <section className="gu-panel grid gap-3 bg-white p-4" aria-label="이어폰 확인">
-            {iphoneCheck ? <>
-              <h2 className="text-xl font-bold">iPhone 마이크 + AirPods</h2>
-              <div className="grid gap-1 text-sm leading-relaxed">
-                <h3 className="font-bold">1. 상대방의 말은 iPhone으로</h3>
-                <p>제어 센터 상단의 브라우저 버튼 → 입력에서 <strong>iPhone 마이크</strong>를 선택하세요. 메뉴가 없으면 iOS가 정한 마이크를 사용해요.</p>
-                <p className="text-[var(--fg-muted)]">상대방이 iPhone 가까이에서 짧게 말해 보세요. 확인 중에는 번역하지 않아요.</p>
-                <div className="flex flex-wrap items-center justify-between gap-x-2">
-                  <span role="status" className="font-semibold text-[var(--accent)]">
-                    {detected ? "말소리 인식됨" : audio.voiceTest !== "untested" ? "입력 확인 건너뜀" : micReady ? "말소리 기다리는 중" : "마이크 연결 중"}
-                  </span>
-                  <button className="min-h-11 underline" onClick={resetProbe}>입력 다시 확인</button>
-                </div>
-                <p className="text-xs text-[var(--fg-muted)]">사용 중인 마이크 이름은 제어 센터에서만 확인할 수 있어요.</p>
+            <h2 className="text-xl font-bold">2. 이어폰 확인</h2>
+            {iphoneCheck && <>
+              <p>상대방이 iPhone 가까이에서 짧게 말해 보세요. 지금은 마이크만 확인해요.</p>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 rounded-lg bg-[#eef2ff] px-3">
+                <span role="status" className="font-semibold text-[var(--accent)]">
+                  {detected ? "말소리 인식됨" : audio.voiceTest !== "untested" ? "입력 다시 확인 가능" : micReady ? "말소리 기다리는 중" : "마이크 연결 중"}
+                </span>
+                <button className="min-h-11 underline" onClick={resetProbe}>입력 다시 확인</button>
               </div>
-              <div className="grid gap-1 border-t border-[var(--line)] pt-3 text-sm leading-relaxed">
-                <h3 className="font-bold">2. 번역은 AirPods로</h3>
-                <p>제어 센터에서 재생 대상을 <strong>AirPods</strong>로 선택하고, 테스트 음성이 이어폰에서만 들리는지 확인하세요.</p>
-              </div>
-            </> : <>
-              <h2 className="text-xl font-bold">{typing ? "이어폰 소리 확인" : "마이크를 켠 상태로 소리 확인"}</h2>
-              <p className="text-sm text-[var(--fg-muted)]">
-                {typing ? "" : "확인 중에는 인식한 말을 번역하지 않아요. "}
-                테스트 음성이 이어폰에서만 들리는지 확인하세요.
-              </p>
+              <details>
+                <summary className="min-h-11 cursor-pointer py-2 font-semibold text-[var(--accent)]">iPhone 마이크 + AirPods 설정 방법</summary>
+                <ol className="grid list-decimal gap-2 pl-5">
+                  <li>화면 오른쪽 위에서 아래로 쓸어내려 제어 센터를 여세요. 홈 버튼이 있다면 화면 아래에서 위로 쓸어올리세요.</li>
+                  <li>위쪽의 Safari 등 브라우저 이름을 누르고 ‘입력’에서 <strong>iPhone 마이크</strong>를 고르세요. 입력 메뉴가 없으면 기본 마이크를 사용해요.</li>
+                  <li>제어 센터의 재생 대상을 <strong>AirPods</strong>로 선택하세요. 돌아와서 ‘입력 다시 확인’을 누르세요.</li>
+                </ol>
+              </details>
             </>}
-            {audio.voiceTest === "failed" && <p role="alert">재생에 실패했어요. 음량과 출력 장치를 확인한 뒤 다시 시도하세요.</p>}
-            {audio.voiceTest === "ended" && <button className={primary} disabled={!micReady} onClick={() => confirm(true)}>
+            <p role="status">
+              {audio.voiceTest === "ended" ? "이어폰에서만 들렸나요? 휴대폰에서 들리면 이어폰을 다시 연결하세요." :
+                testing ? "안내 음성이 끝날 때까지 들어 보세요." :
+                "아래 버튼을 눌러 안내 음성이 이어폰에서만 들리는지 확인하세요."}
+            </p>
+            {audio.voiceTest === "failed" && <p role="alert">소리가 나지 않으면 음량을 높이고 이어폰을 다시 연결해 보세요. 자막으로도 시작할 수 있어요.</p>}
+            {audio.voiceTest === "ended" && <button ref={confirmedButton} className={primary} disabled={!micReady} onClick={() => confirm(true)}>
               이어폰에서 들렸어요 · 통역 시작
             </button>}
             <button className={audio.voiceTest === "ended" ? button : primary} disabled={!micReady || testing}
@@ -293,24 +332,27 @@ export function PublicListener() {
             </button>
             <button className={button} disabled={!micReady} onClick={() => confirm(false)}>소리 없이 자막만 보기</button>
           </section> : <>
-            <section className="gu-panel grid gap-3 rounded-lg border border-[var(--line)] bg-white p-4" aria-label="통역 결과">
+            <h2 className="text-lg font-bold">{voice ? "3. 통역 중" : "자막 통역 중"}</h2>
+            <section className="gu-panel grid grid-cols-1 gap-3 rounded-lg border border-[var(--line)] bg-white p-4" aria-label="통역 결과">
+              <p lang={target} aria-live="polite" aria-atomic="true"
+                className={result ? "text-2xl font-bold [overflow-wrap:anywhere]" : "sr-only"}>{result?.translation}</p>
               {result ? <>
-                <p className="text-sm text-[var(--fg-muted)]">{result.via}</p>
-                <p lang={target} aria-live="polite" className="text-2xl font-bold [overflow-wrap:anywhere]">{result.translation}</p>
                 <p lang={source} dir="auto" className="text-[var(--fg-muted)] [overflow-wrap:anywhere]">{result.original}</p>
                 {voice && <button className={button} onClick={() => { silence(); audio.enqueue(result.translation); }}>다시 듣기</button>}
               </> : <p>{typing ? "문장을 입력하면 여기에 번역이 표시돼요." : "한 문장씩 말하고 잠깐 쉬어 주세요."}
-                {!typing && direct && !partial && <span className="mt-2 block text-sm text-[var(--fg-muted)]">
+                {!typing && direct && !partial && <span className="mt-2 block text-[var(--fg-muted)]">
                   이렇게 말해 보세요. <q lang={source}>{source === "en-US" ? "The train arrives in five minutes." : "오늘은 바다를 보러 가고 싶어요."}</q>
                 </span>}</p>}
               {partial && <p lang={source} dir="auto" className="border-t pt-3 [overflow-wrap:anywhere]">{partial}</p>}
             </section>
             {typing && <form className="grid gap-3" onSubmit={(event) => {
               event.preventDefault();
+              setWarning("");
+              setResult(null);
               session.current?.submit(draft);
-              setDraft("");
             }}>
-              <textarea className="min-h-24 rounded-md border bg-white p-3 text-base" aria-label="번역할 문장" placeholder="번역할 문장" dir="auto"
+              <label htmlFor="listen-text" className="font-semibold">번역할 문장</label>
+              <textarea ref={input} id="listen-text" className="min-h-24 min-w-0 w-full rounded-md border bg-white p-3 text-base" placeholder="여기에 입력하세요" dir="auto"
                 value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} />
               <button className={primary} disabled={!draft.trim() || status === "번역 중" || status === "첫 번역 준비 중…"}>번역하기</button>
             </form>}
@@ -327,14 +369,18 @@ export function PublicListener() {
               setDraft(partial.slice(0, 500));
               setPartial("");
               setStatus("입력 대기");
-              session.current = new ListenSession(source, target, callbacks(), translate);
+              session.current = new ListenSession(source, target, callbacks(true), translate);
               if (voice) audio.testVoice();
             }}>{partial ? "마이크 끄고 인식한 문장 수정" : "마이크 끄고 직접 입력으로 전환"}</button>}
-            <p className="text-sm text-[var(--fg-muted)]">이름·숫자·부정 표현은 원문과 대조하세요. 통역 종료 시 화면의 대화를 지워요.</p>
+            <p className="text-[var(--fg-muted)]">통역하는 동안 이 화면을 열어 두세요. 종료하면 화면의 대화가 지워져요.</p>
+            {result && <details>
+              <summary className="min-h-11 cursor-pointer py-2">번역 정보</summary>
+              <p>{result.via}</p>
+            </details>}
           </>}
         </>}
         {active && audio.notice && <p role="alert">{audio.notice}</p>}
-        <Link href="/#express" className="min-h-11 text-center font-semibold text-[var(--accent)]">준비된 질문과 답 보기</Link>
+        <Link href="/#express" className="flex min-h-11 items-center justify-center text-center font-semibold text-[var(--accent)]">준비된 질문과 답 보기</Link>
       </main>
     </div>
   );

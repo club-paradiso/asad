@@ -308,7 +308,7 @@ export function EarbudScreen() {
               <span>오디오 파일 테스트: {audio.routeTest}</span><span>음성 합성 상태: {audio.voiceTest}</span>
               <span className="col-span-2">AudioSession: {audio.audioSession}</span>
             </div>
-            <p className="text-xs leading-relaxed text-[var(--fg-muted)]">먼저 출력 경로 테스트로 짧은 소리가 나는지 확인해. 테스트가 끝났더라도 실제 AirPods 출력 여부는 네가 직접 확인해야 해. 무음 모드, 제어 센터의 출력 기기도 확인해.</p>
+            <p className="text-xs leading-relaxed text-[var(--fg-muted)]">‘출력 경로 테스트’를 누르고 짧은 소리가 이어폰에서만 들리는지 확인하세요.</p>
           </div>
           <label className="mt-3 flex items-center gap-2 text-sm">번역 처리 속도
             <select value={lag} onChange={e => setLag(e.target.value as "fast" | "balanced" | "safe")} disabled={active}
@@ -330,11 +330,11 @@ export function EarbudScreen() {
               {translationMode === "ensemble"
                 ? `가용 여부: ${earbudStatus?.ensemble?.available ? "설정됨" : "비활성"} · Gemini 재검증: ${earbudStatus?.ensemble?.judgeEnabled ? "사용" : "미설정"}. 두 번역이 불일치하고 검증할 수 없으면 소리를 내지 않아.`
                 : translationMode === "index"
-                  ? `공개 API 가용 설정: ${earbudStatus?.index?.available ? "활성" : "비활성"}. 실제 지연과 출력 오류를 검증하는 단일 모델 실험이며 정확성을 보증하지 않아.`
+                  ? `공개 API 가용 설정: ${earbudStatus?.index?.available ? "활성" : "비활성"}. 단일 모델로 번역 속도와 결과를 확인해요.`
                   : "기존 Gemini 단독 경로와 비교하는 기준 모드야."}
             </p>
           </div>
-          <p className="mt-2 text-xs text-[var(--fg-muted)]">실제 마이크와 에어팟 출력 동시 사용은 iOS에서 제한될 수 있어. 파일 재생 성공도 동시 통역 성공을 보장하지 않아.</p>
+          <p className="mt-2 text-xs text-[var(--fg-muted)]">iPhone은 마이크를 켠 뒤 제어 센터에서 재생 대상이 AirPods인지 한 번 더 확인하세요.</p>
           {audio.notice && <p role="alert" className="mt-2 text-sm text-[var(--warn)]">{audio.notice}</p>}
         </section>
 
@@ -444,8 +444,7 @@ export function EarbudScreen() {
           )}
         </section>
         <p className="text-xs leading-relaxed text-[var(--fg-dim)]">
-          실험용 보조 통역 기능이야. 음성 지연·오역·소리 출력 경로를 보증하지 않으며, 처분·신청·신원 확인에 대한 공식 통역으로 사용하면 안 돼.
-          화면을 켜 둔 상태에서 테스트해. 실시간 음성은 기기와 브라우저 정책상 중단될 수 있어.
+          통역 중에는 이 화면을 열어 두세요. 처분·신청·신원 확인에는 공식 통역을 이용하세요.
         </p>
       </main>
     </div>

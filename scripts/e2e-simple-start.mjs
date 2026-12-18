@@ -29,7 +29,8 @@ try {
     await page.goto(base);
     const modes = page.getByRole("navigation", { name: "통역 방식" });
     await visibleOnArrival(modes);
-    assert.equal(await modes.getByRole("link").count(), 3);
+    assert.equal(await modes.getByRole("link").count(), 4);
+    await visibleOnArrival(modes.getByRole("link", { name: /이어폰 통역/ }));
     await modes.getByText("QR로 대화하기").click();
     await visibleOnArrival(page.getByRole("button", { name: "QR 코드 띄우기" }));
     await page.getByRole("link", { name: /QR 없이/ }).click();

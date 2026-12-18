@@ -1,7 +1,12 @@
 export function ModeArt({ href }: { href: string }) {
   return (
     <svg viewBox="0 0 56 56" aria-hidden="true" stroke="#151932" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" fill="none">
-      {href === "/counter" ? <g transform="rotate(-9 28 28)">
+      {href === "/listen" ? <g transform="rotate(-9 28 28)">
+        <path fill="#fff" d="M6 33V25a22 22 0 0 1 44 0v8h-6v-8a16 16 0 0 0-32 0v8Z"/>
+        <rect x="4" y="26" width="13" height="21" rx="5" fill="#91adff"/>
+        <rect x="39" y="26" width="13" height="21" rx="5" fill="#91adff"/>
+        <path d="M23 34v6m5-12v18m5-13v8"/>
+      </g> : href === "/counter" ? <g transform="rotate(-9 28 28)">
         <rect x="12" y="4" width="31" height="48" rx="6" fill="#9ebaff"/>
         <rect x="16" y="10" width="23" height="30" rx="2" fill="white" strokeWidth="2"/>
         <path d="M21 16h4v4h-4zm9 0h4v4h-4zm-9 10h4v4h-4zm10-1v3h3m-5 5h2m-6 13h5"/>

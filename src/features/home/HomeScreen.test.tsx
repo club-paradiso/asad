@@ -8,16 +8,27 @@ beforeEach(() => {
 });
 
 describe("HomeScreen", () => {
-  it("offers three concrete actions without a setup form", () => {
+  it("offers four concrete actions without a setup form", () => {
     render(<HomeScreen />);
     expect(screen.getByRole("heading", { level: 1, name: "아무튼 서로 알아들었으면 된 거 아닌가요?" })).toBeTruthy();
     const modes = screen.getByRole("navigation", { name: "통역 방식" });
     expect(within(modes).getAllByRole("link").map((link) => link.getAttribute("href")))
-      .toEqual(["/counter", "#express", "/live"]);
+      .toEqual(["/listen", "/counter", "#express", "/live"]);
     expect(screen.getByRole("link", { name: /이어폰 통역/ }).getAttribute("href")).toBe("/listen");
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(document.querySelector("details[open]")).toBeNull();
-    expect(screen.getByText(/반드시 사람이 확인하세요/)).toBeTruthy();
+    expect(screen.getByText(/상대방의 말을 내 언어로/)).toBeTruthy();
+  });
+
+  it("remembers the reader's text size and allows returning to normal", () => {
+    const { unmount } = render(<HomeScreen />);
+    const toggle = () => screen.getByRole("button", { name: "큰 글씨" });
+    fireEvent.click(toggle());
+    unmount();
+    render(<HomeScreen />);
+    expect(toggle().getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(toggle());
+    expect(toggle().getAttribute("aria-pressed")).toBe("false");
   });
 
   it("keeps the pigeon joke on the launcher and out of the phrase", () => {
