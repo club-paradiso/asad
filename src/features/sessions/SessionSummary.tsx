@@ -7,6 +7,7 @@
  * a record they can hand over, and a short list of what to prepare differently
  * next time. Everything here is derived locally from the session data.
  */
+import { Mark } from "@/components/brand/Mark";
 import { useMemo } from "react";
 import type { StoredSession } from "@/types";
 import { buildReview } from "./review";
@@ -41,7 +42,7 @@ export function SessionSummary({
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-3xl flex-col gap-5 px-5 py-8">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight"><Mark className="shrink-0" />
             {session.title || "세션 복기"}
           </h1>
           <p className="mt-1 text-sm text-[var(--fg-muted)]">

@@ -1,3 +1,4 @@
+import { DeskTitle } from "@/components/brand/DeskTitle";
 import { useRef, useState } from "react";
 import { COUNTER_LANGUAGES } from "@/counter/languages";
 import { phrasesFor, QUICK_PHRASES } from "@/counter/quick-phrases";
@@ -23,15 +24,12 @@ export function PhraseDesk() {
   const reply = replies.find((item) => item.id === answer);
 
   return (
-    <section className={styles.desk} id="express" aria-labelledby="express-title">
-      <div className={styles.heading}>
-        <h1 id="express-title">한마디 특급</h1>
-        <span>{languages.length}개 언어</span>
-      </div>
+    <section className={`gu-panel ${styles.desk}`} id="express" aria-labelledby="express-title">
+      <DeskTitle desk="express"><h1 id="express-title">한마디 특급</h1></DeskTitle>
       <p className={styles.hint}>문장을 골라 상대방에게 화면을 보여주세요.</p>
       <label>
-        <span>상대방 언어</span>
-        <select value={code} onChange={(event) => setCode(event.target.value)}>
+        <span>상대방 언어</span><span aria-hidden="true" className="float-right">{languages.length}개 언어</span>
+        <select aria-label="상대방 언어" value={code} onChange={(event) => setCode(event.target.value)}>
           {languages.map((lang) => <option key={lang.code} value={lang.code}>{lang.ko} · {lang.endonym}</option>)}
         </select>
       </label>
@@ -42,7 +40,7 @@ export function PhraseDesk() {
         </select>
       </label>
       <p className={styles.preview} lang={code} dir={direction} aria-live="polite">{prompt.text[code]}</p>
-      <button className={styles.present} type="button" onClick={() => {
+      <button className={`gu-action ${styles.present}`} type="button" onClick={() => {
         setAnswer(null);
         setFlipped(false);
         dialog.current?.showModal();

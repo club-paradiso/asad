@@ -1,19 +1,5 @@
-/**
- * Generates the PWA icons and the square brand icon.
- *
- * This used to be a hand-written PNG encoder drawing three stacked bars — the
- * committed / current / anticipated chunk states. That mark described the
- * console's mechanism; it did not describe the product, and it could not draw
- * the one the brand now has (a question mark whose dot is a check), because a
- * pixel-buffer encoder cannot draw a curve.
- *
- * So it rasterises the real SVG in the browser that is already a dev
- * dependency, which also means the icon and the in-app `<Mark>` can never
- * drift: both are the same path data.
- *
- * Run with `npm run icons`.
- */
-import { mkdirSync, writeFileSync } from "node:fs";
+// npm run icons regenerates the launcher and kiosk artwork from Mark's paths.
+import { mkdirSync, writeFileSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -21,40 +7,24 @@ import { chromiumLaunchOptions } from "./browser.mjs";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "icons");
 
-// The airmail palette (src/app/globals.css). Kept in step with <Mark>, whose
-// path data is repeated here: tile, letter and period.
-const ENVELOPE = "#f2f5fb";
-const AIRMAIL = "#1d44a6";
-const RED = "#cf2a26";
-
-const TILE = "M0 7a7 7 0 0 1 7-7h18a7 7 0 0 1 7 7v18a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7Z";
-const LETTER = "M8.6 24.4 14.9 7.6h2.2l6.3 16.8M11.1 18.4h9.8";
-
-/**
- * The mark at icon scale. `full` fills the whole square with airmail blue (the
- * launcher crops it to its own shape); otherwise the rounded tile sits on the
- * given ground with an inset.
- */
-const mark = (ground, inset, full = false) => `
-  <rect width="512" height="512" fill="${full ? AIRMAIL : ground}"/>
-  <g transform="translate(${inset}, ${inset}) scale(${(512 - inset * 2) / 32})">
-    ${full ? "" : `<path d="${TILE}" fill="${AIRMAIL}"/>`}
-    <path d="${LETTER}" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="square" stroke-linejoin="miter"/>
-    <circle cx="26.1" cy="23.4" r="2.3" fill="${RED}"/>
-  </g>`;
-
+const paths = JSON.parse(readFileSync(new URL("../src/components/brand/gu.json", import.meta.url)));
+const portrait = paths.map(([color, d]) => `<path d="${d}" fill="${color}"/>`).join("");
+const mark = (inset) => `
+  <rect width="512" height="512" fill="#214de2"/>
+  <g transform="translate(${inset}, ${inset}) scale(${(512 - inset * 2) / 32})"
+    stroke="#151932" stroke-width="1.65" stroke-linejoin="round">${portrait}</g>`;
 /**
  * `maskable` gets a much larger inset: Android crops a maskable icon to
  * whatever shape the launcher likes, and anything outside the safe circle
  * (80% of the width) can be cut.
  */
 const ICONS = [
-  { file: "icon-192.png", size: 192, svg: mark(AIRMAIL, 72, true) },
-  { file: "icon-512.png", size: 512, svg: mark(AIRMAIL, 72, true) },
-  { file: "icon-maskable-512.png", size: 512, svg: mark(AIRMAIL, 120, true) },
-  { file: "favicon.png", size: 64, svg: mark(ENVELOPE, 0) },
+  { file: "icon-192.png", size: 192, svg: mark(36) },
+  { file: "icon-512.png", size: 512, svg: mark(36) },
+  { file: "icon-maskable-512.png", size: 512, svg: mark(68) },
+  { file: "favicon.png", size: 64, svg: mark(16) },
   // The square brand icon an embed host or store listing asks for.
-  { file: "brand-600.png", size: 600, svg: mark(ENVELOPE, 64) },
+  { file: "brand-600.png", size: 600, svg: mark(36) },
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -74,4 +44,14 @@ for (const icon of ICONS) {
   console.log(`wrote ${icon.file} (${icon.size}px)`);
 }
 
+const font = readFileSync(new URL("../node_modules/@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2", import.meta.url)).toString("base64");
+await page.setViewportSize({ width: 522, height: 160 });
+await page.setContent(`<style>
+  @font-face { font-family: Public; src: url(data:font/woff2;base64,${font}); font-weight: 100 900; }
+  body { margin: 0; display:flex; align-items:center; height:100%; gap:14px; }
+  strong { font: 900 119px Public; letter-spacing:-.055em; color:#214de2; transform:skew(-9deg); }
+  </style><svg width="150" height="150" viewBox="0 0 32 32" stroke="#151932"
+  stroke-linejoin="round" stroke-width="1.65">${portrait}</svg><strong>ASAD.</strong>`);
+await page.evaluate(() => document.fonts.ready);
+await page.screenshot({ path: join(OUT, "..", "asad-lockup.png"), omitBackground: true });
 await browser.close();

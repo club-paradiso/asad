@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskTitle } from "@/components/brand/DeskTitle";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppConfig } from "@/app/api/config/route";
@@ -221,15 +222,14 @@ export function EarbudScreen() {
       <main className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6 sm:px-7"
         style={{ paddingTop: "calc(1.5rem + var(--safe-top))", paddingBottom: "calc(1.5rem + var(--safe-bottom))" }}>
         <header className="flex items-center justify-between gap-3 border-b border-[var(--line)] pb-4">
-          <div>
+          <div className="w-full">
             <Link href="/" className="text-xs font-semibold tracking-widest text-[var(--fg-dim)]">ASAD / HOME ↗</Link>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight">이어폰 통역</h1>
-            <p className="mt-1 text-sm text-[var(--fg-muted)]">Earbud Mode · 한국어 ↔ 영어 테스트 · 국제 사용자 대응</p>
+            {active ? <h1 className="mt-2 text-3xl font-bold tracking-tight">이어폰 통역</h1>
+              : <DeskTitle desk="listen"><h1>이어폰 통역</h1></DeskTitle>}
           </div>
-          <span className="rounded-full border border-[var(--line)] px-3 py-1 text-xs font-semibold text-[var(--fg-muted)]">BETA · MVP</span>
         </header>
 
-        <section className="rounded-2xl border border-[var(--line)] bg-[var(--bg-raised)] p-4">
+        <section className="gu-panel rounded-2xl border border-[var(--line)] bg-[var(--bg-raised)] p-4">
           <p className="text-xs font-bold tracking-wide text-[var(--fg-dim)]">1. 언어와 음성 인식</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-2 text-sm font-medium">

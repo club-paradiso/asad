@@ -185,6 +185,12 @@
    church foyer. The action colour is airmail blue, and red stays free to
    mean "this went wrong". */
 [data-surface="launcher"] {
+  --brand-envelope: #fffaf0;
+  --brand-ink: #151932;
+  --brand-airmail: #214de2;
+  --brand-tissue: #eef2ff;
+  --radius-field: 8px;
+  --radius-panel: 16px;
   color-scheme: light;
   --bg: var(--brand-envelope);
   --bg-raised: #ffffff;
@@ -585,8 +591,9 @@ select:focus-visible,
 /* The wordmark: "ASAD." in the heaviest cut, period included. */
 .brand-wordmark {
   font-family: var(--font-display);
-  font-weight: 820;
-  letter-spacing: -0.035em;
+  font-weight: 900;
+  transform: skew(-9deg);
+  letter-spacing: -.055em;
   line-height: 0.95;
   word-break: keep-all;
   overflow-wrap: anywhere;

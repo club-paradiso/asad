@@ -31,7 +31,7 @@ export function SessionsScreen() {
   return (
     <div data-surface="launcher" className="min-h-[100dvh] w-full">
       <div className="mx-auto flex min-h-[100dvh] w-full max-w-3xl flex-col gap-6 px-5 py-8">
-      <PageHeader
+      <PageHeader desk="archive"
         title="지난 세션"
         detail="이 브라우저에만 저장됩니다. 업로드하지 않고, 음성은 아예 남기지 않습니다."
       />
@@ -55,7 +55,7 @@ export function SessionsScreen() {
         />
       ) : (
         <>
-          <ul className="flex flex-col gap-2">
+          <ul className="gu-list flex flex-col gap-3">
             {sessions.map((session) => (
               <li
                 key={session.id}

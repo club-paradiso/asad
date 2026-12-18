@@ -49,12 +49,15 @@ for (const engine of [chromium, webkit]) {
     const click = name => page.getByRole("button", { name, exact: true }).click();
     await page.goto(base + "/listen");
     await page.getByText("이어폰 소리 확인").waitFor();
+    const quip = page.getByText(/저도 귀는 있어요/);
+    await quip.waitFor();
     assert.equal(await page.evaluate(() => window.starts), 0);
     if (process.env.EARBUD_SCREENSHOT) await page.screenshot({ path: process.env.EARBUD_SCREENSHOT + engine.name() + ".png", fullPage: true });
     await click("이어폰 소리 확인");
     await page.getByRole("checkbox").check();
     await page.waitForTimeout(3600);
     await click("동의하고 통역 시작");
+    await quip.waitFor({ state: "detached" });
     await page.evaluate(() => window.mic.emit("The train", false));
     await page.waitForTimeout(1350);
     assert.equal(sent.length, 0);
@@ -71,6 +74,7 @@ for (const engine of [chromium, webkit]) {
     await delayed;
     await click("통역 종료");
     release();
+    await quip.waitFor();
     await page.waitForTimeout(200);
     assert.deepEqual(await page.evaluate(() => [window.stops, window.spoken.length]), [1, 2]);
     await page.getByLabel("말하는 언어").selectOption("ko-KR");

@@ -10,6 +10,8 @@
  *
  * Three states, and no more: set up once, show the code, talk.
  */
+import { Mark } from "@/components/brand/Mark";
+import { DeskTitle } from "@/components/brand/DeskTitle";
 import { CheckIcon } from "@/components/ui/icons";
 import { AirmailBand } from "@/components/brand/AirmailBand";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -306,6 +308,7 @@ function HostHeader({
       className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-2.5"
       style={{ paddingTop: "calc(0.625rem + var(--safe-top))" }}
     >
+      <Mark className="hidden shrink-0 sm:block" />
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-[var(--fg)]">
           {deskLabel || "1:1 대화 통역"}
@@ -525,7 +528,7 @@ function SetupScreen({
   const disclosure = useCounterDisclosure();
   return (
     <div lang="ko" data-surface="launcher" className="min-h-dvh">
-      <main className="mx-auto flex max-w-xl flex-col gap-5 px-5 pt-[max(12px,var(--safe-top))] pb-[max(24px,var(--safe-bottom))] sm:gap-7">
+      <main className="mx-auto flex max-w-xl flex-col gap-4 px-4 pt-[max(8px,var(--safe-top))] pb-[max(24px,var(--safe-bottom))] sm:gap-7">
         <header className="flex items-center justify-between">
           <Link href="/" className="inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--accent)]">
             <Wordmark variant="compact" /> 홈
@@ -533,10 +536,10 @@ function SetupScreen({
           <span className="text-sm text-[var(--fg-dim)]">창구 대화</span>
         </header>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">QR로 대화하기</h1>
-          <p className="mt-2 text-[var(--fg-muted)]">상대방이 QR을 찍고 자기 언어를 고르면 대화가 시작돼요.</p>
+          <DeskTitle desk="qr"><h1>QR로 대화하기</h1></DeskTitle>
+          <p className="mt-2 text-[var(--fg-muted)]">상대방이 QR을 찍고 언어를 고르면 대화가 시작돼요.</p>
         </div>
-        <section className="flex flex-col gap-4 rounded-lg border border-[var(--line)] bg-white p-4 sm:p-6">
+        <section className="gu-panel flex flex-col gap-4 rounded-lg border border-[var(--line)] bg-white p-4 sm:p-6">
           <label className="grid gap-2 font-semibold">내가 쓰는 언어
             <select value={hostLang} disabled={starting} onChange={(event) => onHostLang(event.target.value)}
               className="min-h-12 w-full rounded-md border border-[var(--line-strong)] px-3 text-base">
@@ -557,7 +560,7 @@ function SetupScreen({
           {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
           {accessPrompt || (
             <button type="button" onClick={onStart} disabled={starting}
-              className="min-h-14 rounded-md bg-[var(--accent)] px-4 text-lg font-bold text-white disabled:opacity-50">
+              className="gu-action min-h-14 rounded-md bg-[var(--accent)] px-4 text-lg font-bold text-white disabled:opacity-50">
               {starting ? "준비 중…" : configured ? "새 민원 시작 · QR 코드 띄우기" : "QR 코드 띄우기"}
             </button>
           )}

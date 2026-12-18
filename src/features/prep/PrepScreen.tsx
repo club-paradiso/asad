@@ -154,12 +154,12 @@ export function PrepScreen() {
   return (
     <div data-surface="launcher" className="min-h-[100dvh] w-full">
     <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-3xl flex-col gap-6 px-5 py-8">
-      <PageHeader
+      <PageHeader desk="prep"
         title="준비 시트"
         detail="전부 선택 사항입니다. 여기 적어둔 건 통역 세션으로 그대로 넘어갑니다."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="gu-panel grid gap-4 bg-white p-4 sm:grid-cols-2">
         <Field
           label="설교자 · 발표자"
           hint={prep.speaker ? `영문 표기: ${romaniseName(prep.speaker)}` : "한글 이름"}

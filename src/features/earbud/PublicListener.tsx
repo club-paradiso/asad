@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskTitle } from "@/components/brand/DeskTitle";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/brand/Wordmark";
@@ -14,7 +15,7 @@ import { useTranslationPack } from "./useTranslationPack";
 import { useSpeechPlayback } from "./useSpeechPlayback";
 
 const button = "min-h-12 rounded-md border border-[var(--line-strong)] bg-white px-3 font-semibold text-[var(--accent)]";
-const primary = "min-h-14 rounded-md bg-[var(--accent)] px-3 font-bold text-white disabled:opacity-50";
+const primary = "gu-action min-h-14 rounded-md bg-[var(--accent)] px-3 font-bold text-white disabled:opacity-50";
 const select = "mt-2 min-h-12 w-full rounded-md border border-[var(--line-strong)] bg-white px-2 text-base";
 
 export function PublicListener() {
@@ -95,16 +96,17 @@ export function PublicListener() {
 
   return (
     <div lang="ko" data-surface="launcher" className="min-h-dvh">
-      <header className="bg-[var(--accent)] text-white pt-[env(safe-area-inset-top)]">
+      <header className="gu-bar pt-[env(safe-area-inset-top)]">
         <Link href="/" prefetch={false} className="mx-auto flex min-h-14 max-w-xl items-center justify-between px-4 text-sm font-semibold">
           <Wordmark variant="compact" /> 홈으로
         </Link>
       </header>
-      <main className="mx-auto grid max-w-xl gap-4 px-4 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] break-keep">
-        <h1 className="text-3xl font-bold">{active ? findLanguage(source)?.ko + " → " + findLanguage(target)?.ko : "이어폰 통역"}</h1>
+      <main className="mx-auto grid max-w-xl gap-3 px-4 pt-4 pb-[max(24px,env(safe-area-inset-bottom))] break-keep">
+        {active ? <h1 className="text-3xl font-bold">{findLanguage(source)?.ko} → {findLanguage(target)?.ko}</h1> :
+          <DeskTitle desk="listen"><h1>이어폰 통역</h1></DeskTitle>}
         {!active ? <>
           <p className="text-[var(--fg-muted)]">이어폰을 연결하고 한 문장씩 말해 보세요. 한영 통역은 설치 없이 바로 쓸 수 있어요.</p>
-          <div className="grid gap-4 rounded-lg border border-[var(--line)] bg-white p-4">
+          <div className="gu-panel grid gap-4 rounded-lg border border-[var(--line)] bg-white p-4">
             <div className="grid grid-cols-2 gap-3">
               <label className="min-w-0 text-sm font-semibold">말하는 언어
                 <select className={select} value={source} onChange={(e) => {
@@ -193,7 +195,7 @@ export function PublicListener() {
             <p role="status">{audio.status === "speaking" ? "번역 읽는 중" : status}</p>
             <button className={button} onClick={stop}>통역 종료</button>
           </div>
-          <section className="grid gap-3 rounded-lg border border-[var(--line)] bg-white p-4" aria-label="통역 결과">
+          <section className="gu-panel grid gap-3 rounded-lg border border-[var(--line)] bg-white p-4" aria-label="통역 결과">
             {result ? <>
               <p className="text-sm text-[var(--fg-muted)]">{result.via}</p>
               <p lang={target} aria-live="polite" className="text-2xl font-bold [overflow-wrap:anywhere]">{result.translation}</p>

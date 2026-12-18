@@ -12,11 +12,8 @@
   margin: 0 auto;
 }
 .topbar {
-  /* Airmail-blue header band, full-bleed while the content stays on the shell's grid. */
-  background: var(--brand-airmail);
-  box-shadow: 0 0 0 100vmax var(--brand-airmail);
-  clip-path: inset(0 -100vmax);
-  color: #ffffff;
+  border-bottom: 2px solid var(--fg);
+  color: var(--accent);
   min-height: 58px;
   padding-top: env(safe-area-inset-top);
   display: flex;
@@ -28,32 +25,29 @@
   display: inline-flex;
   gap: 17px;
   align-items: center;
-  color: #ffffff;
+  color: var(--accent);
   text-decoration: none;
   min-width: 0;
   font-size: 12px;
   font-weight: 750;
   white-space: nowrap;
 }
-.brandDivider { height: 18px; width: 1px; background: rgba(255,255,255,.35); flex: none; }
-.brandLabel { color: rgba(255,255,255,.86); font-size: 13px; }
-.brand :global(svg) { outline: 1.5px solid rgba(255,255,255,.85); border-radius: 7px; }
-.brand :global(.brand-wordmark) { color: #ffffff; }
+.brandDivider { height: 18px; width: 1px; background: var(--line-strong); flex: none; }
+.brandLabel { color: var(--fg-muted); font-size: 13px; }
 .navigation { display: flex; gap: clamp(13px, 2.4vw, 34px); align-items: center; }
 .navigation a {
   text-decoration: none;
   white-space: nowrap;
   font-size: 13px;
-  color: rgba(255,255,255,.9);
+  color: var(--accent);
   font-weight: 650;
   padding: 12px 0;
 }
-.navigation a:hover { color: #ffffff; text-decoration: underline; text-underline-offset: 5px; }
-.layout { padding: clamp(22px, 5vh, 54px) 0 max(32px, env(safe-area-inset-bottom)); word-break: keep-all; }
+.navigation a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 5px; }
+.layout { padding: clamp(14px, 3vh, 32px) 0 max(32px, env(safe-area-inset-bottom)); word-break: keep-all; }
 .workspace { min-width: 0; }
 .intro { margin-bottom: 20px; }
-.intro h1 { font-size: 1.875rem; line-height: 1.25; font-weight: 780; letter-spacing: -.035em; }
-.intro p { color: var(--fg-muted); font-size: .95rem; margin-top: 6px; }
+.intro > p { color: var(--fg-muted); font-size: .95rem; margin-top: 6px; }
 .primaryPanel {
   padding: clamp(14px, 4vw, 26px);
   background: white;
@@ -93,4 +87,10 @@
   .brandLabel, .brandDivider { display: none; }
   .primaryPanel :global([aria-label="언어 방향 바꾸기"]) { width: 36px; }
   .primaryPanel select { font-size: 1rem; }
+}
+
+@media (max-height: 690px) {
+  .intro { margin-bottom: 12px; }
+  .layout { padding-top: 10px; }
+  .audioSection, .startButton { margin-top: 12px; }
 }

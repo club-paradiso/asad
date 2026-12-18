@@ -1,12 +1,15 @@
+import { DeskTitle } from "@/components/brand/DeskTitle";
 import Link from "next/link";
 import { Wordmark } from "@/components/brand/Wordmark";
 
 export function PageHeader({
+  desk,
   title,
   detail,
   backHref = "/",
   backLabel = "홈",
 }: {
+  desk: "archive" | "prep";
   title: string;
   detail?: string;
   backHref?: string;
@@ -31,9 +34,7 @@ export function PageHeader({
       </div>
 
       <div>
-        <h1 className="type-display max-w-3xl text-[clamp(1.75rem,3.6vw,2.5rem)] leading-[1.18] text-[var(--fg)]">
-          {title}
-        </h1>
+        <DeskTitle desk={desk}><h1>{title}</h1></DeskTitle>
         {detail ? (
           <p className="mt-3 max-w-2xl text-sm leading-[1.75] text-[var(--fg-muted)] sm:text-[0.9375rem]">
             {detail}

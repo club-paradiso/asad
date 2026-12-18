@@ -32,6 +32,7 @@
  * interpreter's "I understand" IS the user gesture that starts the session.
  * Both constraints hold, and neither is traded away.
  */
+import { DeskTitle } from "@/components/brand/DeskTitle";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { ContextMode, ResolvedContext, StoredSession } from "@/types";
@@ -459,10 +460,10 @@ export function StartScreen() {
         <main className={styles.layout}>
           <div className={styles.workspace}>
             <div className={styles.intro}>
-              <h1>발표 통역하기</h1>
+              <DeskTitle desk="live"><h1>발표 통역하기</h1></DeskTitle>
               <p>발표자의 말을 듣고 원문과 번역 제안을 화면에 띄워요.</p>
             </div>
-            <section className={styles.primaryPanel} aria-label="통역 언어 선택">
+            <section className={`gu-panel ${styles.primaryPanel}`} aria-label="통역 언어 선택">
               <fieldset disabled={source === "demo"} className="min-w-0">
                 <LanguagePair
                   source={sourceLanguage}
@@ -538,7 +539,7 @@ export function StartScreen() {
                 size="lg"
                 disabled={!setupReady || (!consent.mayStart && consent.phase !== "needed")}
                 onClick={beginSession}
-                className={styles.startButton}
+                className={`gu-action ${styles.startButton}`}
               >
                 {consent.phase === "checking"
                   ? "개인정보 설정 확인 중…"

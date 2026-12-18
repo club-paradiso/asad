@@ -18,8 +18,8 @@ export default function manifest(): MetadataRoute.Manifest {
     // Ink, not the console's near-black. The first screen a launched PWA
     // shows is the paper launcher, and the splash/chrome should belong to the
     // brand rather than to the one surface that happens to run dark.
-    background_color: "#f2f5fb",
-    theme_color: "#1d44a6",
+    background_color: "#fffaf0",
+    theme_color: BRAND.primaryColor,
     // The console is designed landscape-first for a phone propped beside an
     // interpreter, but portrait must still work, so orientation is not locked.
     orientation: "any",

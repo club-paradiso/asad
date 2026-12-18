@@ -162,6 +162,7 @@ export function CounterGuestScreen({ code }: { code: string }) {
         className="flex items-center gap-3 border-b border-[var(--line)] px-4 py-2.5"
         style={{ paddingTop: "calc(0.625rem + var(--safe-top))" }}
       >
+        <Mark className="hidden shrink-0 sm:block" />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-[var(--fg)]">
             {view?.deskLabel || formatCode(code)}
@@ -347,7 +348,7 @@ function LanguagePicker({
         </div>
       </header>
 
-      <div className="ruled-grid grid max-h-[46dvh] grid-cols-2 overflow-y-auto">
+      <div className="gu-panel ruled-grid grid max-h-[46dvh] grid-cols-2 overflow-y-auto">
         {ordered.map((language) => {
           const active = language.code === selected;
           return (
@@ -414,7 +415,7 @@ function LanguagePicker({
           type="button"
           disabled={joining}
           onClick={() => onChoose(selected)}
-          className="w-full rounded-lg border border-[var(--accent)] bg-[var(--accent)] px-5 py-4 text-lg font-semibold text-[var(--accent-contrast)] disabled:pointer-events-none disabled:opacity-40"
+          className="gu-action w-full rounded-lg border border-[var(--accent)] bg-[var(--accent)] px-5 py-4 text-lg font-semibold text-[var(--accent-contrast)] disabled:pointer-events-none disabled:opacity-40"
         >
           {joining ? t.connecting : t.start}
         </button>

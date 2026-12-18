@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskTitle } from "@/components/brand/DeskTitle";
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { BoothPreflight } from "./BoothPreflight";
@@ -42,8 +43,7 @@ export function BoothPreflightScreen() {
       <main className="mx-auto flex min-h-[100dvh] w-full max-w-2xl flex-col gap-6 px-5 py-8 sm:px-8">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--line)] pb-5">
           <div>
-            <p className="brand-caption">부스 모드</p>
-            <h1 className="type-display mt-1 text-2xl leading-tight">부스 사전 점검</h1>
+            <DeskTitle desk="check"><h1>부스 사전 점검</h1></DeskTitle>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--fg-muted)]">
               예배 전에 네 가지만 확인합니다. 이 화면은 음성 인식도 통역도 돌리지 않고, 테스트 오디오를 외부로 보내지 않습니다.
             </p>
@@ -56,7 +56,7 @@ export function BoothPreflightScreen() {
           </Link>
         </header>
 
-        <ol className="flex flex-col gap-5">
+        <ol className="gu-list flex flex-col gap-5">
           {/* --- 1. 연결 ---------------------------------------------------- */}
           <li className="rounded-lg border border-[var(--line)] bg-[var(--bg-raised)] px-4 py-4">
             <Step n={1} title="콘솔과 맥북을 연결합니다" />

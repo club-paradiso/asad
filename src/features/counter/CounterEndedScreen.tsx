@@ -11,12 +11,12 @@ export function CounterEndedScreen({ lang }: { lang?: string | null }) {
   const rtl = findLanguage(language)?.rtl ?? false;
 
   return (
-    <main
+    <main data-surface="launcher"
       className="grid min-h-[100dvh] place-items-center bg-[var(--bg)] px-5 py-8"
       dir={rtl ? "rtl" : undefined}
       lang={language}
     >
-      <section className="w-full max-w-md rounded-3xl border border-[var(--line)] bg-[var(--bg-raised)] p-7 text-center shadow-sm sm:p-9">
+      <section className="gu-panel w-full max-w-md rounded-3xl border border-[var(--line)] bg-[var(--bg-raised)] p-7 text-center shadow-sm sm:p-9">
         <div className="mx-auto grid size-16 place-items-center rounded-full border border-[color-mix(in_srgb,var(--accent)_35%,var(--line))] bg-[var(--accent-dim)] text-3xl text-[var(--accent)]" aria-hidden>
           <CheckIcon size={30} />
         </div>

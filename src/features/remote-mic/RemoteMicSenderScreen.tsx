@@ -17,6 +17,7 @@
  * capture for background web pages, so the page asks the person to keep it
  * open and holds a screen wake lock where the browser supports one.
  */
+import { Mark } from "@/components/brand/Mark";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { createRemoteMicApi } from "@/remote-mic/client";
 import { parsePairingFragment } from "@/remote-mic/protocol";
@@ -227,7 +228,7 @@ export function RemoteMicSenderScreen() {
     >
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">{t.title}</h1>
+          <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight"><Mark className="shrink-0" />{t.title}</h1>
           <p className="mt-1 text-sm text-[var(--fg-muted)]">{t.subtitle}</p>
         </div>
         <button
