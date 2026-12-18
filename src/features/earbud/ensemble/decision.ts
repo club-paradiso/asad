@@ -23,7 +23,7 @@ export function criticalTokens(text: string): string[] {
   return [...new Set(tokens.map((t) => t.replace(/,/g, "").toUpperCase()))];
 }
 function polarity(text: string): boolean {
-  return /(?:않|못|없|아니|미승인|미허가|불허|거부|금지|아직|취소|중단)/.test(text);
+  return /(?:^|\s)안\s|(?:않|못|없|아니|미승인|미허가|불허|거부|금지|아직|취소|중단)/.test(text);
 }
 function sourceNegative(source: string): boolean | null {
   // Only assert polarity for English and Korean; do not guess in other languages.

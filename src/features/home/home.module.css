@@ -137,3 +137,14 @@
 @media (max-width: 365px) {
   .page[data-large-text="true"] .doors a > svg:first-child { display: none; }
 }
+.travel { display: grid; place-items: center; color: var(--accent); margin-top: 12px; min-height: 48px; font-weight: 700; text-align: center; }
+.travel:hover { text-decoration: underline; }
+[data-large-text="true"] .travel { font-size: 1.22rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .pigeon .bubble { animation: stamp .36s ease-out both; }
+  @keyframes stamp {
+    0% { transform: rotate(-10deg) scale(1.45); opacity: 0; }
+    65% { transform: rotate(7deg) scale(.9); opacity: 1; }
+    100% { transform: rotate(6deg) scale(1); }
+  }
+}

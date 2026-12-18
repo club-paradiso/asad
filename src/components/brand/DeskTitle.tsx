@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import styles from "./desk.module.css";
 
 const lines = {
+  travel: "구 대리, 해외 출장 중.",
   listen: "귀에 쏙, 구구!",
   qr: "전서구도 QR 씁니다.",
   live: "마이크 먹지 마세요.",
@@ -17,7 +18,7 @@ type Desk = keyof typeof lines;
 export function DeskTitle({ desk, children }: { desk: Desk; children: ReactNode }) {
   const audio = desk === "listen" || desk === "check";
   const mic = desk === "live" || desk === "check";
-  const paper = desk === "archive" || desk === "prep";
+  const paper = desk === "travel" || desk === "archive" || desk === "prep";
   return (
     <div className={styles.title} lang="ko">
       <div>
