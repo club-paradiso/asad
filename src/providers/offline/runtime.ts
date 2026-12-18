@@ -1,6 +1,7 @@
 "use client";
 
 import models from "./models.json";
+import { isDegenerateTranscript } from "@/providers/stt/degenerate";
 
 export type LocalModel = keyof typeof models;
 type Status = "unavailable" | "downloading" | "loading" | "ready";
@@ -203,9 +204,9 @@ class LocalRuntime extends InferenceWorker {
       // Whisper would otherwise guess, and a guess is how Mongolian becomes Russian.
       throw new Error("기기 안 Whisper에는 인식할 언어가 필요해요.");
     }
+    let reply: Reply;
     try {
-      const reply = await this.request(kind, "run", input, signal, undefined, options);
-      return { text: reply.result?.trim() ?? "", reply };
+      reply = await this.request(kind, "run", input, signal, undefined, options);
     } catch (error) {
       if (!(error instanceof Error && error.name === "AbortError")) {
         const message = error instanceof Error ? error.message : "Local inference failed.";
@@ -216,6 +217,13 @@ class LocalRuntime extends InferenceWorker {
       }
       throw error;
     }
+    const text = reply.result?.trim() ?? "";
+    if (kind === "speechTurbo" && isDegenerateTranscript(text)) {
+      // A repetition loop is a failed turn, not a transcript. The model itself
+      // is fine, so its verified status is left alone.
+      throw new Error("음성을 또렷하게 알아듣지 못했어요. 다시 말해 주세요.");
+    }
+    return { text, reply };
   }
 
   record(kind: LocalModel, reply: Reply) {

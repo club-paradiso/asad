@@ -122,6 +122,14 @@ describe("HF Counter STT boundary", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
+  it("refuses a Whisper repetition loop instead of showing it as speech", async () => {
+    const result = await requestHfTranscription({
+      token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: "mn-MN",
+      fetcher: async () => new Response(JSON.stringify({ text: "Та үүмдээдэгээээээээээээээээээээээ" }), { status: 200 }),
+    });
+    expect(result).toMatchObject({ ok: false, status: 502 });
+  });
+
   it("treats a 200 without text as a failure, not an empty turn", async () => {
     const result = await requestHfTranscription({
       token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: "mn-MN",
