@@ -1,3 +1,4 @@
+import { airportPhrase } from "@/counter/airport-phrases";
 import { z } from "zod";
 import { NextResponse } from "next/server";
 import { guardInferenceRoute } from "@/lib/guard";
@@ -45,6 +46,8 @@ export async function POST(request: Request) {
         return respond({ ready: true });
       }
       const { text } = parsed.data;
+      const fixed = airportPhrase(text, source, target);
+      if (fixed && validTranslation(text, fixed, source, target)) return respond({ translation: fixed, via: "ASAD" });
       const signal = AbortSignal.any([request.signal, AbortSignal.timeout(38000)]);
       const translation = await serverTranslation(source, target, text, signal);
       if (signal.aborted) return respond({ error: "unavailable" }, 503);

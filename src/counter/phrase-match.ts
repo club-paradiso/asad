@@ -1,3 +1,4 @@
+import { airportPhrase } from "./airport-phrases";
 import { travel } from "./travel";
 import { QUICK_PHRASES } from "./quick-phrases";
 
@@ -39,5 +40,5 @@ function key(text: string) {
 export function knownPhrase(text: string, source: string, target: string) {
   const input = key(text);
   if (!input || source === target) return;
-  return entries.find(row => row[source] && row[target] && key(row[source]) === input)?.[target];
+  return airportPhrase(input, source, target) ?? entries.find(row => row[source] && row[target] && key(row[source]) === input)?.[target];
 }

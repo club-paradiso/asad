@@ -20,7 +20,7 @@ const common: Pair[] = [
 ];
 const special: Record<Scene, Pair[]> = {
   auto: [],
-  travel: [["The gate", "탑승구요"], ["Where's the gate", "탑승구가 어디죠"], ["Any delays", "연착됐나요"]],
+  travel: [["I need to check out", "체크아웃해야 해요"], ["The gate", "탑승구요"], ["Where's the gate", "탑승구가 어디죠"], ["Any delays", "연착됐나요"]],
   business: [["Let's postpone it", "일정을 미루죠"], ["Can we move it up", "일정을 앞당길 수 있을까요"], ["The minutes", "회의록이요"]],
   everyday: [["Count me in", "저도 할게요"], ["What's up", "무슨 일이에요"], ["The gate", "대문이요"]],
   counter: [["The application", "신청서요"], ["Any openings", "예약 가능한 시간이 있나요"], ["The original", "원본이요"]],
@@ -32,7 +32,7 @@ const key = (value: string) => value.trim().toLowerCase().replace(/[’‘]/g, "
 
 export function inferScene(value: string): Scene {
   const matches: Scene[] = [];
-  if (/\b(airport|flight|boarding|luggage|airline)\b|항공편|비행기|탑승구|공항/i.test(value)) matches.push("travel");
+  if (/\b(airport|flight|boarding|luggage|airline|hotel|room key)\b|항공편|비행기|탑승구|공항|호텔/i.test(value)) matches.push("travel");
   if (/\b(meeting|agenda|proposal)\b|회의|안건/i.test(value)) matches.push("business");
   if (/\b(visa|immigration|residence permit)\b|체류|출입국|비자/i.test(value)) matches.push("counter");
   if (/\b(sermon|worship|church|hymn)\b|교회|예배|찬송/i.test(value)) matches.push("worship");
@@ -64,6 +64,11 @@ const landmarks = [
   /하이\s*코리아|\bhi\s*korea\b/i, /유엔|국제\s*연합|\bunited nations\b/i,
 ];
 export function lostReference(a: string, b: string) {
+  const korean = /[가-힣]/.test(a) ? a : b;
+  const english = korean === a ? b : a;
+  if (/탑승\s*(?:구|게이트)|게이트/.test(korean) && !/\bgates?\b/i.test(english)) return true;
+  if (/탑승\s*권/.test(korean) !== /\bboarding (?:pass(?:es)?|cards?)\b/i.test(english)) return true;
+  if (/\bboarding gate\b/i.test(english) && !/탑승\s*구|게이트/.test(korean)) return true;
   if (landmarks.some(re => re.test(a) !== re.test(b))) return true;
   const codes = (text: string) => Array.from(text.toUpperCase().matchAll(/(?<![A-Z0-9])[A-Z]{2,4}-?\d{2,6}(?![A-Z0-9])/g))
     .map(m => m[0].replace(/[- ]/g, "")).filter(s => !/^(KRW|USD|JPY|CNY|EUR|GBP|RMB)\d/.test(s)).sort().join(",");

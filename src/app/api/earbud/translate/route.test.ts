@@ -32,6 +32,14 @@ describe("public earbud translation", () => {
     __resetEnvCache();
   });
 
+  it("returns gate directions without running a graph or contacting a provider", async () => {
+    guard.mockResolvedValueOnce({ ok: true, body: { source: "ko-KR", target: "en-US", text: "17번 탑승구는 어디예요?" } });
+    const response = await POST(request());
+    expect(await response.json()).toEqual({ translation: "Where is gate 17?", via: "ASAD" });
+    expect(local.serverTranslation).not.toHaveBeenCalled();
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
   it("accepts a known situation but rejects any free-form context", async () => {
     const input = { source: "fr-FR", target: "ko-KR", text };
     guard.mockResolvedValueOnce({ ok: true, body: { ...input, scene: "business" } });
