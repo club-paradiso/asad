@@ -28,11 +28,20 @@ const MARKER = new URL("verified.json", runtime).href;
 const urlFor = (model, path) => `https://huggingface.co/${model.repo}/resolve/${model.revision}/${path}`;
 const cacheName = (model) => `asad-model-v1-${model.revision}`;
 
+// v4 can look up config.json under /models or resolve/main even with a
+// revision option. Only serve exact files from this verified, pinned spec.
+// The message queue below serializes pipeline construction.
+let loadingSpec;
 env.customCache = {
   async match(url) {
-    const revision = /^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/([a-f0-9]{40})\//.exec(url)?.[1];
-    if (!revision || !(await caches.has(cacheName({ revision })))) return undefined;
-    return (await (await caches.open(cacheName({ revision }))).match(url)) ?? undefined;
+    const spec = loadingSpec;
+    const asset = spec?.files.find(({ path }) =>
+      url === `/models/${spec.repo}/${path}` ||
+      url === urlFor(spec, path) ||
+      url === `https://huggingface.co/${spec.repo}/resolve/main/${path}`);
+    if (!asset) return undefined;
+    const cache = await caches.open(cacheName(spec));
+    return cache.match(urlFor(spec, asset.path));
   },
   async put() {},
 };
@@ -100,6 +109,56 @@ async function download(model, progress) {
   await cache.put(MARKER, new Response("ok"));
 }
 
+// This Marian export ships the Korean decoder vocabulary in tokenizer.json.
+// The English encoder has its own ordered SentencePiece Unigram vocabulary.
+// Read only ModelProto.pieces from the pinned, SHA-verified source.spm.
+// Each piece in this export starts with string piece (1), float score (2).
+function sourceVocab(buffer) {
+  const data = new DataView(buffer);
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let cursor = 0;
+  function length() {
+    let value = 0;
+    for (let shift = 0; shift <= 21; shift += 7) {
+      const byte = data.getUint8(cursor++);
+      value |= (byte & 127) << shift;
+      if (byte < 128) return value;
+    }
+    throw new Error("Invalid piece size");
+  }
+  const pieces = [];
+  while (data.getUint8(cursor) === 10) {
+    cursor++;
+    const size = length();
+    const end = cursor + size;
+    if (data.getUint8(cursor++) !== 10) throw new Error("Missing piece");
+    const bytes = length();
+    const piece = decoder.decode(new Uint8Array(buffer, cursor, bytes));
+    cursor += bytes;
+    if (data.getUint8(cursor++) !== 21 || cursor + 4 > end) throw new Error("Missing score");
+    pieces.push([piece, data.getFloat32(cursor, true)]);
+    cursor = end;
+  }
+  if (pieces.length !== 32000 || pieces[5][0] !== "▁the") throw new Error("Unexpected English vocabulary");
+  pieces.push(["<pad>", 0]);
+  return pieces;
+}
+
+async function englishEncoder(run, spec) {
+  const cache = await caches.open(cacheName(spec));
+  const get = (path) => cache.match(urlFor(spec, path));
+  const json = await (await get("tokenizer.json")).json();
+  json.model.vocab = sourceVocab(await (await get("source.spm")).arrayBuffer());
+  const config = await (await get("tokenizer_config.json")).json();
+  const encoder = new run.tokenizer.constructor(json, config);
+  return async (text) => {
+    const inputs = encoder([text.normalize("NFKC")], { truncation: true });
+    const ids = await run.model.generate({ ...inputs, max_new_tokens: 96, num_beams: 1 });
+    const [decoded] = run.tokenizer.batch_decode(ids, { skip_special_tokens: true });
+    return decoded.replace(/^<pad>/, "").replace(/<\/s>$/, "").trim();
+  };
+}
+
 async function load(kind, spec) {
   if (models.has(kind)) return models.get(kind);
   if (!(await complete(spec))) throw new Error("Local model is incomplete. Prepare it again in Settings.");
@@ -110,15 +169,19 @@ async function load(kind, spec) {
   const preferences = spec.experimentalGpu && navigator.gpu ? ["webgpu", "wasm"] : ["wasm"];
   for (const device of preferences) {
     try {
+      loadingSpec = spec;
       const run = await pipeline(task, spec.repo, {
         revision: spec.revision, dtype: "q8", device, local_files_only: true,
         session_options: { enableCpuMemArena: false },
       });
-      const loaded = { run, device, setupMs: performance.now() - started };
+      const translate = spec.repo === "bjkang12104/opus-mt-en-ko" ? await englishEncoder(run, spec) : null;
+      const loaded = { run, translate, device, setupMs: performance.now() - started };
       models.set(kind, loaded);
       return loaded;
     } catch (error) {
       if (device === "wasm") throw error;
+    } finally {
+      loadingSpec = undefined;
     }
   }
 }
@@ -142,11 +205,12 @@ self.addEventListener("message", ({ data }) => {
       publish({ ok: true });
       return;
     }
-    const { run, device, setupMs } = await load(kind, spec);
+    const { run, translate, device, setupMs } = await load(kind, spec);
     publish({ loading: false });
     const started = performance.now();
     const result = kind === "speech"
       ? (await run(input, { language: "ko", task: "transcribe", return_timestamps: false, max_new_tokens: 96 })).text
+      : translate ? await translate(input)
       : (await run(input, { max_new_tokens: 160, truncation: true })).at(0)?.translation_text;
     publish({ ok: true, result, ms: performance.now() - started, device, setupMs });
   }).catch((error) => publish({ error: error?.message || "Local inference failed." }));

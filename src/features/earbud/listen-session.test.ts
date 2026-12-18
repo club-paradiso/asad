@@ -78,3 +78,35 @@ describe("device-first listening", () => {
     session.stop();
   });
 });
+
+describe("downloaded listening pack", () => {
+  it("never uploads a sentence on success, unsafe output or model failure", async () => {
+    const { ui, network } = delayedDevice();
+    const translate = vi.fn()
+      .mockResolvedValueOnce("5분 뒤에 도착합니다.")
+      .mockResolvedValueOnce("도착합니다.")
+      .mockRejectedValueOnce(new Error("out of memory"));
+    const session = new ListenSession("en-US", "ko-KR", ui, translate);
+    session.submit("We will arrive in 5 minutes.");
+    await vi.waitFor(() => expect(ui.result).toHaveBeenCalledWith(expect.objectContaining({ via: "기기 번역팩" })));
+    session.submit("We will arrive in 20 minutes.");
+    await vi.waitFor(() => expect(ui.warning).toHaveBeenCalledTimes(1));
+    session.submit("Where is my ticket?");
+    await vi.waitFor(() => expect(ui.warning).toHaveBeenCalledTimes(2));
+    expect(ui.result).toHaveBeenCalledTimes(1);
+    expect(network).not.toHaveBeenCalled();
+    session.stop();
+  });
+
+  it("cancels a pending model reply on stop", async () => {
+    const { ui, network } = delayedDevice();
+    const translate = vi.fn().mockResolvedValue("곧 도착합니다.");
+    const session = new ListenSession("en-US", "ko-KR", ui, translate);
+    session.submit("We will arrive soon.");
+    session.stop();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(translate.mock.calls[0][1].aborted).toBe(true);
+    expect(ui.result).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
+  });
+});

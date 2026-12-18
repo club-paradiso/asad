@@ -63,9 +63,10 @@ export class ListenSession {
   private cooldown = 0;
   private startup?: ReturnType<typeof setTimeout>;
 
-  constructor(private source: string, private target: string, private ui: ListenCallbacks) {
+  constructor(private source: string, private target: string, private ui: ListenCallbacks,
+    private readonly pack?: (text: string, signal: AbortSignal) => Promise<string>) {
     const { signal } = this.controller;
-    this.preparation = deviceTranslator(source, target, signal).catch(() => null);
+    this.preparation = pack ? Promise.resolve(null) : deviceTranslator(source, target, signal).catch(() => null);
   }
 
   start() {
@@ -143,7 +144,7 @@ export class ListenSession {
       if (!validTranslation(original, result.translation, this.source, this.target)) return this.ui.warning(withheld);
       this.ui.result({ original, ...result });
     } catch {
-      if (!parent.aborted) this.ui.warning(unavailable);
+      if (!parent.aborted) this.ui.warning(this.pack ? "기기 번역에 실패했어요. 통역을 종료하고 번역팩을 다시 열어 주세요." : unavailable);
     } finally {
       clearTimeout(timer);
       parent.removeEventListener("abort", cancel);
@@ -164,6 +165,9 @@ export class ListenSession {
     const { source, target } = this;
     const phrase = knownPhrase(text, source, target);
     if (phrase) return { translation: phrase, via: "준비 문구" };
+    // The setup screen promises no translation upload with an ASAD pack.
+    // A missing, cancelled or failed graph must never fall through to cloud.
+    if (this.pack) return { translation: await this.pack(text, signal), via: "기기 번역팩" };
     // An installed pack may still be opening when the first phrase arrives.
     const translator = await this.preparation;
     if (signal.aborted) return unavailable;

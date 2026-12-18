@@ -31,6 +31,17 @@ self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE)
     .then((cache) => Promise.allSettled([
       prepareLauncher(cache),
+      // Keep previously installed offline shells and refresh the worker that
+      // resolves pinned model revisions. Leave the prior copy intact on failure.
+      (async () => {
+        const path = "/offline-v2/inference.js";
+        const prepared = await caches.open(OFFLINE);
+        if (!(await prepared.match(path))) return;
+        const updated = await fetch(path, { cache: "reload", redirect: "error" });
+        if (updated.ok && updated.headers.get("content-type")?.includes("javascript")) {
+          await prepared.put(path, updated);
+        }
+      })(),
       ...SHELL.filter((url) => url !== "/").map((url) => cache.add(url)),
     ]))
     .then(() => self.skipWaiting()));

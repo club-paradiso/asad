@@ -53,11 +53,68 @@ const modelCacheName = (kind: LocalModel) => `asad-model-v1-${models[kind].revis
 export const isKoEn = (source: string, target: string) =>
   /^ko(?:-|$)/i.test(source) && /^en(?:-|$)/i.test(target);
 
-class LocalRuntime {
-  private state = INITIAL;
+// A worker keeps a single graph per kind. Never reuse it across language pairs.
+export class InferenceWorker {
+  constructor(private readonly specs = models) {}
   private worker: Worker | null = null;
   private nextId = 0;
   private pending = new Map<number, Pending>();
+  resetWorker(message: string) {
+    this.worker?.terminate();
+    this.worker = null;
+    for (const call of this.pending.values()) call.fail(new Error(message));
+  }
+
+  request(kind: LocalModel, action: "download" | "run", input?: string | Float32Array,
+    signal?: AbortSignal, progress?: (ratio: number) => void): Promise<Reply> {
+    if (signal?.aborted) return Promise.reject(new DOMException("Cancelled", "AbortError"));
+    if (this.pending.size >= 3) return Promise.reject(new Error("Local inference is busy. Try again."));
+    this.worker ??= new Worker(RUNTIME + "inference.js", { type: "module", name: "asad-local-inference" });
+    const worker = this.worker;
+    worker.onmessage = ({ data }: MessageEvent<Reply>) => this.pending.get(data.id)?.receive(data);
+    worker.onerror = () => {
+      if (this.worker === worker) this.resetWorker("Local inference could not start. Check browser support or device memory.");
+    };
+    return new Promise<Reply>((resolve, reject) => {
+      const id = ++this.nextId;
+      const cleanup = () => {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        signal?.removeEventListener("abort", abort);
+      };
+      // ONNX cannot interrupt a running graph. Reject its result immediately
+      // while keeping its slot counted until the graph settles or times out.
+      const abort = () => reject(new DOMException("Cancelled", "AbortError"));
+      const timer = setTimeout(() => {
+        this.resetWorker(action === "download"
+          ? "Model download timed out. Retry to resume verified files."
+          : "Local inference timed out. The worker was restarted to free memory.");
+      }, action === "download" ? 300_000 : 25_000);
+      const fail = (error: Error) => { cleanup(); reject(error); };
+      this.pending.set(id, {
+        receive: (reply) => {
+          if (reply.ratio !== undefined) { progress?.(reply.ratio); return; }
+          if (reply.loading === false) return;
+          if (reply.error) { fail(new Error(reply.error)); return; }
+          cleanup();
+          resolve(reply);
+        },
+        fail,
+      });
+      signal?.addEventListener("abort", abort, { once: true });
+      try {
+        worker.postMessage({ id, kind, action, input, spec: this.specs[kind] },
+          input instanceof Float32Array ? [input.buffer] : []);
+      } catch (error) {
+        fail(error instanceof Error ? error : new Error("Could not submit local inference."));
+      }
+    });
+  }
+
+}
+
+class LocalRuntime extends InferenceWorker {
+  private state = INITIAL;
   private listeners = new Set<() => void>();
   private preparation: Promise<void> | null = null;
   private generation = 0;
@@ -97,58 +154,6 @@ class LocalRuntime {
     if (this.useCount === 0) {
       this.idleTimer = setTimeout(() => this.resetWorker("Local runtime is idle."), 30_000);
     }
-  }
-
-  private resetWorker(message: string) {
-    this.worker?.terminate();
-    this.worker = null;
-    for (const call of this.pending.values()) call.fail(new Error(message));
-  }
-
-  private request(kind: LocalModel, action: "download" | "run", input?: string | Float32Array,
-    signal?: AbortSignal, progress?: (ratio: number) => void): Promise<Reply> {
-    if (signal?.aborted) return Promise.reject(new DOMException("Cancelled", "AbortError"));
-    if (this.pending.size >= 3) return Promise.reject(new Error("Local inference is busy. Try again."));
-    this.worker ??= new Worker(RUNTIME + "inference.js", { type: "module", name: "asad-local-inference" });
-    const worker = this.worker;
-    worker.onmessage = ({ data }: MessageEvent<Reply>) => this.pending.get(data.id)?.receive(data);
-    worker.onerror = () => {
-      if (this.worker === worker) this.resetWorker("Local inference could not start. Check browser support or device memory.");
-    };
-    return new Promise<Reply>((resolve, reject) => {
-      const id = ++this.nextId;
-      const cleanup = () => {
-        clearTimeout(timer);
-        this.pending.delete(id);
-        signal?.removeEventListener("abort", abort);
-      };
-      // ONNX cannot interrupt a running graph. Reject its result immediately
-      // while keeping its slot counted until the graph settles or times out.
-      const abort = () => reject(new DOMException("Cancelled", "AbortError"));
-      const timer = setTimeout(() => {
-        this.resetWorker(action === "download"
-          ? "Model download timed out. Retry to resume verified files."
-          : "Local inference timed out. The worker was restarted to free memory.");
-      }, action === "download" ? 300_000 : 25_000);
-      const fail = (error: Error) => { cleanup(); reject(error); };
-      this.pending.set(id, {
-        receive: (reply) => {
-          if (reply.ratio !== undefined) { progress?.(reply.ratio); return; }
-          if (reply.loading === false) return;
-          if (reply.error) { fail(new Error(reply.error)); return; }
-          cleanup();
-          resolve(reply);
-        },
-        fail,
-      });
-      signal?.addEventListener("abort", abort, { once: true });
-      try {
-        worker.postMessage({ id, kind, action, input, spec: models[kind] },
-          input instanceof Float32Array ? [input.buffer] : []);
-      } catch (error) {
-        fail(error instanceof Error ? error : new Error("Could not submit local inference."));
-      }
-    });
   }
 
   async run(kind: LocalModel, input: string | Float32Array, signal?: AbortSignal) {
