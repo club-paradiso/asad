@@ -14,9 +14,11 @@ export function validTranslation(text: string, translated: string, source: strin
   if (normalize(text) === normalize(translated)) return knownPhrase(text, source, target) === translated;
   if (usesAsadTranslation(source, target)) {
     if (lostReference(text, translated)) return false;
-    text = quantityText(text);
-    translated = quantityText(translated);
-    if (hasConversationMismatch(text, translated, source, target)) return false;
+    // Compare equivalent spoken quantities semantically. Only digits present
+    // in the actual source may require a literal token in the final gate.
+    const normalizedTarget = quantityText(translated);
+    if (hasConversationMismatch(quantityText(text), normalizedTarget, source, target)) return false;
+    return checkCandidate(text, normalizedTarget, target).ok;
   }
   return checkCandidate(text, translated, target).ok;
 }

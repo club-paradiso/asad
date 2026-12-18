@@ -82,6 +82,7 @@ const counts: Record<string, number> = {
   eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
   eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60,
   한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10,
+  일: 1, 이: 2, 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8, 구: 9,
   십: 10, 십오: 15, 이십: 20, 삼십: 30, 사십: 40, 오십: 50, 육십: 60,
 };
 export function quantityText(raw: string) {
@@ -90,6 +91,8 @@ export function quantityText(raw: string) {
       if (/(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\s+$/i.test(raw.slice(0, start))) return word;
       return Object.hasOwn(counts, word.toLowerCase()) ? String(counts[word.toLowerCase()]) : word;
     })
-    .replace(/(?<![가-힣\d])(다섯|여섯|일곱|여덟|아홉|십오|이십|삼십|사십|오십|육십|[한두세네열십])\s*(?=장|명|개|분|시간|달러)/gu,
+    .replace(/(?<![가-힣\d])(다섯|여섯|일곱|여덟|아홉|십오|이십|삼십|사십|오십|육십|[한두세네열십])\s*(?=장|매|명|사람|개|분|시간|달러)/gu,
+      (_, word) => String(counts[word]))
+    .replace(/(?<![가-힣\d])([일이삼사오육칠팔구])\s+(?=분(?:[\s.,?!]|간|만|후|뒤|쯤|$))/gu,
       (_, word) => String(counts[word]));
 }

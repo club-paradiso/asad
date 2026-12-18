@@ -8,6 +8,9 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it.each([
   ["Two tickets please.", "표 세 장 주세요."],
+  ["Two people are waiting.", "세 사람이 기다리고 있어요."],
+  ["I need two tickets.", "표 한 매가 필요해요."],
+  ["It takes five minutes.", "삼 분 걸려요."],
   ["Please wait fifteen minutes.", "오십 분 기다려 주세요."],
   ["Meet me at Seoul Station.", "부산역에서 만나요."],
   ["Gimpo Airport", "인천국제공항"],
@@ -22,6 +25,11 @@ it.each([
 
 it.each([
   ["Two tickets please.", "표 두 장 주세요."],
+  ["Two people are waiting.", "두 사람이 기다리고 있어요."],
+  ["I need two tickets.", "표 두 매가 필요해요."],
+  ["It takes five minutes.", "오 분 걸려요."],
+  ["Two passengers.", "승객 두 분."],
+  ["Two bags.", "가방 두 개."],
   ["Please wait fifteen minutes.", "15분 기다려 주세요."],
   ["I didn't book.", "예약 안 했어요."],
   ["My flight is KE123.", "제 항공편은 KE123입니다."],
