@@ -18,3 +18,7 @@ export function earbudPairProblem(source: string, target: string): string | null
 export function earbudTargetName(code: string): string {
   return findLanguage(code)?.en ?? code;
 }
+
+export function usesAsadTranslation(source: string, target: string) {
+  return (source === "en-US" && target === "ko-KR") || (source === "ko-KR" && target === "en-US");
+}

@@ -4,6 +4,7 @@ const READY = "/offline-v2/shell-ready";
 const SHELL = ["/", "/live", "/prep", "/sessions", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 const RUNTIME = new Set([
   "/offline-v2/inference.js",
+  "/offline-v2/source-vocab.mjs",
   "/offline-v2/transformers.min.js",
   "/offline-v2/ort-wasm-simd-threaded.jsep.mjs",
   "/offline-v2/ort-wasm-simd-threaded.jsep.wasm",
@@ -37,9 +38,20 @@ self.addEventListener("install", (event) => {
         const path = "/offline-v2/inference.js";
         const prepared = await caches.open(OFFLINE);
         if (!(await prepared.match(path))) return;
-        const updated = await fetch(path, { cache: "reload", redirect: "error" });
-        if (updated.ok && updated.headers.get("content-type")?.includes("javascript")) {
-          await prepared.put(path, updated);
+        // Install the new dependency first. A failed upgrade must not leave
+        // the old shell with a worker that imports a missing module.
+        const vocab = "/offline-v2/source-vocab.mjs";
+        for (const file of [vocab, path]) {
+          const updated = await fetch(file, { cache: "reload", redirect: "error" });
+          if (!updated.ok || !updated.headers.get("content-type")?.includes("javascript")) return;
+          await prepared.put(file, updated);
+        }
+        const marker = await prepared.match(READY);
+        if (marker) {
+          const paths = await marker.json();
+          if (Array.isArray(paths) && !paths.includes(vocab)) {
+            await prepared.put(READY, new Response(JSON.stringify([...paths, vocab])));
+          }
         }
       })(),
       ...SHELL.filter((url) => url !== "/").map((url) => cache.add(url)),

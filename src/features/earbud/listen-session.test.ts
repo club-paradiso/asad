@@ -110,3 +110,31 @@ describe("downloaded listening pack", () => {
     expect(network).not.toHaveBeenCalled();
   });
 });
+
+it("identifies a pack-free ASAD server result when browser translation is unavailable", async () => {
+  const { session, network, ready, ui } = delayedDevice();
+  network.mockResolvedValueOnce(Response.json({ via: "ASAD", translation: "곧 도착합니다." }));
+  session.submit("We will arrive soon.");
+  ready("unavailable");
+  await vi.waitFor(() => expect(ui.result).toHaveBeenCalledWith(expect.objectContaining({ via: "ASAD 서버 번역" })));
+  expect(network).toHaveBeenCalledOnce();
+  session.stop();
+});
+
+it("keeps the first direct server turn alive during cold start and bounds the next one normally", async () => {
+  vi.useFakeTimers();
+  const { session, network, ready, ui } = delayedDevice();
+  network.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve(
+    Response.json({ via: "ASAD", translation: "곧 도착합니다." }),
+  ), 15000)));
+  ready("unavailable");
+  session.submit("We will arrive soon.");
+  await vi.advanceTimersByTimeAsync(15001);
+  expect(ui.status).toHaveBeenCalledWith("첫 번역 준비 중…");
+  expect(ui.result).toHaveBeenCalledOnce();
+  session.submit("I'm on the train.");
+  await vi.advanceTimersByTimeAsync(16000);
+  expect(ui.result).toHaveBeenCalledOnce();
+  expect(ui.warning).toHaveBeenCalledOnce();
+  session.stop();
+});

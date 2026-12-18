@@ -3,6 +3,7 @@ import { findLanguage } from "@/lib/languages";
 import { guardedFetch } from "@/lib/session-client";
 import { beginBrowserTranslatorPreparation, type BrowserTranslatorSession } from "@/providers/llm/browser-translator";
 import { WebSpeechProvider } from "@/providers/stt/webspeech";
+import { usesAsadTranslation } from "./language-pairs";
 import { validTranslation } from "./validated";
 
 export type ListenResult = { original: string; translation: string; via: string };
@@ -49,6 +50,16 @@ async function deviceTranslator(source: string, target: string, signal: AbortSig
   return beginBrowserTranslatorPreparation({ source: from, target: to, signal }).session;
 }
 
+// Warm only the chosen graph from the sound check. Never send microphone
+// input or wait for this speculative request before starting recognition.
+export function warmServer(source: string, target: string) {
+  if (!usesAsadTranslation(source, target)) return;
+  void guardedFetch("/api/earbud/translate", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source, target, prepare: true }), cache: "no-store",
+  }).catch(() => {});
+}
+
 const withheld = "번역을 확인하기 어려워 읽지 않았어요. 짧게 다시 말해 주세요.";
 const unavailable = "번역에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.";
 
@@ -61,6 +72,7 @@ export class ListenSession {
   private pending?: { text: string; at: number };
   private last = { text: "", at: 0 };
   private cooldown = 0;
+  private firstServerTurn = true;
   private startup?: ReturnType<typeof setTimeout>;
 
   constructor(private source: string, private target: string, private ui: ListenCallbacks,
@@ -126,7 +138,21 @@ export class ListenSession {
   private async process(original: string, at: number) {
     const parent = this.controller.signal;
     const turn = new AbortController();
-    const timer = setTimeout(() => turn.abort(), 12000);
+    let timer = setTimeout(() => turn.abort(), 12000);
+    let hint: ReturnType<typeof setTimeout> | undefined;
+    let opening = false;
+    // Only extend the first ASAD request, after the device check has settled.
+    // Never revive expired speech or play a late result over a newer turn.
+    const onServer = () => {
+      if (!this.firstServerTurn || !usesAsadTranslation(this.source, this.target)) return;
+      this.firstServerTurn = false;
+      opening = true;
+      clearTimeout(timer);
+      timer = setTimeout(() => turn.abort(), 40000);
+      hint = setTimeout(() => {
+        if (!turn.signal.aborted) this.ui.status("첫 번역 준비 중…");
+      }, 2500);
+    };
     const cancel = () => turn.abort();
     parent.addEventListener("abort", cancel, { once: true });
     this.busy = true;
@@ -137,16 +163,17 @@ export class ListenSession {
       const expired = new Promise<never>((_, reject) => {
         turn.signal.addEventListener("abort", () => reject(new Error("Turn ended")), { once: true });
       });
-      const result = await Promise.race([this.translate(original, turn.signal), expired]);
+      const result = await Promise.race([this.translate(original, turn.signal, onServer), expired]);
       if (parent.aborted) return;
       if (typeof result === "string") return this.ui.warning(result);
-      if (turn.signal.aborted || Date.now() - at > 13000) return this.ui.warning("늦게 도착한 번역은 건너뛰었어요.");
+      if (turn.signal.aborted || Date.now() - at > (opening && !this.pending ? 41000 : 13000)) return this.ui.warning("늦게 도착한 번역은 건너뛰었어요.");
       if (!validTranslation(original, result.translation, this.source, this.target)) return this.ui.warning(withheld);
       this.ui.result({ original, ...result });
     } catch {
       if (!parent.aborted) this.ui.warning(this.pack ? "기기 번역에 실패했어요. 통역을 종료하고 번역팩을 다시 열어 주세요." : unavailable);
     } finally {
       clearTimeout(timer);
+      clearTimeout(hint);
       parent.removeEventListener("abort", cancel);
       this.busy = false;
       if (!parent.aborted) {
@@ -161,7 +188,7 @@ export class ListenSession {
     }
   }
 
-  private async translate(text: string, signal: AbortSignal) {
+  private async translate(text: string, signal: AbortSignal, onServer: () => void) {
     const { source, target } = this;
     const phrase = knownPhrase(text, source, target);
     if (phrase) return { translation: phrase, via: "준비 문구" };
@@ -177,9 +204,12 @@ export class ListenSession {
         if (validTranslation(text, translation, source, target)) return { translation, via: "기기 내 번역" };
       } catch { /* The disclosed free provider remains available. */ }
     }
-    const quota = "무료 번역 한도에 도달했어요. 준비 문구나 기기 내 번역을 이용해 주세요.";
+    const quota = usesAsadTranslation(source, target)
+      ? "요청이 많아요. 잠시 후 다시 말해 주세요."
+      : "무료 번역 한도에 도달했어요. 준비 문구나 기기 내 번역을 이용해 주세요.";
     if (this.cooldown > Date.now()) return quota;
     if (signal.aborted) return unavailable;
+    onServer();
     const response = await guardedFetch("/api/earbud/translate", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ source, target, text }), signal, cache: "no-store",
@@ -191,6 +221,6 @@ export class ListenSession {
     if (!response.ok) return response.status === 422 ? withheld : unavailable;
     const data = await response.json();
     if (typeof data.translation !== "string") return withheld;
-    return { translation: data.translation as string, via: "OpenRouter" };
+    return { translation: data.translation as string, via: data.via === "ASAD" ? "ASAD 서버 번역" : "OpenRouter" };
   }
 }

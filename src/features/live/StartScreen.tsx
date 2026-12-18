@@ -446,13 +446,13 @@ export function StartScreen() {
     <div lang="ko" data-surface="launcher" className={styles.screen}>
       <div className={styles.shell}>
         <header className={styles.topbar}>
-          <Link href="/" className={styles.brand} aria-label="ASAD 홈">
+          <Link href="/" prefetch={false} className={styles.brand} aria-label="ASAD 홈">
             <Wordmark variant="compact" />
             <span className={styles.brandDivider} aria-hidden="true" />
             <span className={styles.brandLabel}>실시간 통역 보조</span>
           </Link>
           <nav className={styles.navigation} aria-label="페이지 이동">
-            <Link href="/">홈으로</Link>
+            <Link href="/" prefetch={false}>홈으로</Link>
           </nav>
         </header>
 
