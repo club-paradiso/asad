@@ -21,11 +21,8 @@ export async function chooseLocalOnly(page) {
 
 /** Open the launcher's advanced panel, if it is not already open. */
 export async function openAdvanced(page) {
-  const summary = page.getByText("고급 설정", { exact: false }).first();
-  const open = await page.evaluate(() => {
-    const details = document.querySelector("details");
-    return details?.open ?? false;
-  });
+  const summary = page.locator("summary").filter({ hasText: "고급 설정" });
+  const open = await summary.evaluate(node => node.closest("details").open);
   if (!open) {
     await summary.click();
     await page.waitForTimeout(200);
