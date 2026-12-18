@@ -14,22 +14,32 @@ for (const engine of [chromium, webkit]) {
     page.on("pageerror", (err) => errors.push(err.message));
     await page.addInitScript(() => {
       window.spoken = [];
+      window.routes = [];
+      Object.defineProperty(navigator, "audioSession", { value: { type: "auto", state: "active" } });
       window.starts = 0;
       window.stops = 0;
       const recognition = class {
-        start() { window.starts++; window.mic = this; this.onstart(); }
-        stop() { window.stops++; this.onend(); }
+        start() {
+          window.starts++;
+          if (window.denyMic) return this.onerror({ error: "not-allowed" });
+          window.mic = this;
+          this.onstart();
+        }
+        stop() { window.stops++; window.mic = null; this.onend(); }
         emit(text, final = true) {
           this.onresult({ resultIndex: 0, results: [{ isFinal: final, length: 1, 0: { transcript: text, confidence: 0.99 } }] });
         }
       };
-      Object.defineProperty(window, "SpeechRecognition", { configurable: true, value: recognition });
+      Object.defineProperty(window, "SpeechRecognition", { configurable: true, value: undefined });
+      Object.defineProperty(window, "webkitSpeechRecognition", { configurable: true, value: recognition });
       Object.defineProperty(window, "SpeechSynthesisUtterance", { value: class {
         constructor(text) { this.text = text; }
       } });
       Object.defineProperty(window, "speechSynthesis", { value: {
-        cancel() {}, resume() {}, getVoices: () => [],
+        cancel() {}, resume() {}, getVoices: () => [{ lang: "ko-KR" }, { lang: "en-US" }],
         speak(u) {
+          window.routes.push([navigator.audioSession.type, !!window.mic, u.voice?.lang]);
+          if (window.failVoice) return u.onerror({error: "not-allowed"});
           window.spoken.push([u.text, u.lang]);
           setTimeout(() => { u.onstart?.(); u.onend?.(); }, 15);
         },
@@ -48,15 +58,25 @@ for (const engine of [chromium, webkit]) {
     });
     const click = name => page.getByRole("button", { name, exact: true }).click();
     await page.goto(base + "/listen");
-    await page.getByText("이어폰 소리 확인").waitFor();
+    const mic = "동의하고 마이크 켜기";
+    const confirm = "이어폰에서 들렸어요 · 통역 시작";
+    const test = "이어폰 소리 확인";
+    await page.getByText(mic).waitFor();
     const quip = page.getByText(/저도 귀는 있어요/);
     await quip.waitFor();
     assert.equal(await page.evaluate(() => window.starts), 0);
     if (process.env.EARBUD_SCREENSHOT) await page.screenshot({ path: process.env.EARBUD_SCREENSHOT + engine.name() + ".png", fullPage: true });
-    await click("이어폰 소리 확인");
-    await page.getByRole("checkbox").check();
-    await page.waitForTimeout(3600);
-    await click("동의하고 통역 시작");
+    await click(mic);
+    await click(test);
+    await page.getByText(confirm).waitFor();
+    await page.evaluate(() => {
+      window.mic.emit("Do not translate during the test.", false);
+      window.mic.emit("Do not translate during the test.");
+    });
+    await page.waitForTimeout(250);
+    assert.equal(sent.length, 0);
+    assert.deepEqual(await page.evaluate(() => window.routes), [["play-and-record", true, "ko-KR"]]);
+    await click(confirm);
     await quip.waitFor({ state: "detached" });
     await page.evaluate(() => window.mic.emit("The train", false));
     await page.waitForTimeout(1350);
@@ -64,6 +84,7 @@ for (const engine of [chromium, webkit]) {
     await page.evaluate(() => window.mic.emit("The train is coming soon."));
     await page.getByText("기차가 곧 와요.").waitFor();
     assert.deepEqual(sent, [{ source: "en-US", target: "ko-KR", text: "The train is coming soon." }]);
+    assert.deepEqual(await page.evaluate(() => window.routes.at(-1)), ["play-and-record", true, "ko-KR"]);
     await page.evaluate(() => window.mic.emit("The train is coming soon."));
     await page.evaluate(() => window.mic.emit("Lost 25."));
     await page.getByText(/번역을 확인하기/).waitFor();
@@ -72,7 +93,9 @@ for (const engine of [chromium, webkit]) {
     const delayed = page.waitForRequest("**/api/earbud/translate");
     await page.evaluate(() => window.mic.emit("Wait for me."));
     await delayed;
-    await click("통역 종료");
+    await page.evaluate(() => navigator.mediaDevices.dispatchEvent(new Event("devicechange")));
+    await page.getByText(/장치가 바뀌어 통역을 멈췄어요/).waitFor();
+    assert.equal(await page.evaluate(() => navigator.audioSession.type), "auto");
     release();
     await quip.waitFor();
     await page.waitForTimeout(200);
@@ -80,17 +103,35 @@ for (const engine of [chromium, webkit]) {
     await page.getByLabel("말하는 언어").selectOption("ko-KR");
     assert.equal(await page.getByLabel("들을 언어").inputValue(), "en-US");
     await click("직접 입력");
-    await click("이어폰 소리 확인");
-    await page.getByRole("checkbox").check();
-    await click("동의하고 통역 시작");
+    await click("동의하고 이어폰 소리 확인");
+    await click(confirm);
+    assert.deepEqual(await page.evaluate(() => window.routes.at(-1)), ["playback", false, "en-US"]);
     await page.getByLabel("번역할 문장").fill("역이 어디예요?");
     await click("번역하기");
     await page.getByText("Where is the station?").waitFor();
     assert.equal(await page.evaluate(() => window.starts), 1);
     assert.deepEqual(await page.evaluate(() => window.spoken.at(-1)), ["Where is the station?", "en-US"]);
     await click("통역 종료");
+    await click("마이크");
+    await page.evaluate(() => { window.failVoice = true; });
+    await click(mic);
+    await click(test);
+    await page.getByText(/재생에 실패했어요/).waitFor();
+    assert.equal(await page.getByText(confirm).count(), 0);
+    await click("소리 없이 자막만 보기");
+    const count = await page.evaluate(() => window.routes.length);
+    await page.evaluate(() => window.mic.emit("역이 어디예요?"));
+    await page.getByText("Where is the station?").waitFor();
+    assert.equal(await page.evaluate(() => window.routes.length), count);
+    await click("통역 종료");
+    await click("이어폰 음성 켜기");
+    await page.evaluate(() => { window.denyMic = true; });
+    await click(mic);
+    await page.getByText(/마이크 권한과 네트워크/).waitFor();
+    await page.getByText("동의하고 이어폰 소리 확인").waitFor();
+    assert.equal(await page.evaluate(() => navigator.audioSession.type), "auto");
     assert.deepEqual(errors, []);
-    console.log("PASS", engine.name(), "permission, final speech, deduplication, unsafe output, cancellation, typing and speech locale");
+    console.log("PASS", engine.name(), "mic-on check, confirmation, device change, cancellation, typing, captions and permission denial");
   } finally {
     await browser.close();
   }

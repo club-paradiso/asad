@@ -24,7 +24,7 @@ describe("HomeScreen", () => {
     render(<HomeScreen />);
     const bird = screen.getByRole("button", { name: /구 대리/ });
     expect(bird.textContent).toContain("구 대리 출근.");
-    for (const line of ["Coo coo.", "ポッポ。", "퇴근 좀.", "아직도요?", "노조 부른다.", "구구.", "구 대리 출근."]) {
+    for (const line of ["Coo coo.", "ポッポ。", "퇴근 좀.", "아직도요?", "고소한다.", "구구.", "구 대리 출근."]) {
       fireEvent.click(bird);
       expect(bird.textContent).toContain(line);
     }

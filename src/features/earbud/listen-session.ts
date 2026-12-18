@@ -81,7 +81,16 @@ export class ListenSession {
     this.preparation = pack ? Promise.resolve(null) : deviceTranslator(source, target, signal).catch(() => null);
   }
 
-  start() {
+  // Opening the mic can change the Bluetooth output. Discard recognition
+  // during the route check, including interims and the device's test voice.
+  private checkingOutput = false;
+
+  confirmOutput() {
+    this.checkingOutput = false;
+  }
+
+  start({ checkOutput = false } = {}) {
+    this.checkingOutput = checkOutput;
     const mic = new WebSpeechProvider({ language: this.source, finalOnly: true });
     this.mic = mic;
     const { signal } = this.controller;
@@ -99,9 +108,9 @@ export class ListenSession {
       }
       this.ui.status(state === "listening" ? "듣는 중" : state === "reconnecting" ? "다시 연결 중" : "마이크 연결 중");
     });
-    mic.onPartial((text) => { if (!signal.aborted) this.ui.partial(text); });
+    mic.onPartial((text) => { if (!signal.aborted && !this.checkingOutput) this.ui.partial(text); });
     mic.onStable((text) => {
-      if (signal.aborted) return;
+      if (signal.aborted || this.checkingOutput) return;
       this.ui.partial("");
       this.submit(text);
     });

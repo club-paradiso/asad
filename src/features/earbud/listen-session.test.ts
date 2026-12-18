@@ -138,3 +138,34 @@ it("keeps the first direct server turn alive during cold start and bounds the ne
   expect(ui.warning).toHaveBeenCalledOnce();
   session.stop();
 });
+
+it("discards microphone input during the output test and ignores late events after stop", async () => {
+  let emit!: (text: string, isFinal: boolean) => void;
+  vi.stubGlobal("SpeechRecognition", class {
+    onstart!: () => void;
+    onresult!: (event: unknown) => void;
+    start() {
+      this.onstart();
+      emit = (transcript, isFinal) => this.onresult({
+        resultIndex: 0,
+        results: [{ isFinal, length: 1, 0: { transcript, confidence: 1 } }],
+      });
+    }
+    stop() {}
+  });
+  const { session, ui, ready, network } = delayedDevice();
+  ready("unavailable");
+  session.start({ checkOutput: true });
+  emit("Checking the sound", false);
+  emit("Checking the sound.", true);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(ui.partial).not.toHaveBeenCalled();
+  expect(network).not.toHaveBeenCalled();
+  session.confirmOutput();
+  emit("We will arrive soon.", true);
+  await vi.waitFor(() => expect(ui.result).toHaveBeenCalledOnce());
+  session.stop();
+  emit("The microphone is off.", true);
+  expect(network).toHaveBeenCalledOnce();
+  expect(ui.result.mock.calls[0][0].original).toBe("We will arrive soon.");
+});

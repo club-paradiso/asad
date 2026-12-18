@@ -3,7 +3,7 @@ import styles from "./home.module.css";
 
 const calls = [
   ["ko", "구 대리 출근."], ["en", "Coo coo."], ["ja", "ポッポ。"], ["ko", "퇴근 좀."],
-  ["ko", "아직도요?"], ["ko", "노조 부른다."], ["ko", "구구."],
+  ["ko", "아직도요?"], ["ko", "고소한다."], ["ko", "구구."],
 ];
 
 export function Pigeon() {

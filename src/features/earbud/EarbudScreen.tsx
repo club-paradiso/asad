@@ -302,7 +302,7 @@ export function EarbudScreen() {
                 {targetLanguage === "ko-KR" && earbudStatus?.tts.available && <option value="gemini">Gemini 음성 파일 (한국어만 지원)</option>}
               </select>
             </label>
-            <button type="button" onClick={audio.testVoice} disabled={active || (audio.mode === "browser" && !audio.supported)}
+            <button type="button" onClick={() => audio.testVoice()} disabled={active || (audio.mode === "browser" && !audio.supported)}
               className="min-h-11 w-full rounded-lg border border-[var(--line-strong)] px-3 text-sm font-semibold">{findLanguage(targetLanguage)?.ko ?? targetLanguage} 음성 테스트</button>
             <div className="grid grid-cols-2 gap-2 text-xs text-[var(--fg-muted)]">
               <span>오디오 파일 테스트: {audio.routeTest}</span><span>음성 합성 상태: {audio.voiceTest}</span>
