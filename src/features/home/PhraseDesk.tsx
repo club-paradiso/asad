@@ -25,18 +25,18 @@ export function PhraseDesk() {
   return (
     <section className={styles.desk} id="express" aria-labelledby="express-title">
       <div className={styles.heading}>
-        <h2 id="express-title">한마디 특급</h2>
-        <span lang="en">ASAD Express</span>
+        <h1 id="express-title">한마디 특급</h1>
+        <span>{languages.length}개 언어</span>
       </div>
-      <p className={styles.hint}>QR 없이 한 화면에서 · 한국어 ↔ {languages.length}개 언어</p>
+      <p className={styles.hint}>문장을 골라 상대방에게 화면을 보여주세요.</p>
       <label>
-        <span className="sr-only">상대방 언어</span>
+        <span>상대방 언어</span>
         <select value={code} onChange={(event) => setCode(event.target.value)}>
           {languages.map((lang) => <option key={lang.code} value={lang.code}>{lang.ko} · {lang.endonym}</option>)}
         </select>
       </label>
       <label>
-        <span className="sr-only">보여줄 한국어 문장</span>
+        <span>보여줄 한국어 문장</span>
         <select value={prompt.id} onChange={(event) => setPrompt(prompts.find((item) => item.id === event.target.value)!)}>
           {prompts.map((item) => <option key={item.id} value={item.id}>{item.text["ko-KR"]}</option>)}
         </select>

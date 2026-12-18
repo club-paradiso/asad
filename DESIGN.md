@@ -93,7 +93,7 @@ Two surfaces, locked to their scene: airmail paper (light) for the launcher, cou
 
 ### Launcher voice
 
-The home page signs off with the full question “아무튼 서로 알아들었으면 된 거 아닌가요?” and the deadpan reply “네. 여기까지가 서비스 이름입니다.” The postal pigeon 구 대리 changes its call on tap. Keep that joke in the introduction. Prompts, replies, permission requests, critical values and error recovery use literal language. Express uses one device with a visitor area that can rotate independently of the Korean result.
+The home page opens with “아무튼 서로 알아들었으면 된 거 아닌가요?” and offers three actions for two devices, a shared screen or a talk. Keep preparation, history and experimental features in the expandable tools list. The postal pigeon 구 대리 changes its call on tap. Keep that joke in the introduction. Prompts, replies, permission requests, critical values and error recovery use literal language. Express uses one device with a visitor area that can rotate independently of the Korean result.
 
 ## Colors
 

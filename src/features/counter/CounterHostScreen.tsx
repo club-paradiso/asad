@@ -20,8 +20,7 @@ import { formatCode, joinUrl } from "@/counter/codes";
 import { buildConfirmationText } from "@/counter/risks";
 import { stringsFor } from "@/counter/ui-strings";
 import type { CounterMessage, SessionView } from "@/counter/types";
-import { Label } from "@/components/ui/primitives";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { Wordmark } from "@/components/brand/Wordmark";
 import { useClientValue } from "@/hooks/useClientValue";
 import { useLocalStore } from "@/lib/local-store";
 import { prefetchSttCredentials } from "@/providers/stt";
@@ -43,7 +42,6 @@ export function CounterHostScreen() {
   const router = useRouter();
   const [started, setStarted] = useState<{ code: string; token: string } | null>(null);
   const [preferences, setPreferences] = useLocalStore(counterPreferencesStore);
-  const [editingPreferences, setEditingPreferences] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [showCode, setShowCode] = useState(false);
@@ -91,7 +89,6 @@ export function CounterHostScreen() {
   const start = useCallback(async () => {
     setStarting(true);
     setStartError(null);
-    setPreferences({ ...preferences, configured: true });
     try {
       const response = await fetch("/api/counter/session", {
         method: "POST",
@@ -115,6 +112,7 @@ export function CounterHostScreen() {
         setStartError("1:1 대화 통역을 시작할 수 없습니다. 잠시 후 다시 시도해 주세요.");
         return;
       }
+      setPreferences({ ...preferences, configured: true });
       setNeedsAccessKey(false);
       // Credential prewarming opens no media device. It is safe to do even for
       // text-only staff while microphone permission stays an explicit choice.
@@ -124,7 +122,6 @@ export function CounterHostScreen() {
       });
       writeHostResume({ code: data.session.code, token: data.participantToken });
       setStarted({ code: data.session.code, token: data.participantToken });
-      setEditingPreferences(false);
     } catch {
       setStartError("연결할 수 없습니다. 네트워크를 확인하고 다시 시도해 주세요.");
     } finally {
@@ -157,8 +154,6 @@ export function CounterHostScreen() {
         starting={starting}
         error={startError}
         configured={preferences.configured}
-        editing={editingPreferences}
-        onEdit={() => setEditingPreferences(true)}
         accessPrompt={
           needsAccessKey ? (
             <AccessKeyPrompt
@@ -515,8 +510,6 @@ function SetupScreen({
   starting,
   error,
   configured,
-  editing,
-  onEdit,
   accessPrompt,
 }: {
   hostLang: string;
@@ -527,183 +520,64 @@ function SetupScreen({
   starting: boolean;
   error: string | null;
   configured: boolean;
-  editing: boolean;
-  onEdit: () => void;
   accessPrompt?: ReactNode;
 }) {
   const disclosure = useCounterDisclosure();
-  const [expanded, setExpanded] = useState(false);
-  // Keep the saved choice visible even if it isn't one of the common three.
-  const common = ["ko-KR", "en-US", "zh-CN"];
-  const visible = [...common, common.includes(hostLang) ? "ja-JP" : hostLang];
-  const languages = expanded ? COUNTER_LANGUAGES : COUNTER_LANGUAGES.filter(
-    ({ code }) => visible.includes(code),
-  );
-
-  if (configured && !editing) {
-    const language = findLanguage(hostLang);
-    return (
-      <div data-surface="launcher" className="min-h-[100dvh] w-full">
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-2xl flex-col gap-7 px-5 py-8 sm:py-12">
-        <PageHeader
-          title="바로 시작할까요?"
-          detail="지난번 설정으로 QR을 바로 만들 수 있습니다."
-        />
-
-        <section className="rounded-2xl border border-[var(--line)] bg-[var(--bg-raised)] p-5">
-          <p className="text-lg font-semibold text-[var(--fg)]">{deskLabel || "1:1 대화 통역"}</p>
-          <p className="mt-1 text-sm text-[var(--fg-muted)]">
-            {language?.ko ?? hostLang} · {language?.endonym ?? hostLang}
-          </p>
-          <p className="mt-1 text-sm text-[var(--fg-muted)]">
-            대화 내용에 맞춰 통역 맥락을 자동으로 적용합니다.
-          </p>
-          <button
-            type="button"
-            onClick={onEdit}
-            className="mt-4 min-h-11 rounded-lg border border-[var(--line-strong)] px-4 text-sm text-[var(--fg-muted)]"
-          >
-            설정 변경
-          </button>
-        </section>
-
-        {accessPrompt}
-
-        {error && (
-          <p className="rounded-md border border-[color-mix(in_srgb,var(--danger)_45%,transparent)] px-3 py-2 text-sm text-[var(--danger)]">
-            {error}
-          </p>
-        )}
-
-        <VoiceReadinessButton lang={hostLang} />
-
-        <button
-          type="button"
-          onClick={onStart}
-          disabled={starting}
-          className="min-h-16 rounded-xl border border-[var(--accent)] bg-[var(--accent)] px-5 text-lg font-semibold text-[var(--accent-contrast)] disabled:pointer-events-none disabled:opacity-40"
-        >
-          {starting ? "준비 중…" : "새 민원 시작"}
-        </button>
-
-        <ExpressLink />
-        <footer className="mt-auto flex items-center justify-between pt-4 text-xs text-[var(--fg-dim)]">
-          <Link href="/" className="hover:text-[var(--fg)]">
-            ← 모드 선택
-          </Link>
-          <span>대화 기록은 세션 동안만 임시 보관됩니다.</span>
-        </footer>
-      </div>
-      </div>
-    );
-  }
-
   return (
-    <div data-surface="launcher" className="min-h-[100dvh] w-full">
-    <div className="mx-auto flex min-h-[100dvh] w-full max-w-2xl flex-col gap-7 px-5 py-8 sm:py-12">
-      <PageHeader
-        title="창구 대화"
-        detail="직원 언어를 고르고 QR 코드를 띄우면, 방문객이 자기 휴대폰으로 들어와 자기 언어를 고릅니다."
-      />
-
-      <section className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <Label>1 · 직원 언어</Label>
-          <button type="button" aria-expanded={expanded} aria-controls="staff-languages"
-            className="min-h-11 px-2 text-sm font-semibold text-[var(--accent)]"
-            onClick={() => setExpanded(!expanded)}>
-            {expanded ? "접기" : "전체 언어 보기"}
-          </button>
+    <div lang="ko" data-surface="launcher" className="min-h-dvh">
+      <main className="mx-auto flex max-w-xl flex-col gap-5 px-5 pt-[max(12px,var(--safe-top))] pb-[max(24px,var(--safe-bottom))] sm:gap-7">
+        <header className="flex items-center justify-between">
+          <Link href="/" className="inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--accent)]">
+            <Wordmark variant="compact" /> 홈
+          </Link>
+          <span className="text-sm text-[var(--fg-dim)]">창구 대화</span>
+        </header>
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">QR로 대화하기</h1>
+          <p className="mt-2 text-[var(--fg-muted)]">상대방이 QR을 찍고 자기 언어를 고르면 대화가 시작돼요.</p>
         </div>
-        <div id="staff-languages" className="ruled-grid grid grid-cols-2 sm:grid-cols-4">
-          {languages.map((language) => {
-            const selected = language.code === hostLang;
-            return (
-              <button
-                key={language.code}
-                type="button"
-                onClick={() => onHostLang(language.code)}
-                aria-pressed={selected}
-                className={cn(
-                  "min-h-14 min-w-0 px-3 py-2.5 text-left transition-colors",
-                  selected
-                    ? "bg-[color-mix(in_srgb,var(--accent)_8%,var(--bg-raised))] shadow-[inset_0_0_0_2px_var(--accent)]"
-                    : "bg-[var(--bg-raised)] hover:bg-[var(--bg-overlay)]",
-                )}
-              >
-                <span className="block truncate text-[0.9375rem] font-semibold">{language.ko}</span>
-                <span className="block truncate text-xs text-[var(--fg-dim)]">
-                  {language.endonym}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-2">
-        <Label>2 · 창구 이름 (선택)</Label>
-        <input
-          value={deskLabel}
-          onChange={(event) => onDeskLabel(event.target.value)}
-          placeholder="예: 접수 창구 2"
-          maxLength={60}
-          className="rounded-md border border-[var(--line-strong)] bg-[var(--bg-raised)] px-3.5 py-3 text-base text-[var(--fg)] placeholder:text-[var(--fg-dim)] focus:border-[var(--accent)] focus:outline-none"
-        />
-        <p className="text-xs text-[var(--fg-dim)]">
-          손님 화면에 표시됩니다. 창구가 여러 개일 때 도움이 됩니다.
-        </p>
-      </section>
-
-      {accessPrompt}
-
-      {error && (
-        <p className="rounded-md border border-[color-mix(in_srgb,var(--danger)_45%,transparent)] px-3 py-2 text-sm text-[var(--danger)]">
-          {error}
-        </p>
-      )}
-
-      {disclosure?.provider ? (
-        <div className="rounded-md border border-[var(--line)] bg-[var(--bg-raised)] px-3.5 py-3 text-xs leading-relaxed">
-          <p className={disclosure.mayTrain ? "text-[var(--warn)]" : "text-[var(--fg-muted)]"}>
-            번역 제공자: {disclosure.provider}
-            {disclosure.mayTrain ? " · 무료 등급의 제품 개선 활용 가능" : " · 학습 활용 없음"}
-          </p>
-          {disclosure.note && (
-            <p className="mt-1 text-[var(--fg-dim)]">{disclosure.note}</p>
+        <section className="flex flex-col gap-4 rounded-lg border border-[var(--line)] bg-white p-4 sm:p-6">
+          <label className="grid gap-2 font-semibold">내가 쓰는 언어
+            <select value={hostLang} disabled={starting} onChange={(event) => onHostLang(event.target.value)}
+              className="min-h-12 w-full rounded-md border border-[var(--line-strong)] px-3 text-base">
+              {COUNTER_LANGUAGES.map(({ code, ko, endonym }) =>
+                <option key={code} value={code}>{ko === endonym ? ko : ko + " · " + endonym}</option>)}
+            </select>
+          </label>
+          {disclosure?.provider ? (
+            <details className="text-sm leading-relaxed text-[var(--fg-muted)]">
+              <summary className="cursor-pointer py-2">
+                대화 내용이 {disclosure.provider}로 전송돼요.{disclosure.mayTrain && " 학습에 사용될 수 있어요."}
+              </summary>
+              <p>{disclosure.note || "제공자의 데이터 처리 정책이 적용돼요."}</p>
+            </details>
+          ) : disclosure ? (
+            <p role="status" className="text-sm text-[var(--warn)]">지금은 새 문장을 번역할 수 없어요. 준비된 문구를 이용해 주세요.</p>
+          ) : null}
+          {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
+          {accessPrompt || (
+            <button type="button" onClick={onStart} disabled={starting}
+              className="min-h-14 rounded-md bg-[var(--accent)] px-4 text-lg font-bold text-white disabled:opacity-50">
+              {starting ? "준비 중…" : configured ? "새 민원 시작 · QR 코드 띄우기" : "QR 코드 띄우기"}
+            </button>
           )}
-        </div>
-      ) : disclosure ? (
-        <div className="rounded-md border border-[color-mix(in_srgb,var(--danger)_45%,transparent)] px-3.5 py-3 text-xs leading-relaxed">
-          <p className="text-[var(--danger)]">
-            지금은 새 문장을 번역할 수 없습니다.
-          </p>
-          <p className="mt-1 text-[var(--fg-dim)]">
-            관리자에게 설정을 확인해 달라고 요청해 주세요. 자주 쓰는 문구는 계속
-            사용할 수 있습니다.
-          </p>
-        </div>
-      ) : null}
-
-      <VoiceReadinessButton lang={hostLang} />
-
-      <button
-        type="button"
-        onClick={onStart}
-        disabled={starting}
-        className="rounded-lg border border-[var(--accent)] bg-[var(--accent)] px-5 py-4 text-lg font-semibold text-[var(--accent-contrast)] disabled:pointer-events-none disabled:opacity-40"
-      >
-        {starting ? "준비 중…" : "QR 코드 띄우기"}
-      </button>
-
-      <ExpressLink />
-      <footer className="mt-auto flex items-center justify-between pt-4 text-xs text-[var(--fg-dim)]">
-        <Link href="/" className="hover:text-[var(--fg)]">
-          ← 모드 선택
+          <p className="text-center text-xs text-[var(--fg-dim)]">대화 기록은 세션 동안만 임시 보관돼요.</p>
+        </section>
+        <Link href="/#express" className="inline-flex min-h-11 items-center justify-center font-semibold text-[var(--accent)]">
+          QR 없이 한 화면으로 대화하기
         </Link>
-        <span>대화 기록은 세션 동안만 임시 보관됩니다.</span>
-      </footer>
-    </div>
+        <details className="border-t border-[var(--line-strong)]">
+          <summary className="cursor-pointer py-4 text-sm font-semibold text-[var(--fg-muted)]">
+            창구 이름 · 마이크 설정{deskLabel.trim() && " · " + deskLabel}
+          </summary>
+          <label className="mb-4 grid gap-2 text-sm">상대방에게 표시할 창구 이름 (선택)
+            <input value={deskLabel} disabled={starting} onChange={(event) => onDeskLabel(event.target.value)}
+              placeholder="예: 접수 창구 2" maxLength={60}
+              className="min-h-12 rounded-md border border-[var(--line-strong)] bg-white px-3 text-base" />
+          </label>
+          <VoiceReadinessButton lang={hostLang} />
+        </details>
+      </main>
     </div>
   );
 }
@@ -763,13 +637,5 @@ function AccessKeyPrompt({ onUnlocked }: { onUnlocked: () => void }) {
         </p>
       )}
     </form>
-  );
-}
-
-function ExpressLink() {
-  return (
-    <Link href="/#express" className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-[var(--accent)] underline underline-offset-4">
-      QR 없이 한 화면으로 대화하기 · 한마디 특급
-    </Link>
   );
 }

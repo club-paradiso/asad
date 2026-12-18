@@ -97,18 +97,16 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
-it("keeps a non-default staff language visible after collapsing the list", async () => {
+it("keeps every staff language available without opening the optional settings", async () => {
   mockCounterApi(() => json({ session: sessionView() }));
   render(<CounterHostScreen />);
-  const edit = screen.queryByRole("button", { name: "설정 변경" });
-  if (edit) fireEvent.click(edit);
-  expect(screen.queryByRole("button", { name: /베트남어/ })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "전체 언어 보기" }));
-  fireEvent.click(screen.getByRole("button", { name: /베트남어/ }));
-  fireEvent.click(screen.getByRole("button", { name: "접기" }));
-  expect(screen.getByRole("button", { name: /베트남어/ }).getAttribute("aria-pressed")).toBe("true");
-  expect(screen.getByRole("link", { name: /한마디 특급/ }).getAttribute("href")).toBe("/#express");
-  fireEvent.click(screen.getByRole("button", { name: /한국어/ }));
+  const picker = screen.getByRole("combobox", { name: "내가 쓰는 언어" }) as HTMLSelectElement;
+  fireEvent.change(picker, { target: { value: "vi-VN" } });
+  expect(picker.value).toBe("vi-VN");
+  expect(screen.getByRole("link", { name: /한 화면으로/ }).getAttribute("href")).toBe("/#express");
+  expect(document.querySelector("details[open]")).toBeNull();
+  expect(screen.getByRole("button", { name: /QR 코드 띄우기/ })).toBeTruthy();
+  fireEvent.change(picker, { target: { value: "ko-KR" } });
 });
 
 describe("Counter Mode, staff side, when the conversation ends", () => {

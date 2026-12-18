@@ -9,10 +9,9 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     shortcuts: [
-      { name: "한마디 특급", url: "/#express" },
-      { name: "창구 대화", url: "/counter" },
-      { name: "실시간 통역 보조", url: "/live" },
-      { name: "이어폰으로 듣기", url: "/listen" },
+      { name: "QR로 대화하기", url: "/counter" },
+      { name: "한 화면으로 대화하기", url: "/#express" },
+      { name: "발표 통역하기", url: "/live" },
     ],
     display: "standalone",
     // Ink, not the console's near-black. The first screen a launched PWA

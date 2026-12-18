@@ -69,8 +69,8 @@ await page.goto(base, { waitUntil: "networkidle" });
 const homeText = await page.locator("body").innerText();
 check(
   "home prioritizes visitor conversation and retains interpreter assist",
-  /1:1 대화 통역/.test(homeText) &&
-    /실시간 통역 보조/.test(homeText) &&
+  /QR로 대화하기/.test(homeText) &&
+    /발표 통역하기/.test(homeText) && /한 화면으로 대화하기/.test(homeText) &&
     (await page.locator("#modes a").first().getAttribute("href")) === "/counter",
 );
 await page.screenshot({ path: join(outDir, "home.png") });

@@ -10,9 +10,11 @@
 
 /** Dismiss the cloud disclosure by choosing local-only, when it is showing. */
 export async function chooseLocalOnly(page) {
-  const dialog = page.getByRole("dialog", { name: /This setup sends what is said/ });
-  if (!(await dialog.isVisible().catch(() => false))) return false;
-  await dialog.getByRole("button", { name: "Use local-only mode" }).click();
+  const start = page.getByRole("button", { name: "개인정보 확인하고 시작" });
+  if (!(await start.isVisible())) return false;
+  await start.click();
+  const dialog = page.getByRole("dialog", { name: "마이크를 켜기 전에" });
+  await dialog.getByRole("button", { name: "전송 없이 데모로 전환" }).click();
   await page.waitForTimeout(400);
   return true;
 }

@@ -8,10 +8,7 @@
  * keyboard- and screen-reader-native, and a custom listbox of twenty-five
  * languages would be a worse version of something every OS already ships.
  *
- * Each option is labelled with the language's ENDONYM first. Someone looking
- * for their own language scans for the word they write it with, not for its
- * Korean or English name — a 中文 speaker should not have to decode 중국어
- * before they can find themselves in the list.
+ * Korean names come first for the operator. Keep the endonym alongside.
  */
 import {
   LIVE_SOURCE_LANGUAGES,
@@ -21,9 +18,9 @@ import {
 } from "@/lib/languages";
 
 const optionLabel = (language: LanguageDefinition): string =>
-  language.endonym === language.en
+  language.endonym === language.ko
     ? language.endonym
-    : `${language.endonym} · ${language.en}`;
+    : `${language.ko} · ${language.endonym}`;
 
 function LanguageSelect({
   id,

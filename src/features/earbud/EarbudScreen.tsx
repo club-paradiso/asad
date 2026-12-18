@@ -38,6 +38,7 @@ export function EarbudScreen() {
   const [language, setLanguage] = useState("en-US");
   const [targetLanguage, setTargetLanguage] = useState<EarbudOutputLanguage>("ko-KR");
   const [config, setConfig] = useState<AppConfig | null>(null);
+  const [statusFailed, setStatusFailed] = useState(false);
   const [configFailed, setConfigFailed] = useState(false);
   const [earbudStatus, setEarbudStatus] = useState<EarbudFreeStatus | null>(null);
   const [latencySamples, setLatencySamples] = useState<number[]>([]);
@@ -69,8 +70,12 @@ export function EarbudScreen() {
     void readSessionState().then((value) => { if (mounted) setGate(value); });
     fetch("/api/earbud/status", { cache: "no-store" })
       .then((response) => response.ok ? response.json() as Promise<EarbudFreeStatus> : null)
-      .then((value) => { if (mounted) setEarbudStatus(value); })
-      .catch(() => {});
+      .then((value) => {
+        if (!mounted) return;
+        setEarbudStatus(value);
+        setStatusFailed(!value);
+      })
+      .catch(() => { if (mounted) setStatusFailed(true); });
     return () => { mounted = false; };
   }, []);
 
@@ -188,6 +193,28 @@ export function EarbudScreen() {
     if (accepted) setGate({ gated: true, authorised: true });
     else setGateError("접근 키가 올바르지 않아.");
   }, [gateKey]);
+
+  const unavailable = earbudStatus && !earbudStatus.translation.available &&
+    !earbudStatus.index?.available && !earbudStatus.ensemble?.available;
+  if (!active && (!earbudStatus || unavailable || configFailed)) {
+    const failed = statusFailed || configFailed;
+    return (
+      <div data-surface="launcher" lang="ko" className="min-h-dvh">
+        <main className="mx-auto grid max-w-lg gap-5 px-5 pt-[max(32px,var(--safe-top))]">
+          <Link href="/" className="inline-flex min-h-11 items-center text-[var(--accent)]">ASAD 홈으로</Link>
+          <h1 className="text-2xl font-bold">이어폰으로 듣기</h1>
+          <p role="status">{failed ? "연결 상태를 확인하지 못했어요." : unavailable
+            ? "이 사이트에서는 이어폰 통역을 사용할 수 없어요. 대신 화면으로 통역할 수 있어요."
+            : "이어폰 통역을 사용할 수 있는지 확인하고 있어요."}</p>
+          {failed && <button className="min-h-12 border" onClick={() => location.reload()}>다시 시도</button>}
+          {(failed || unavailable) && <>
+            <Link href="/live" className="rounded-md bg-[var(--accent)] p-4 text-center font-semibold text-white">발표 원문과 번역 보기</Link>
+            <Link href="/counter" className="rounded-md border border-[var(--accent)] p-4 text-center text-[var(--accent)]">QR로 대화하기</Link>
+          </>}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div data-surface="launcher" className="min-h-[100dvh] bg-[var(--bg)] text-[var(--fg)]">

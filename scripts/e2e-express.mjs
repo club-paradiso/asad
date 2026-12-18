@@ -22,9 +22,11 @@ try {
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.startsWith("/api/")) api.push(request.url());
   });
-  await page.goto(base + "/#express");
+  await page.goto(base + "/");
   await page.getByRole("button", { name: /구 대리/ }).click();
   await page.getByText("Coo coo.").waitFor();
+  await page.getByRole("link", { name: /한 화면으로 대화하기/ }).click();
+  await page.reload();
   const language = page.getByLabel("상대방 언어");
   const phrase = page.getByLabel("보여줄 한국어 문장");
   const open = page.getByRole("button", { name: "크게 보여주고 답 받기" });
