@@ -147,7 +147,7 @@ export function PublicListener() {
             </>}
             {!audio.supported && <p>이 기기는 음성 출력을 지원하지 않아 자막만 표시해요.</p>}
             <p className="text-sm leading-relaxed text-[var(--fg-muted)]">
-              {!typing && "브라우저 제공사에 음성이 전송될 수 있어요. "}기기에서 번역할 수 없는 문장은 OpenRouter와 연결된 모델로 보내요. 상대방의 동의를 받고 개인정보는 말하거나 입력하지 마세요.
+              {!typing && "브라우저 제공사에 음성이 전송될 수 있어요. "}기기 내 번역이 안 되거나 지원 확인이 2초를 넘기면 문장을 OpenRouter와 연결된 모델로 보내요. 상대방의 동의를 받고 개인정보는 말하거나 입력하지 마세요.
             </p>
             {(!voice || tested) && <button className={primary} disabled={!canStart} onClick={begin}>
               {voice ? "동의하고 통역 시작" : "동의하고 자막 시작"}

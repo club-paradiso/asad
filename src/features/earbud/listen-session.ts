@@ -32,7 +32,20 @@ async function deviceTranslator(source: string, target: string, signal: AbortSig
     Translator?: { availability(opts: { sourceLanguage: string; targetLanguage: string }): Promise<string> };
   }).Translator;
   if (!from || !to || !factory?.availability) return null;
-  if (await factory.availability({ sourceLanguage: from, targetLanguage: to }) !== "available" || signal.aborted) return null;
+  // Some Chromium builds expose Translator but never settle availability().
+  // Bound this metadata-only check, not creation of a confirmed installed pack.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const unsupported = new Promise<string>((resolve) => {
+    timer = setTimeout(() => resolve("unavailable"), 2000);
+  });
+  try {
+    const status = await Promise.race([
+      factory.availability({ sourceLanguage: from, targetLanguage: to }), unsupported,
+    ]);
+    if (status !== "available" || signal.aborted) return null;
+  } finally {
+    clearTimeout(timer);
+  }
   return beginBrowserTranslatorPreparation({ source: from, target: to, signal }).session;
 }
 

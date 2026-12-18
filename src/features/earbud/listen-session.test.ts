@@ -30,13 +30,26 @@ describe("device-first listening", () => {
     expect(local.destroy).toHaveBeenCalledOnce();
   });
 
-  it("never sends an expired turn even if the pack eventually reports unavailable", async () => {
+  it("bounds a hung availability probe and only then uses the disclosed fallback", async () => {
     vi.useFakeTimers();
-    const { session, network, ready, ui } = delayedDevice();
+    const { session, network, ui } = delayedDevice();
     session.submit("We will arrive soon.");
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(network).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2);
+    expect(network).toHaveBeenCalledOnce();
+    expect(ui.result).toHaveBeenCalledOnce();
+    session.stop();
+  });
+
+  it("never sends an expired turn when a confirmed pack takes too long to open", async () => {
+    vi.useFakeTimers();
+    const { session, network, ready, ui, factory, local } = delayedDevice();
+    factory.create.mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve(local), 12002)));
+    session.submit("We will arrive soon.");
+    ready("available");
     await vi.advanceTimersByTimeAsync(12001);
     expect(ui.warning).toHaveBeenCalledOnce();
-    ready("unavailable");
     await vi.advanceTimersByTimeAsync(1);
     expect(network).not.toHaveBeenCalled();
     expect(ui.result).not.toHaveBeenCalled();
