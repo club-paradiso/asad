@@ -75,7 +75,7 @@ export function LanguagePair({
   const problem = liveLanguagePairProblem(source, target);
 
   return (
-    <div className="flex items-end gap-2 sm:gap-3">
+    <div className="gu-language-pair flex items-end gap-2 sm:gap-3">
       <LanguageSelect
         id="live-source-language"
         label="말하는 언어"

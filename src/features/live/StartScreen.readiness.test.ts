@@ -26,6 +26,22 @@ const configWithDisclosure = {
 } satisfies AppConfig;
 
 describe("launcher booth preflight readiness", () => {
+  it("keeps provider capacity estimates out of the translation status", () => {
+    const rows = readinessRows({
+      config: {
+        ...configWithDisclosure,
+        llm: {
+          ...configWithDisclosure.llm, configured: "OpenRouter",
+          sustainsLiveSermon: false, capacityNote: "예상 용량 제한",
+        },
+      },
+      source: "webspeech",
+    });
+    const translation = rows.find(row => row.label === "AI");
+    expect(translation).toMatchObject({ value: "온라인 번역", level: "limited" });
+    expect(JSON.stringify(translation)).not.toMatch(/OpenRouter|용량 제한/);
+  });
+
   it("marks an unverified raw Sermon input as limited without blocking it", () => {
     const [, input] = readinessRows({
       config: null,

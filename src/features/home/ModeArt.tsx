@@ -1,7 +1,10 @@
-export function ModeArt({ href }: { href: string }) {
+export function ModeArt({ href, textOnly }: { href: string; textOnly?: boolean }) {
   return (
     <svg viewBox="0 0 56 56" aria-hidden="true" stroke="#151932" strokeWidth="2.7" strokeLinecap="round" strokeLinejoin="round" fill="none">
-      {href === "/listen" ? <g transform="rotate(-9 28 28)">
+      {textOnly ? <g transform="rotate(-8 28 28)">
+        <rect x="5" y="11" width="46" height="34" rx="6" fill="#cad8ff"/>
+        <path d="M12 19h2m6 0h2m6 0h2m6 0h2m6 0h1M12 27h2m6 0h2m6 0h2m6 0h2m6 0h1M17 36h22"/>
+      </g> : href === "/listen" ? <g transform="rotate(-9 28 28)">
         <path fill="#fff" d="M6 33V25a22 22 0 0 1 44 0v8h-6v-8a16 16 0 0 0-32 0v8Z"/>
         <rect x="4" y="26" width="13" height="21" rx="5" fill="#91adff"/>
         <rect x="39" y="26" width="13" height="21" rx="5" fill="#91adff"/>

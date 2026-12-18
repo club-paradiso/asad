@@ -50,7 +50,8 @@ import { Button } from "@/components/ui/primitives";
 import { openSession, readSessionState } from "@/lib/session-client";
 import type { AppConfig } from "@/app/api/config/route";
 import { BRAND } from "@/lib/brand";
-import { Wordmark } from "@/components/brand/Wordmark";
+import { LauncherBar } from "@/components/brand/LauncherBar";
+import { useReadingSize } from "@/components/brand/ReadingSize";
 import styles from "./StartScreen.module.css";
 import {
   findLanguage,
@@ -142,6 +143,7 @@ export function StartScreen() {
   const [settings, updateSettings] = useLocalStore(settingsStore);
   const [prep] = useLocalStore(prepStore);
   const online = useOnline();
+  const reading = useReadingSize();
   const local = useOfflineRuntime();
   const offlineMode = settings.offlineMode || !online;
   const offlineReady = local.shell && local.translation.status === "ready" && local.speech.status === "ready";
@@ -390,7 +392,6 @@ export function StartScreen() {
   }
 
   const blocked = rows.some((row) => row.level === "blocked");
-  const interpretation = rows.find((row) => row.label === "AI");
   const setupReady =
     !pairProblem &&
     !blocked &&
@@ -446,24 +447,14 @@ export function StartScreen() {
   };
 
   return (
-    <div lang="ko" data-surface="launcher" className={styles.screen}>
+    <div lang="ko" data-surface="launcher" data-large-text={reading.large} className={styles.screen}>
+      <LauncherBar reading={reading.control} />
       <div className={styles.shell}>
-        <header className={styles.topbar}>
-          <HomeLink href="/" className={styles.brand} aria-label="ASAD 홈">
-            <Wordmark variant="compact" />
-            <span className={styles.brandDivider} aria-hidden="true" />
-            <span className={styles.brandLabel}>실시간 통역 보조</span>
-          </HomeLink>
-          <nav className={styles.navigation} aria-label="페이지 이동">
-            <HomeLink href="/">홈으로</HomeLink>
-          </nav>
-        </header>
-
         <main className={styles.layout}>
           <div className={styles.workspace}>
             <div className={styles.intro}>
               <DeskTitle desk="live"><h1>발표 통역하기</h1></DeskTitle>
-              <p>발표자의 말을 듣고 원문과 번역 제안을 화면에 띄워요.</p>
+              <p>발표를 들으며 번역 자막을 읽어요.</p>
             </div>
             <section className={`gu-panel ${styles.primaryPanel}`} aria-label="통역 언어 선택">
               <fieldset disabled={source === "demo"} className="min-w-0">
@@ -520,6 +511,12 @@ export function StartScreen() {
                 </fieldset>
               )}
 
+              {source === "offline" && !isKoEn(sourceLanguage, targetLanguage) && (
+                <button type="button" className="min-h-12 text-[var(--accent)] font-semibold underline"
+                  onClick={() => updateSettings({ ...settings, sourceLanguage: "ko-KR", targetLanguage: "en-US" })}>
+                  기기 통역에 맞게 한국어 → 영어로 변경
+                </button>
+              )}
               {offlineMode && !offlineReady && (
                 <p role="status" className="mt-3">
                   {online ? "오프라인 통역 파일을 준비해 주세요." : "인터넷 연결이 끊겼어요. 준비된 질문과 답은 바로 쓸 수 있어요."}
@@ -532,14 +529,12 @@ export function StartScreen() {
               {!setupReady && !blocked && !(offlineMode && !offlineReady) && (
                 <p role="alert" className="mt-3 text-sm text-[var(--danger)]">고급 설정에서 마이크와 오프라인 통역 준비 상태를 확인하세요.</p>
               )}
-              {source === "demo" ? (
+              {source === "demo" && (
                 <p className={styles.consentFootnote}>데모는 마이크 없이 한국어 예시를 영어로 보여줘요.
                   {sourceOverride === "demo" && configuredSource !== "demo" && (
                     <button type="button" className="ml-2 min-h-11 underline" onClick={() => setSourceOverride(null)}>실시간 통역으로 돌아가기</button>
                   )}
                 </p>
-              ) : interpretation?.level === "limited" && (
-                <p className={styles.consentFootnote}>{interpretation.value} · 아래에서 연결 상태를 확인할 수 있어요.</p>
               )}
 
               <Button
@@ -557,10 +552,27 @@ export function StartScreen() {
                       ? "데모 실행"
                       : "통역 보조 시작"}
               </Button>
-              {source !== "demo" && <p className={styles.consentFootnote}>시작할 때 마이크를 사용해요. 이름과 숫자는 직접 확인하세요.</p>}
+              {source !== "demo" && <p className={styles.consentFootnote}>시작하면 마이크를 켜요. 이름과 숫자는 한 번 더 확인하세요.</p>}
             </section>
             <section className={styles.settingsPanel} aria-label="추가 설정">
-              {/* Advanced settings are optional, and never block the simple path. */}
+              <details className={styles.advanced}>
+                <summary>자막 크기와 원문 표시</summary>
+                <div className={styles.captionControls}>
+                  <p style={{ fontSize: `${1.25 * settings.fontScale}rem` }}>이렇게 자막이 보여요.</p>
+                  <label>
+                    <span>자막 크기 {Math.round(settings.fontScale * 100)}%</span>
+                    <input type="range" min="70" max="190" step="10" value={Math.round(settings.fontScale * 100)}
+                      aria-label="자막 크기" aria-valuetext={Math.round(settings.fontScale * 100) + "%"}
+                      onChange={(event) => updateSettings({ ...settings, fontScale: Number(event.target.value) / 100 })} />
+                  </label>
+                  <button type="button" onClick={() => updateSettings({ ...settings, fontScale: 1 })}>기본 크기</button>
+                  {settings.view === "console" && <label>
+                    <input type="checkbox" checked={settings.showSource}
+                      onChange={(event) => updateSettings({ ...settings, showSource: event.target.checked })} />
+                    원문도 함께 보기
+                  </label>}
+                </div>
+              </details>
 
               <details
                 open={advanced}
@@ -882,12 +894,12 @@ export function readinessRows(input: {
       : !config.llm.sustainsLiveSermon
         ? {
             label: "AI",
-            value: `${config.llm.configured} — 용량 제한`,
+            value: "온라인 번역",
             level: "limited",
             detail:
-              `${config.llm.capacityNote ?? ""} 오프라인 번역 모델을 준비하면 지원되는 브라우저에서 기기 내 번역으로 전환할 수 있습니다.`.trim(),
+              "긴 발표 중에 번역이 멈추면 고급 설정에서 미리 받아 둔 기기 번역을 선택하세요.",
           }
-        : { label: "AI", value: config.llm.configured, level: "ready" };
+        : { label: "AI", value: "온라인 번역", level: "ready" };
 
   const disclosure = [
     ...sttDisclosureFor(source),

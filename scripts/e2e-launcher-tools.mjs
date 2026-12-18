@@ -1,0 +1,71 @@
+// Run with a production build configured for public listening.
+import { strict as assert } from "node:assert";
+import { chromium } from "playwright";
+import { chromiumLaunchOptions } from "./browser.mjs";
+
+const base = process.argv[2] ?? "http://localhost:3000";
+const browser = await chromium.launch(chromiumLaunchOptions());
+try {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, locale: "ko-KR" });
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async text => { window.copied = text; } } });
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(20000);
+  const button = name => page.getByRole("button", { name, exact: true });
+  const checkWidth = async () => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto(base + "/live");
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await page.getByText("자막 크기와 원문 표시").click();
+  assert.doesNotMatch(await page.locator("main").textContent(), /용량 제한|아래에서 연결 상태를 확인할 수 있어요/);
+  await page.getByRole("slider", { name: "자막 크기" }).press("End");
+  await page.getByText("자막 크기 190%").waitFor();
+  const original = page.getByLabel("원문도 함께 보기");
+  await original.uncheck();
+  await button("큰 글씨").click();
+  await checkWidth();
+  await page.reload();
+  await page.getByText("자막 크기와 원문 표시").click();
+  await page.getByText("자막 크기 190%").waitFor();
+  assert.equal(await original.isChecked(), false);
+  await button("기본 크기").click();
+  await page.getByText("자막 크기 100%").waitFor();
+  await original.check();
+  await page.goto(base + "/counter");
+  await page.locator('[data-large-text="true"]').waitFor();
+  await checkWidth();
+  await page.goto(base + "/#express");
+  await button("크게 보여주고 답 받기").click();
+  await button("180° 돌리기").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("[data-flipped] button").first().click();
+  assert.match(await dialog.getByRole("status").innerText(), /상대방 답변/);
+  await page.getByLabel("다음 질문 고르기").selectOption("show-id");
+  await dialog.getByText(/Could you show me/).waitFor();
+  assert.equal(await dialog.locator("[data-flipped]").getAttribute("data-flipped"), "true");
+  assert.doesNotMatch(await dialog.getByRole("status").innerText(), /상대방 답변/);
+  await checkWidth();
+  await button("닫기").click();
+  console.log("PASS captions, large text, rotated follow-up question and cleared answer");
+  await context.setOffline(true);
+  await page.goto(base + "/listen");
+  await button("준비된 문장 고르기").waitFor();
+  await checkWidth();
+  const swap = button("언어 방향 바꾸기");
+  await swap.click();
+  assert.equal(await page.getByRole("combobox").first().inputValue(), "ko-KR");
+  await swap.click();
+  await button("준비된 문장 고르기").click();
+  await page.getByLabel("준비된 문장 검색").fill("여권을 잃");
+  await button("I lost my passport.").click();
+  await button("번역 복사").click();
+  await page.getByText("복사했어요").waitFor();
+  assert.equal(await page.evaluate(() => window.copied), "여권을 잃어버렸어요.");
+  await checkWidth();
+  assert.deepEqual(errors, []);
+  console.log("PASS offline swap, bilingual search and copying the translation");
+} finally {
+  await browser.close();
+}

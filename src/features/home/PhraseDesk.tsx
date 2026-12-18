@@ -21,13 +21,20 @@ export function PhraseDesk() {
   const present = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const language = languages.find((item) => item.code === code)!;
+  const changeQuestion = (id: string) => {
+    const next = prompts.find(item => item.id === id);
+    if (!next) return;
+    setPrompt(next);
+    setAnswer(null);
+    dialog.current?.querySelector("[data-flipped]")?.scrollTo?.(0, 0);
+  };
   const direction = language.rtl ? "rtl" : "ltr";
   const reply = replies.find((item) => item.id === answer);
 
   return (
     <section className={`gu-panel ${styles.desk}`} id="express" aria-labelledby="express-title">
       <DeskTitle desk="express"><h1 id="express-title">한 화면으로 대화하기</h1></DeskTitle>
-      <p className={styles.hint}>인터넷 없이도 돼요. 아래에서 질문을 골라 보여주세요.</p>
+      <p className={styles.hint}>질문을 고르고 상대방에게 보여주세요.</p>
       <label>
         <span>상대방 언어</span><span aria-hidden="true" className="float-right">{languages.length}개 언어</span>
         <select aria-label="상대방 언어" value={code} onChange={(event) => setCode(event.target.value)}>
@@ -36,7 +43,7 @@ export function PhraseDesk() {
       </label>
       <label>
         <span>보여줄 한국어 문장</span>
-        <select value={prompt.id} onChange={(event) => setPrompt(prompts.find((item) => item.id === event.target.value)!)}>
+        <select value={prompt.id} onChange={(event) => changeQuestion(event.target.value)}>
           {prompts.map((item) => <option key={item.id} value={item.id}>{item.text["ko-KR"]}</option>)}
         </select>
       </label>
@@ -51,7 +58,7 @@ export function PhraseDesk() {
       <div className={styles.shortcuts} role="group" aria-label="자주 쓰는 질문">
         {([["appointment", "예약"], ["show-id", "신분증"], ["wait-moment", "대기"], ["write-it", "작성"]] as const)
           .map(([id, label]) => <button key={id} type="button" aria-pressed={prompt.id === id}
-            onClick={() => setPrompt(prompts.find(item => item.id === id)!)}>{label}</button>)}
+            onClick={() => changeQuestion(id)}>{label}</button>)}
       </div>
       <dialog ref={dialog} className={styles.sheet} aria-label="한마디 특급" onClose={() => { setAnswer(null); present.current?.focus(); }}>
         <div className={styles.frame}>
@@ -73,8 +80,13 @@ export function PhraseDesk() {
             </div>
           </div>
           <div className={styles.staff}>
-            <p>{prompt.text["ko-KR"]}</p>
-            <strong role="status">{reply ? "상대방 답변 · " + reply.text["ko-KR"] : "상대방이 답변을 누르면 여기에 표시돼요."}</strong>
+            <label className={styles.next}>
+              <span aria-hidden="true">{prompt.text["ko-KR"]}</span>
+              <select aria-label="다음 질문 고르기" value={prompt.id} onChange={event => changeQuestion(event.target.value)}>
+                {prompts.map(item => <option key={item.id} value={item.id}>{item.text["ko-KR"]}</option>)}
+              </select>
+            </label>
+            <strong role="status">{reply ? "상대방 답변 · " + reply.text["ko-KR"] : "상대방이 고른 답이 여기에 나와요."}</strong>
           </div>
         </div>
       </dialog>
