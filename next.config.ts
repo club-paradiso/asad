@@ -5,9 +5,17 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // ORT loads its native binding and shared library dynamically. Ship Linux
   // binaries only on Vercel, never model files or other platforms' libraries.
-  ...(process.env.VERCEL === "1" ? {
+  ...(process.platform === "linux" ? {
     outputFileTracingIncludes: {
-      "/api/earbud/translate": ["./node_modules/onnxruntime-node/bin/napi-v6/linux/**/*"],
+      "/api/earbud/translate": [
+        // Transformers uses createRequire, which the Next.js tracer cannot
+        // follow through the native bridge and its CommonJS dependency.
+        "./node_modules/onnxruntime-node/package.json",
+        "./node_modules/onnxruntime-node/dist/**/*.js",
+        "./node_modules/onnxruntime-node/bin/napi-v6/linux/**/*",
+        "./node_modules/onnxruntime-common/package.json",
+        "./node_modules/onnxruntime-common/dist/cjs/**/*",
+      ],
     },
     outputFileTracingExcludes: {
       "/api/earbud/translate": [

@@ -22,7 +22,11 @@ async function download(dir: string, spec: Spec, file: Spec["files"][number], si
   const path = join(dir, file.path);
   await mkdir(dirname(path), { recursive: true });
   const response = await fetch(url, { cache: "no-store", credentials: "omit", signal });
-  if (!response.ok || !response.body) throw new Error("Model asset unavailable");
+  if (!response.ok || !response.body) {
+    // Log only the status of the static file request, never headers or URLs.
+    console.error("Earbud model registry HTTP status", response.status);
+    throw new Error("Model asset unavailable");
+  }
   const hash = createHash("sha256");
   let size = 0;
   const reader = response.body.getReader();
@@ -48,10 +52,15 @@ async function load(spec: Spec): Promise<Translate> {
   const dir = await mkdtemp(join(tmpdir(), "asad-mt-"));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 32000);
+  let stage = "assets";
   const files = spec.files.map(file => download(dir, spec, file, controller.signal));
   try {
     const [{ env, pipeline, MarianTokenizer, Tensor, StoppingCriteria, StoppingCriteriaList }] =
-      await Promise.all([import("@huggingface/transformers"), Promise.all(files)]);
+      await Promise.all([import("@huggingface/transformers").catch((error) => {
+        stage = "runtime";
+        throw error;
+      }), Promise.all(files)]);
+    stage = "graph";
     env.allowRemoteModels = false;
     env.useFSCache = false;
     const run = await pipeline("translation", dir, {
@@ -79,6 +88,10 @@ async function load(spec: Spec): Promise<Translate> {
       const [decoded] = run.tokenizer.batch_decode(ids, { skip_special_tokens: true });
       return decoded.replace(/^<pad>/, "").replace(/<\/s>$/, "").trim();
     };
+  } catch (error) {
+    // Stage labels make setup failures diagnosable without logging input.
+    console.error("Earbud server model setup failed", stage);
+    throw error;
   } finally {
     clearTimeout(timer);
     controller.abort();
