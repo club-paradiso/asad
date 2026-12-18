@@ -625,3 +625,13 @@ export function validateTranslationIntegrity(
 
   return { status: issues.length ? "mismatch" : "verified", issues };
 }
+
+// A counter operator can review a name against an ID. In a conversation,
+// natural transliterations such as New York → 뉴욕 are expected. Keep all
+// other findings on that same utterance, even when a name was localized.
+export function hasConversationMismatch(
+  source: string, translation: string, sourceLanguage: string, targetLanguage: string,
+) {
+  return validateTranslationIntegrity(source, translation, sourceLanguage, targetLanguage)
+    .issues.some((issue) => issue.kind !== "name");
+}

@@ -1,4 +1,4 @@
-import { validateTranslationIntegrity } from "@/counter/integrity";
+import { hasConversationMismatch } from "@/counter/integrity";
 import { knownPhrase } from "@/counter/phrase-match";
 import { checkCandidate } from "./ensemble/decision";
 import { earbudPairProblem, usesAsadTranslation } from "./language-pairs";
@@ -12,6 +12,6 @@ export function validTranslation(text: string, translated: string, source: strin
   // when the fixed bilingual table independently confirms the wording.
   if (normalize(text) === normalize(translated)) return knownPhrase(text, source, target) === translated;
   if (usesAsadTranslation(source, target) &&
-      validateTranslationIntegrity(text, translated, source, target).status !== "verified") return false;
+      hasConversationMismatch(text, translated, source, target)) return false;
   return checkCandidate(text, translated, target).ok;
 }

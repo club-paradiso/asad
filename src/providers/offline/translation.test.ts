@@ -20,6 +20,12 @@ describe("on-device Korean translation output", () => {
     expect(prepareLocalTranslation("3원칙을 설명합니다.").text).toBe("3원칙을 설명합니다.");
   });
 
+  it("allows localized names without overlooking changed currencies", () => {
+    const turn = prepareLocalTranslation("New York 여행에 20달러를 썼어요.");
+    expect(turn.accepts("I spent 20 dollars on a trip to NYC.")).toBe(true);
+    expect(turn.accepts("I spent 20 euros on a trip to NYC.")).toBe(false);
+  });
+
   it("only opts into the tested language direction", () => {
     expect(isKoEn("ko-KR", "en-GB")).toBe(true);
     expect(isKoEn("ja-JP", "en-US")).toBe(false);

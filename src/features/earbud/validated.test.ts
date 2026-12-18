@@ -5,6 +5,7 @@ import { validTranslation } from "./validated";
 
 describe("spoken and offline translations", () => {
   it.each([
+    ["I am going to New York at 3 PM.", "오전 3시에 뉴욕에 가요."],
     ["You can enter.", "입장할 수 없습니다."],
     ["I didn’t pay.", "결제했어요."],
     ["Come at 3:30 PM.", "오전 3시 30분에 오세요."],
@@ -15,6 +16,9 @@ describe("spoken and offline translations", () => {
     expect(validTranslation(ko, en, "ko-KR", "en-US")).toBe(false);
   });
   it.each([
+    ["I am going to New York.", "뉴욕에 가고 있어요."],
+    ["My name is John Smith.", "제 이름은 존 스미스입니다."],
+    ["Please go to City Hall.", "시청으로 가 주세요."],
     ["Come at 15:30.", "오후 3시 30분에 오세요."],
     ["Come at 3:30 PM.", "오후 3시 30분에 오세요."],
     ["I paid KRW 15000.", "총 15,000원을 냈습니다."],
