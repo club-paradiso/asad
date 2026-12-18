@@ -84,13 +84,12 @@ describe("HomeScreen", () => {
     }
   });
 
-  it("retains direct routes to preparation, equipment check, and sessions", () => {
+  it("keeps presentation tools off the home screen", () => {
     render(<HomeScreen />);
-
-    fireEvent.click(screen.getByText(/통역 준비 · 기록/));
-    const links = screen.getAllByRole("link");
+    expect(screen.queryByText("통역 준비 · 기록")).toBeNull();
+    const links = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
     for (const href of ["/prep", "/booth-preflight", "/sessions"]) {
-      expect(links.some((link) => link.getAttribute("href") === href)).toBe(true);
+      expect(links).not.toContain(href);
     }
   });
 

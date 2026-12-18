@@ -97,6 +97,21 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
+it.each([false, true])("keeps the provider in the QR privacy details and flags training when applicable (%s)", async (mayTrain) => {
+  globalThis.fetch = async () => json({ counter: { provider: "OpenRouter", mayTrain, note: "Provider policy" } });
+  render(<CounterHostScreen />);
+  const summary = await screen.findByText(/외부 번역 및 개인정보 안내/);
+  const details = summary.closest("details")!;
+  expect(details.open).toBe(false);
+  expect(summary.textContent).not.toContain("OpenRouter");
+  expect(summary.textContent?.includes("학습에 사용될 수 있어요")).toBe(mayTrain);
+  expect(screen.queryByText(/대화 내용이 OpenRouter로 전송돼요/)).toBeNull();
+  fireEvent.click(summary);
+  expect(details.open).toBe(true);
+  expect(details.textContent).toContain("OpenRouter");
+  expect(details.textContent).toContain("Provider policy");
+});
+
 it("keeps every staff language available without opening the optional settings", async () => {
   mockCounterApi(() => json({ session: sessionView() }));
   render(<CounterHostScreen />);
