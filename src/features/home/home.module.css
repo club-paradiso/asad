@@ -85,6 +85,7 @@
 }
 .doors a[href="/listen"] { background: #ffda40; }
 .doors a[href="/listen"] span span { color: var(--fg); }
+.page[data-large-text="true"] .tools :is(summary, a) { font-size: 1.25rem; }
 .page[data-large-text="true"] .doors strong { font-size: 1.5rem; }
 .page[data-large-text="true"] .doors a span span { font-size: 1.2rem; }
 .page[data-large-text="true"] .doors a > svg:first-child { width: 36px; }

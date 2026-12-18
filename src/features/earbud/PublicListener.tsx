@@ -200,7 +200,7 @@ export function PublicListener() {
           {reading.control}
         </div>
       </header>
-      <main id="main-content" className="mx-auto grid max-w-xl grid-cols-1 gap-3 px-4 pt-3 pb-[max(24px,env(safe-area-inset-bottom))] break-keep [overflow-wrap:anywhere]">
+      <main id="main-content" className="listen-screen mx-auto grid max-w-xl grid-cols-1 gap-3 px-4 pt-3 pb-[max(24px,env(safe-area-inset-bottom))] break-keep [overflow-wrap:anywhere]">
         {active ? <h1 tabIndex={-1} ref={heading} className="scroll-mt-20 text-2xl font-bold">
           {findLanguage(source)?.ko} → {findLanguage(target)?.ko}
           <span className="sr-only">{checking ? " 이어폰 확인" : " 통역 시작"}</span>

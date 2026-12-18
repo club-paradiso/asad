@@ -144,3 +144,9 @@
   .desk label { margin-top: 8px; }
   .preview { margin: 9px 0; padding-top: 8px; }
 }
+
+/* Keep the visitor's presentation larger than the setup controls. */
+[data-large-text="true"] .desk :is(.hint, label, select, .present, .staff) { font-size: 1.25rem; }
+[data-large-text="true"] .preview { font-size: 1.65rem; }
+[data-large-text="true"] .question { font-size: clamp(2.25rem, min(11vw, 11vh), 5.5rem); }
+[data-large-text="true"] .answers { font-size: clamp(1.25rem, 3vw, 1.65rem); }

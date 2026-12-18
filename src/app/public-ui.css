@@ -49,10 +49,10 @@
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
-[data-large-text="true"] main :is(p:not([lang]), label, select, textarea, button:not([aria-label]), summary, a, h2, h3, ol, [role="status"]) {
+[data-large-text="true"] .listen-screen :is(p:not([lang]), label, select, textarea, button:not([aria-label]), summary, a, h2, h3, ol, [role="status"]) {
   font-size: 1.25rem;
   line-height: 1.5;
 }
-[data-large-text="true"] main p[lang] { font-size: 1.25rem; }
-[data-large-text="true"] main [aria-label="통역 결과"] p[aria-live] { font-size: 2rem; }
+[data-large-text="true"] .listen-screen p[lang] { font-size: 1.25rem; }
+[data-large-text="true"] .listen-screen p[lang][aria-live] { font-size: 2rem; }
 [data-large-text="true"] .listen-languages { grid-template-columns: minmax(0, 1fr); }

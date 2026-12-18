@@ -31,6 +31,22 @@ try {
     await visibleOnArrival(modes);
     assert.equal(await modes.getByRole("link").count(), 4);
     await visibleOnArrival(modes.getByRole("link", { name: /이어폰 통역/ }));
+    // Large text must not shrink the already oversized visitor display.
+    const questionSize = async () => {
+      await modes.getByText("한 화면으로 대화하기").click();
+      await page.getByRole("button", { name: "크게 보여주고 답 받기" }).click();
+      const question = page.getByRole("dialog").locator("[dir] p").first();
+      const size = await question.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+      await page.getByRole("button", { name: "닫기" }).click();
+      await page.getByRole("link", { name: "다른 방식 선택" }).click();
+      return size;
+    };
+    const regular = await questionSize();
+    const largeText = page.getByRole("button", { name: "큰 글씨" });
+    await largeText.click();
+    const enlarged = await questionSize();
+    assert.ok(enlarged > regular, JSON.stringify({ width, regular, enlarged }));
+    await largeText.click();
     await modes.getByText("QR로 대화하기").click();
     await visibleOnArrival(page.getByRole("button", { name: "QR 코드 띄우기" }));
     await page.getByRole("link", { name: /QR 없이/ }).click();
