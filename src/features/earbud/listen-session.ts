@@ -43,7 +43,7 @@ const unavailable = "번역에 연결하지 못했어요. 잠시 후 다시 시�
 export class ListenSession {
   private readonly controller = new AbortController();
   private mic?: WebSpeechProvider;
-  private translator?: BrowserTranslatorSession;
+  private readonly preparation: Promise<BrowserTranslatorSession | null>;
   private busy = false;
   private pending?: { text: string; at: number };
   private last = { text: "", at: 0 };
@@ -52,11 +52,7 @@ export class ListenSession {
 
   constructor(private source: string, private target: string, private ui: ListenCallbacks) {
     const { signal } = this.controller;
-    void deviceTranslator(source, target, signal).then((session) => {
-      if (!session) return;
-      if (signal.aborted) session.destroy();
-      else this.translator = session;
-    }).catch(() => {});
+    this.preparation = deviceTranslator(source, target, signal).catch(() => null);
   }
 
   start() {
@@ -90,12 +86,12 @@ export class ListenSession {
   }
 
   stop() {
+    if (this.controller.signal.aborted) return;
     this.controller.abort();
     clearTimeout(this.startup);
     this.pending = undefined;
     void this.mic?.disconnect().catch(() => {});
-    this.translator?.destroy();
-    this.translator = undefined;
+    void this.preparation.then((session) => session?.destroy()).catch(() => {});
   }
 
   submit(raw: string) {
@@ -122,7 +118,12 @@ export class ListenSession {
     this.busy = true;
     this.ui.status("번역 중");
     try {
-      const result = await this.translate(original, turn.signal);
+      // availability() and some browser implementations ignore cancellation.
+      // A timeout drops this turn without releasing its text to the network.
+      const expired = new Promise<never>((_, reject) => {
+        turn.signal.addEventListener("abort", () => reject(new Error("Turn ended")), { once: true });
+      });
+      const result = await Promise.race([this.translate(original, turn.signal), expired]);
       if (parent.aborted) return;
       if (typeof result === "string") return this.ui.warning(result);
       if (turn.signal.aborted || Date.now() - at > 13000) return this.ui.warning("늦게 도착한 번역은 건너뛰었어요.");
@@ -150,9 +151,12 @@ export class ListenSession {
     const { source, target } = this;
     const phrase = knownPhrase(text, source, target);
     if (phrase) return { translation: phrase, via: "준비 문구" };
-    if (this.translator) {
+    // An installed pack may still be opening when the first phrase arrives.
+    const translator = await this.preparation;
+    if (signal.aborted) return unavailable;
+    if (translator) {
       try {
-        const translation = (await this.translator.translate(text, { signal })).trim();
+        const translation = (await translator.translate(text, { signal })).trim();
         if (validTranslation(text, translation, source, target)) return { translation, via: "기기 내 번역" };
       } catch { /* The disclosed free provider remains available. */ }
     }

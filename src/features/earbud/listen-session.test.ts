@@ -1,0 +1,67 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ListenSession } from "./listen-session";
+
+function delayedDevice() {
+  let ready!: (value: string) => void;
+  const availability = new Promise<string>((resolve) => { ready = resolve; });
+  const local = { translate: vi.fn().mockResolvedValue("곧 도착합니다."), destroy: vi.fn() };
+  const factory = { availability: () => availability, create: vi.fn().mockResolvedValue(local) };
+  vi.stubGlobal("Translator", factory);
+  const network = vi.fn().mockResolvedValue(Response.json({ translation: "곧 도착합니다." }));
+  vi.stubGlobal("fetch", network);
+  const ui = { result: vi.fn(), warning: vi.fn(), partial: vi.fn(), status: vi.fn(), failed: vi.fn() };
+  const session = new ListenSession("en-US", "ko-KR", ui);
+  return { ready, network, local, session, ui, factory };
+}
+
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe("device-first listening", () => {
+  it("holds the first utterance for the installed translator", async () => {
+    const { session, network, local, ready, ui } = delayedDevice();
+    session.submit("We will arrive soon.");
+    await Promise.resolve();
+    expect(network).not.toHaveBeenCalled();
+    ready("available");
+    await vi.waitFor(() => expect(ui.result).toHaveBeenCalledWith(expect.objectContaining({ via: "기기 내 번역" })));
+    expect(network).not.toHaveBeenCalled();
+    session.stop();
+    await Promise.resolve();
+    expect(local.destroy).toHaveBeenCalledOnce();
+  });
+
+  it("never sends an expired turn even if the pack eventually reports unavailable", async () => {
+    vi.useFakeTimers();
+    const { session, network, ready, ui } = delayedDevice();
+    session.submit("We will arrive soon.");
+    await vi.advanceTimersByTimeAsync(12001);
+    expect(ui.warning).toHaveBeenCalledOnce();
+    ready("unavailable");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(network).not.toHaveBeenCalled();
+    expect(ui.result).not.toHaveBeenCalled();
+    session.stop();
+  });
+
+  it("stops while checking language support", async () => {
+    const { session, network, ready, factory, ui } = delayedDevice();
+    session.submit("We will arrive soon.");
+    session.stop();
+    ready("available");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(network).not.toHaveBeenCalled();
+    expect(factory.create).not.toHaveBeenCalled();
+    expect(ui.result).not.toHaveBeenCalled();
+  });
+
+  it("only contacts the provider after confirming there is no installed pack", async () => {
+    const { session, network, ready, factory, ui } = delayedDevice();
+    session.submit("We will arrive soon.");
+    expect(network).not.toHaveBeenCalled();
+    ready("downloadable");
+    await vi.waitFor(() => expect(ui.result).toHaveBeenCalledWith(expect.objectContaining({ via: "OpenRouter" })));
+    expect(network).toHaveBeenCalledOnce();
+    expect(factory.create).not.toHaveBeenCalled();
+    session.stop();
+  });
+});
