@@ -29,6 +29,12 @@ try {
   await page.reload();
   const language = page.getByLabel("상대방 언어");
   const phrase = page.getByLabel("보여줄 한국어 문장");
+  for (const [name, id] of [["신분증", "show-id"], ["대기", "wait-moment"], ["작성", "write-it"], ["예약", "appointment"]]) {
+    const shortcut = page.getByRole("button", { name, exact: true });
+    await shortcut.click();
+    assert.equal(await shortcut.getAttribute("aria-pressed"), "true");
+    assert.equal(await phrase.inputValue(), id);
+  }
   const open = page.getByRole("button", { name: "크게 보여주고 답 받기" });
   const dialog = page.getByRole("dialog");
   const options = await language.locator("option").evaluateAll((items) => items.map((item) => item.value));

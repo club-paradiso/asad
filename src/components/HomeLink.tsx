@@ -8,6 +8,8 @@ import { useOnline } from "@/hooks/useOnline";
 export function HomeLink(props: {
   href: "/" | "/#express";
   className?: string;
+  target?: "_blank";
+  rel?: "noopener";
   "aria-label"?: string;
   children: ReactNode;
 }) {

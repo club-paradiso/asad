@@ -52,7 +52,7 @@ try {
       await page.locator("summary").filter({ hasText: "인터넷 없이 번역하려면" }).click();
       await button(/기기 번역팩 설치/).click();
       const installed = page.getByText("✓ 이 기기에서 번역 중");
-      await installed.or(page.getByRole("alert")).first().waitFor({ timeout: 140000 });
+      await installed.or(page.getByRole("alert").filter({ hasText: "번역팩을 열지 못했어요" })).first().waitFor({ timeout: 140000 });
       assert.ok(await installed.isVisible(), "Translation pack did not finish");
       console.log("PASS pack installation", language);
     }

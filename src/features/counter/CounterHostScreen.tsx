@@ -43,6 +43,7 @@ import { clearHostResume, useStoredHostSession, writeHostResume } from "./resume
 
 export function CounterHostScreen() {
   const router = useRouter();
+  const online = useOnline();
   const [started, setStarted] = useState<{ code: string; token: string } | null>(null);
   const [preferences, setPreferences] = useLocalStore(counterPreferencesStore);
   const [starting, setStarting] = useState(false);
@@ -149,6 +150,7 @@ export function CounterHostScreen() {
   if (!code) {
     return (
       <SetupScreen
+        online={online}
         hostLang={hostLang}
         onHostLang={(value) => setPreferences({ ...preferences, hostLang: value })}
         deskLabel={deskLabel}
@@ -180,7 +182,7 @@ export function CounterHostScreen() {
         code={code}
         deskLabel={view?.deskLabel}
         guestLang={view?.guestLang ?? null}
-        connected={session.connected}
+        connected={online && session.connected}
         ended={session.ended}
         inConversation={guestJoined && session.messages.length > 0}
         onShowCode={() => setShowCode((value) => !value)}
@@ -189,11 +191,17 @@ export function CounterHostScreen() {
         onFinish={finish}
       />
       <AirmailBand
-        state={session.ended ? "idle" : session.connected ? "live" : "error"}
-        label={session.ended ? "대화 종료됨" : session.connected ? "대화 연결됨" : "연결 끊김, 다시 연결 중"}
+        state={session.ended ? "idle" : online && session.connected ? "live" : "error"}
+        label={session.ended ? "대화 종료됨" : online && session.connected ? "대화 연결됨" : "연결 끊김, 다시 연결 중"}
       />
 
-      {session.error && !session.ended && (
+      {!online && !session.ended && (
+        <HomeLink href="/#express" target="_blank" rel="noopener"
+          className="flex min-h-12 shrink-0 items-center justify-center bg-[#ffedaa] px-4 text-center font-bold underline">
+          한 화면으로 대화하기 (새 탭)
+        </HomeLink>
+      )}
+      {online && session.error && !session.ended && (
         <p className="bg-[color-mix(in_srgb,var(--danger)_18%,transparent)] px-4 py-2 text-center text-sm text-[var(--danger)]">
           {session.error}
         </p>
@@ -506,6 +514,7 @@ function JoinPanel({
 }
 
 function SetupScreen({
+  online,
   hostLang,
   onHostLang,
   deskLabel,
@@ -516,6 +525,7 @@ function SetupScreen({
   configured,
   accessPrompt,
 }: {
+  online: boolean;
   hostLang: string;
   onHostLang: (code: string) => void;
   deskLabel: string;
@@ -526,7 +536,6 @@ function SetupScreen({
   configured: boolean;
   accessPrompt?: ReactNode;
 }) {
-  const online = useOnline();
   const disclosure = useCounterDisclosure();
   return (
     <div lang="ko" data-surface="launcher" className="min-h-dvh">
