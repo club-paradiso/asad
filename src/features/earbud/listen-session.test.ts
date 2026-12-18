@@ -9,7 +9,7 @@ function delayedDevice() {
   vi.stubGlobal("Translator", factory);
   const network = vi.fn().mockResolvedValue(Response.json({ translation: "곧 도착합니다." }));
   vi.stubGlobal("fetch", network);
-  const ui = { result: vi.fn(), warning: vi.fn(), partial: vi.fn(), status: vi.fn(), failed: vi.fn() };
+  const ui = { inputDetected: vi.fn(), result: vi.fn(), warning: vi.fn(), partial: vi.fn(), status: vi.fn(), failed: vi.fn() };
   const session = new ListenSession("en-US", "ko-KR", ui);
   return { ready, network, local, session, ui, factory };
 }
@@ -157,11 +157,15 @@ it("discards microphone input during the output test and ignores late events aft
   ready("unavailable");
   session.start({ checkOutput: true });
   emit("Checking the sound", false);
+  expect(ui.inputDetected).toHaveBeenCalledWith();
   emit("Checking the sound.", true);
+  emit("Delayed check", false);
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(ui.partial).not.toHaveBeenCalled();
   expect(network).not.toHaveBeenCalled();
   session.confirmOutput();
+  emit("Delayed check result.", true);
+  expect(ui.inputDetected).toHaveBeenCalledTimes(3);
   emit("We will arrive soon.", true);
   await vi.waitFor(() => expect(ui.result).toHaveBeenCalledOnce());
   session.stop();

@@ -114,6 +114,13 @@ export class WebSpeechProvider extends BaseSpeechProvider {
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private interimCommitTimer: ReturnType<typeof setTimeout> | null = null;
   private recoveryUsed = 0;
+  private inputCheck?: () => void;
+
+  /** Probe the actual recognizer. Never use a second getUserMedia stream as
+   * evidence of the input used by Safari's independent speech service. */
+  setInputCheck(onDetected?: () => void) {
+    this.inputCheck = onDetected;
+  }
 
   constructor(private readonly options: SttProviderOptions = {}) {
     super();
@@ -142,6 +149,9 @@ export class WebSpeechProvider extends BaseSpeechProvider {
       let connected = false;
       let settled = false;
       let hasResult = false;
+      // A test utterance can become final AFTER the user starts translation.
+      // Keep only its result index until the final arrives or capture restarts.
+      const checkingIndices = new Set<number>();
       const interimByIndex = new Map<number, string>();
       const committedByIndex = new Map<number, string>();
 
@@ -168,6 +178,7 @@ export class WebSpeechProvider extends BaseSpeechProvider {
       recognition.onstart = () => {
         connected = true;
         this.recoveryUsed = 0;
+        checkingIndices.clear();
         interimByIndex.clear();
         committedByIndex.clear();
         clearInterimCommit();
@@ -193,6 +204,12 @@ export class WebSpeechProvider extends BaseSpeechProvider {
           // the English the interpreter is reading. Forty minutes in, every
           // recogniser event re-ranked forty minutes of settled transcript.
           if (result.isFinal && i < event.resultIndex) continue;
+          if (this.inputCheck || checkingIndices.has(i)) {
+            if (result.isFinal) checkingIndices.delete(i);
+            else checkingIndices.add(i);
+            if (i >= event.resultIndex && result[0]?.transcript?.trim()) this.inputCheck?.();
+            continue;
+          }
           const text = pickSpeechAlternative(alternativesFor(result), this.options.language, {
             // The session's own terminology breaks ties between hypotheses the
             // browser rated equally. It is the only signal available here that
