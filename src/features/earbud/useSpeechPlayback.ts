@@ -47,6 +47,8 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
   const watchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selected = useRef<EarbudPlaybackMode>("browser");
   const targetRef = useRef(targetLanguage);
+  const rate = useRef(1.12);
+  const setRate = useCallback((speed: number) => { rate.current = speed; }, []);
   useEffect(() => { targetRef.current = targetLanguage; }, [targetLanguage]);
 
   const clearResources = useCallback(() => {
@@ -173,6 +175,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
     const synth = window.speechSynthesis;
     synth.cancel();
     const utterance = speech(text, targetRef.current);
+    utterance.rate = rate.current;
     setStatus("preparing");
     let started = false;
     utterance.onstart = () => {
@@ -184,7 +187,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
         setNotice("음성이 중간에 멈췄어요. ‘다시 듣기’를 눌러 주세요.");
         synth.cancel();
         finish(token);
-      }, BROWSER_FINISH_TIMEOUT_MS);
+      }, Math.min(60000, Math.max(BROWSER_FINISH_TIMEOUT_MS, text.length * 320 / utterance.rate)));
     };
     utterance.onend = () => finish(token);
     utterance.onerror = () => {
@@ -303,6 +306,6 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
   return {
     supported, audioElementSupported, mode, status, enabled, notice,
     routeTest, voiceTest, audioSession, enqueue, testRoute, testVoice,
-    stop, setPlayback, changeMode, prepareMic,
+    stop, setRate, setPlayback, changeMode, prepareMic,
   };
 }

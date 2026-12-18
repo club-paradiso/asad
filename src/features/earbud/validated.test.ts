@@ -30,7 +30,7 @@ describe("spoken and offline translations", () => {
   it("can present every ready-made sentence in both directions", () => {
     for (const [source, target] of [["en-US", "ko-KR"], ["ko-KR", "en-US"]]) {
       const examples = preparedExamples(source, target);
-      expect(new Set(examples).size).toBe(30);
+      expect(new Set(examples).size).toBe(70);
       for (const text of examples) {
         const answer = knownPhrase(text, source, target)!;
         expect(knownPhrase(answer, target, source)).toBe(text);
@@ -54,5 +54,27 @@ describe("spoken and offline translations", () => {
     expect(match("I DON’T have  an appointment!")).toBe("예약이 없어요.");
     expect(match("I have an appointment at 12.")).toBeUndefined();
     expect(match("I have an appointment. I can't come.")).toBeUndefined();
+  });
+});
+
+describe("boarding gate vs. boarding pass", () => {
+  it.each([
+    ["탑승구가 어디예요?", "Where is the boarding gate?"],
+    ["탑승구는 어디에 있나요?", "Where is the boarding gate?"],
+    ["17번 탑승구는 어디예요?", "Where is gate 17?"],
+    ["B12번 탑승구에서 만나요.", "Let's meet at gate B12."],
+    ["탑승권을 다시 발급해 주세요.", "Please reissue my boarding pass."],
+    ["탑승구까지 얼마나 걸려요?", "How long does it take to get to the boarding gate?"],
+  ])("recognizes %s as a complete turn", (ko, en) => {
+    expect(knownPhrase(ko, "ko-KR", "en-US")).toBe(en);
+    expect(validTranslation(ko, en, "ko-KR", "en-US")).toBe(true);
+    expect(knownPhrase(ko + " 아니고 8번이요.", "ko-KR", "en-US")).toBeUndefined();
+  });
+  it("preserves the number and rejects confusions in both directions", () => {
+    expect(knownPhrase("Where is gate number 17?", "en-US", "ko-KR")).toBe("17번 탑승구가 어디예요?");
+    expect(validTranslation("탑승구가 어디예요?", "Where's the boarding pass?", "ko-KR", "en-US")).toBe(false);
+    expect(validTranslation("탑승구가 어디예요?", "Where's the boarding?", "ko-KR", "en-US")).toBe(false);
+    expect(validTranslation("Show your boarding pass.", "탑승구를 보여 주세요.", "en-US", "ko-KR")).toBe(false);
+    expect(knownPhrase("Where is gate 2, not 17?", "en-US", "ko-KR")).toBeUndefined();
   });
 });

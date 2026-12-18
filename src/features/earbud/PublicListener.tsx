@@ -2,6 +2,12 @@
 
 import { HomeLink } from "@/components/HomeLink";
 import { CopyText } from "@/components/CopyText";
+import { TurnHistory, updateTurns } from "./TurnHistory";
+import { ReplyPanel } from "./ReplyPanel";
+import { Courier } from "./Courier";
+import { scenes, type Scene } from "./conversation";
+import type { Turn } from "./listen-session";
+import { openSession } from "@/lib/session-client";
 import { PhrasePicker } from "./PhrasePicker";
 import { useOnline } from "@/hooks/useOnline";
 import { preparedExamples } from "@/counter/phrase-match";
@@ -30,6 +36,16 @@ export function PublicListener() {
   const [source, setSource] = useState("en-US");
   const [target, setTarget] = useState<EarbudOutputLanguage>("ko-KR");
   const [typed, setTyped] = useState(false);
+  const [rows, setRows] = useState<Turn[]>([]);
+  const [scene, setScene] = useState<Scene>("auto");
+  const [speed, setSpeed] = useState(1.12);
+  const [hold, setHold] = useState<"pause" | "reply" | null>(null);
+  const [finished, setFinished] = useState(false);
+  useEffect(() => {
+    if (!finished) return;
+    const timer = setTimeout(() => setFinished(false), 2700);
+    return () => clearTimeout(timer);
+  }, [finished]);
   const [active, setActive] = useState(false);
   const [warning, setWarning] = useState("");
   const [partial, setPartial] = useState("");
@@ -54,12 +70,12 @@ export function PublicListener() {
   const examples = preparedExamples(source, target);
   const canStart = !busy && !earbudPairProblem(source, target) &&
     (!offline || !!translate || examples.length > 0);
-  const checking = active && voice && !heard;
+  const checking = active && !hold && voice && !heard;
   const iphoneCheck = checking && !typing && iphone;
   const testing = audio.voiceTest === "pending" || audio.voiceTest === "started";
   const micReady = typing || status === "듣는 중";
 
-  const stage = !active ? "setup" : checking ? "sound" : typing ? "write" : "listen";
+  const stage = !active ? "setup" : hold ?? (checking ? "sound" : typing ? "write" : "listen");
   const previous = useRef(stage);
   const heading = useRef<HTMLHeadingElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
@@ -95,6 +111,8 @@ export function PublicListener() {
   const stop = useCallback(() => {
     release();
     setActive(false);
+    setRows([]);
+    setHold(null);
     setLocalSession(false);
     setPartial("");
     setDraft("");
@@ -108,18 +126,12 @@ export function PublicListener() {
   useEffect(() => {
     if (!active || localSession) return;
     const disconnected = () => {
-      release();
-      setPartial("");
-      setHeard(false);
-      setDetected(false);
-      setActive(false);
-      setResult(null);
-      setStatus("");
+      stop();
       setWarning("인터넷 연결이 끊겨 통역을 멈췄어요. 글로 계속할 수 있어요.");
     };
     window.addEventListener("offline", disconnected);
     return () => window.removeEventListener("offline", disconnected);
-  }, [active, localSession, release]);
+  }, [active, localSession, stop]);
 
   useEffect(() => {
     const hidden = () => {
@@ -177,6 +189,7 @@ export function PublicListener() {
 
   const callbacks = (writing = typing): ListenCallbacks => ({
     inputDetected: () => { if (probing.current) setDetected(true); },
+    turn: row => setRows(current => updateTurns(current, row)),
     status: setStatus, partial: setPartial, warning: setWarning,
     failed: (message) => { stop(); setWarning(message); setTyped(true); },
     result: (answer) => {
@@ -187,14 +200,30 @@ export function PublicListener() {
     },
   });
 
+  const interruptQueue = () => {
+    setRows(current => current.map(row => row.state === "waiting" ? { ...row, state: "missed" } : row));
+  };
+
+  const holdSession = (mode: "pause" | "reply") => {
+    release();
+    interruptQueue();
+    setWarning("");
+    setDetected(false);
+    setPartial("");
+    setHeard(false);
+    setHold(mode);
+  };
+
   const begin = () => {
     if (!canStart || session.current) return;
     silence();
     setWarning("");
+    setFinished(false);
+    setHold(null);
     setLocalSession(offline);
     setActive(true);
     setStatus(typing ? "입력 대기" : "마이크 연결 중");
-    const next = new ListenSession(source, target, callbacks(), translate, offline);
+    const next = new ListenSession(source, target, callbacks(), translate, offline, scene);
     session.current = next;
     if (!typing) {
       probing.current = iphone && voice;
@@ -203,7 +232,13 @@ export function PublicListener() {
     } else if (voice) {
       audio.testVoice();
     }
-    if (voice && !translate && !busy) warmServer(source, target);
+    if (!offline && !translate && !busy) {
+      // Prepare authentication during the user's sound check or typing.
+      // No utterance is sent. Don't load a graph after the session ends.
+      void openSession().then(ok => {
+        if (ok && session.current === next && voice) warmServer(source, target);
+      });
+    }
   };
 
   const confirm = (withSound: boolean) => {
@@ -217,14 +252,26 @@ export function PublicListener() {
     setHeard(withSound);
   };
 
+  const play = (text: string) => {
+    if (!speakResults.current) return;
+    silence();
+    audio.enqueue(text);
+  };
+  const history = <TurnHistory rows={rows} source={source} target={target}
+    play={!hold && voice ? play : undefined} retry={hold ? undefined : row => {
+      setWarning("");
+      session.current?.submit(row.original, row);
+    }} />;
   return (
     <div lang="ko" data-surface="launcher" data-large-text={reading.large} className="min-h-dvh">
       <LauncherBar reading={reading.control} />
       <main id="main-content" className="listen-screen mx-auto grid max-w-xl grid-cols-1 gap-3 px-4 pt-3 pb-[max(24px,env(safe-area-inset-bottom))] break-keep [overflow-wrap:anywhere]">
         {active ? <h1 tabIndex={-1} ref={heading} className="scroll-mt-20 text-2xl font-bold">
-          {findLanguage(source)?.ko} → {findLanguage(target)?.ko}
-          <span className="sr-only">{checking ? " 이어폰 확인" : " 통역 시작"}</span>
+          {hold === "reply" ? `${findLanguage(target)?.ko} → ${findLanguage(source)?.ko}` :
+            `${findLanguage(source)?.ko} → ${findLanguage(target)?.ko}`}
+          <span className="sr-only">{hold === "reply" ? " 답장" : hold ? " 일시정지" : checking ? " 이어폰 확인" : " 통역 시작"}</span>
         </h1> : <DeskTitle desk="listen"><h1>이어폰 통역</h1></DeskTitle>}
+        {!active && finished && !warning && <div className="gu-shift" role="status"><Courier mode="off" />통역 종료 · 구 대리 퇴근!</div>}
         {offline && <p role="status" className="rounded-lg bg-[#ffedaa] px-3 py-2 font-semibold">
           {online ? "다시 연결됐어요. 종료할 때까지 기기에서만 번역해요." :
             "오프라인 · 음성 대신 글로 대화해요."}
@@ -305,6 +352,14 @@ export function PublicListener() {
               }}>{voice ? "자막만 보기" : "이어폰 음성 켜기"}</button>}
             </div>}
           </div>
+          {!offline && <details className="gu-history">
+            <summary>대화 상황 · {scenes[scene]}</summary>
+            <label className="block pb-3">상황에 맞는 표현
+              <select className={select} value={scene} onChange={e => setScene(e.target.value as Scene)}>
+                {Object.entries(scenes).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+              </select>
+            </label>
+          </details>}
           {pack && state !== "unsupported" && <div className="grid gap-1 text-sm">
             {state === "ready" ? <div className="flex items-center justify-between">
               <span role="status" className="font-bold">✓ 이 기기에서 번역 중</span>
@@ -333,10 +388,18 @@ export function PublicListener() {
           </details>}
         </> : <>
           <div className="flex items-center justify-between">
-            <p role="status">{audio.status === "speaking" ? "번역 읽는 중" : checking && !typing && micReady ? "마이크 켜짐" : status}</p>
-            <button className={button} onClick={stop}>통역 종료</button>
+            <div className="flex min-w-0 items-center gap-2">
+              {!hold && <Courier mode={status.includes("번역") ? "type" : partial || status === "듣는 중" ? "hear" : "wait"} />}
+              <p role="status">{hold === "reply" ? "답장 중" : hold ? "일시정지" : audio.status === "speaking" ? "번역 읽는 중" : checking && !typing && micReady ? "마이크 켜짐" : status}</p>
+            </div>
+            <button className={button + " shrink-0"} onClick={() => { stop(); setFinished(true); }}>통역 종료</button>
           </div>
-          {checking ? <section className="gu-panel grid gap-3 bg-white p-4" aria-label="이어폰 확인">
+          {hold === "reply" ? <ReplyPanel source={target} target={source} local={offline || !!translate}
+            canDictate={!typing && sttLanguageSupport("webspeech", target) !== "unsupported"} scene={scene} resume={begin} /> : hold === "pause" ? <>
+            <button className={primary} onClick={begin}>통역 재개</button>
+            <p>마이크와 소리를 껐어요. {voice && "재개할 때 이어폰 소리를 다시 확인해요."}</p>
+            {history}
+          </> : checking ? <section className="gu-panel grid gap-3 bg-white p-4" aria-label="이어폰 확인">
             <h2 className="text-xl font-bold">2. 이어폰 확인</h2>
             {iphoneCheck && <>
               <p>상대방이 iPhone 가까이에서 짧게 말해 보세요. 지금은 마이크만 확인해요.</p>
@@ -380,7 +443,7 @@ export function PublicListener() {
               {result ? <>
                 <p lang={source} dir="auto" className="text-[var(--fg-muted)] [overflow-wrap:anywhere]">{result.original}</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  {voice && <button className={button} onClick={() => { silence(); audio.enqueue(result.translation); }}>다시 듣기</button>}
+                  {voice && <button className={button} onClick={() => play(result.translation)}>다시 듣기</button>}
                   <CopyText key={result.translation} value={result.translation} label="번역 복사" />
                 </div>
               </> : <p>{offline && !translate ? "아래에서 문장을 누르면 여기에 번역이 나와요." : typing ? "문장을 입력하면 여기에 번역이 표시돼요." : "한 문장씩 말하고 잠깐 쉬어 주세요."}
@@ -389,6 +452,11 @@ export function PublicListener() {
                 </span>}</p>}
               {partial && <p lang={source} dir="auto" className="border-t pt-3 [overflow-wrap:anywhere]">{partial}</p>}
             </section>
+            {!typing && <div className="gu-pair-actions">
+              {(direct || preparedExamples(target, source).length > 0) &&
+                <button className={primary} onClick={() => holdSession("reply")}>{direct ? "내가 답하기" : "준비된 답장"}</button>}
+              <button className={button} onClick={() => holdSession("pause")}>일시정지</button>
+            </div>}
             {typing && (!offline || translate) && <form className="grid gap-3" onSubmit={(event) => {
               event.preventDefault();
               setWarning("");
@@ -400,6 +468,15 @@ export function PublicListener() {
                 value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} />
               <button className={primary} disabled={!draft.trim() || status === "번역 중" || status === "첫 번역 준비 중…"}>번역하기</button>
             </form>}
+            {typing && (direct || preparedExamples(target, source).length > 0) &&
+              <button className={button} onClick={() => holdSession("reply")}>{direct ? "내가 답하기" : "준비된 답장"}</button>}
+            {history}
+            {voice && <label className="flex flex-wrap items-center justify-between gap-2 font-semibold">읽는 속도
+              <select className="min-h-12 rounded-xl border border-[#586788] bg-white px-3" value={speed}
+                onChange={e => { const rate = Number(e.target.value); setSpeed(rate); audio.setRate(rate); }}>
+                <option value="0.8">천천히</option><option value="1.12">보통</option><option value="1.35">빠르게</option>
+              </select>
+            </label>}
             {typing && examples.length > 0 && <PhrasePicker source={source} target={target} examples={examples}
               open={offline && !translate} busy={status === "번역 중" || status === "첫 번역 준비 중…"}
               choose={line => {
@@ -411,6 +488,7 @@ export function PublicListener() {
               // Some browsers leave an utterance in the interim state. Let the
               // listener verify and submit it manually, without a second capture.
               session.current?.stop();
+              interruptQueue();
               silence();
               // Switching off capture may switch the output back to the phone.
               speakResults.current = false;
@@ -420,7 +498,7 @@ export function PublicListener() {
               setDraft(partial.slice(0, 500));
               setPartial("");
               setStatus("입력 대기");
-              session.current = new ListenSession(source, target, callbacks(true), translate);
+              session.current = new ListenSession(source, target, callbacks(true), translate, offline, scene);
               if (voice) audio.testVoice();
             }}>{partial ? "마이크 끄고 인식한 문장 수정" : "마이크 끄고 직접 입력으로 전환"}</button>}
             <p className="text-[var(--fg-muted)]">통역하는 동안 이 화면을 열어 두세요. 종료하면 화면의 대화가 지워져요.</p>
@@ -431,6 +509,7 @@ export function PublicListener() {
           </>}
         </>}
         {active && audio.notice && <p role="alert">{audio.notice}</p>}
+        {!active && <HomeLink href="/#travel" className="flex min-h-12 items-center justify-center font-semibold text-[var(--accent)]">여행 회화 · 인터넷 없이 40문장</HomeLink>}
         <HomeLink href="/#express" className="flex min-h-11 items-center justify-center text-center font-semibold text-[var(--accent)]">준비된 질문과 답 보기</HomeLink>
       </main>
     </div>

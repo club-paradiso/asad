@@ -159,3 +159,31 @@
   .listen-languages { gap: 5px; }
   .listen-languages label { font-size: .92rem; }
 }
+
+/* ASAD 2.0 • keep the conversation and its controls separate. */
+.gu-pair-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.gu-pair-actions > button { flex: 1 0 auto; min-height: 50px; }
+.gu-pair-actions > button:first-child { flex-grow: 2; }
+.gu-history { border-block: 1px solid #bcc7df; }
+.gu-history summary { padding-block: 12px; min-height: 48px; color: var(--accent); font-weight: 700; cursor: pointer; }
+.gu-history li { padding: 12px; background: white; border-top: 1px dashed #afbbd2; }
+.gu-history li p { margin-block: 4px; }
+.gu-history button { min-height: 44px; padding-inline: 8px; font-weight: 700; color: var(--accent); text-decoration: underline; }
+.gu-reply textarea, .gu-reply button:not(.gu-action) { padding: 12px; border: 1px solid #586788; border-radius: 12px; background: white; min-height: 48px; }
+.gu-reply button { font-weight: 700; color: var(--accent); }
+.gu-reply button.gu-action { min-height: 54px; color: white; background: var(--accent); }
+.gu-reply button:disabled { opacity: .6; }
+.gu-reply button.gu-return { color: var(--fg); background: #ffda40; border: 2px solid; box-shadow: 2px 3px var(--fg); }
+.listen-screen .gu-reply p[lang][data-rotate] { display: grid; align-items: center; background: white; padding: 20px; min-height: 36vh; font-weight: 750; font-size: clamp(2rem, 8vw, 3.4rem); text-align: center; line-height: 1.25; }
+.gu-reply [data-rotate="true"] { transform: rotate(180deg); }
+.gu-courier { flex: none; width: 50px; height: 44px; }
+.gu-shift { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .gu-courier[data-mode="hear"] .gu-head { animation: gu-tilt .65s ease-in-out; transform-origin: 38px 46px; }
+  .gu-courier[data-mode="type"] .gu-paper { animation: gu-tick .32s steps(2) 6; }
+  .gu-shift { animation: gu-leave 2.6s ease-in both; }
+  @keyframes gu-tilt { 45% { transform: rotate(-10deg); } }
+  @keyframes gu-tick { 50% { transform: translate(2px, -5px); } }
+  @keyframes gu-leave { 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(10px); } }
+}
+.gu-masthead .gu-edition { background: #ffda40; border: 1.5px solid; border-radius: 6px; padding: 1px 5px; font-size: .825rem; color: var(--fg); transform: rotate(-5deg); }

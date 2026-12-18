@@ -1,6 +1,6 @@
-// v8: a new install refreshes the prepared offline worker (inference.js),
+// v9: a new install refreshes the prepared offline worker (inference.js),
 // which gained on-device Whisper large-v3-turbo.
-const CACHE = "tong-yuck-shell-v8";
+const CACHE = "tong-yuck-shell-v9";
 const OFFLINE = "asad-offline-shell-v2";
 const READY = "/offline-v2/shell-ready";
 const PAGES = ["/", "/listen", "/live"];
