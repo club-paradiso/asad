@@ -18,7 +18,6 @@ const tools = [
   { href: "/prep", title: "발표 자료와 용어 준비" },
   { href: "/booth-preflight", title: "마이크 점검" },
   { href: "/sessions", title: "지난 통역 기록" },
-  { href: "/listen", title: "이어폰으로 듣기 · 실험실" },
 ];
 
 function subscribe(listener: () => void) {
@@ -35,7 +34,7 @@ export function HomeScreen() {
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <a href="#modes" aria-label="ASAD 홈"><Wordmark variant="compact" /></a>
-          {express ? <a href="#modes">다른 방식 선택</a> : <span>AI 통역 보조</span>}
+          {express ? <a href="#modes">다른 방식 선택</a> : <Link href="/listen">이어폰 통역 ↗</Link>}
         </div>
       </header>
       <main className={styles.main} id="main-content">
@@ -62,7 +61,7 @@ export function HomeScreen() {
               })}
             </nav>
             <details id="toolkit" className={styles.tools}>
-              <summary>통역 준비 · 기록 · 실험실</summary>
+              <summary>통역 준비 · 기록</summary>
               {tools.map(({ href, title }) => <Link key={href} href={href}>{title}<ChevronIcon /></Link>)}
             </details>
           </>

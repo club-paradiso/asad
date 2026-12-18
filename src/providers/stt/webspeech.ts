@@ -161,7 +161,7 @@ export class WebSpeechProvider extends BaseSpeechProvider {
 
       const scheduleInterimCommit = () => {
         clearInterimCommit();
-        if (interimByIndex.size === 0) return;
+        if (this.options.finalOnly || interimByIndex.size === 0) return;
         this.interimCommitTimer = setTimeout(commitInterim, INTERIM_STABLE_AFTER_MS);
       };
 
@@ -263,7 +263,7 @@ export class WebSpeechProvider extends BaseSpeechProvider {
         // WebKit sometimes never marks its last hypothesis final. Preserve the
         // words we actually heard before cycling the recogniser, otherwise the
         // engine sees only partial text and never dispatches /api/interpret.
-        commitInterim();
+        if (!this.options.finalOnly) commitInterim();
         if (!this.wantRunning) {
           this.emitStatus("closed");
           return;

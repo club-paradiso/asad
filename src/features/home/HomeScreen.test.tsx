@@ -14,6 +14,7 @@ describe("HomeScreen", () => {
     const modes = screen.getByRole("navigation", { name: "통역 방식" });
     expect(within(modes).getAllByRole("link").map((link) => link.getAttribute("href")))
       .toEqual(["/counter", "#express", "/live"]);
+    expect(screen.getByRole("link", { name: /이어폰 통역/ }).getAttribute("href")).toBe("/listen");
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(document.querySelector("details[open]")).toBeNull();
     expect(screen.getByText(/반드시 사람이 확인하세요/)).toBeTruthy();
@@ -71,7 +72,7 @@ describe("HomeScreen", () => {
 
     fireEvent.click(screen.getByText(/통역 준비 · 기록/));
     const links = screen.getAllByRole("link");
-    for (const href of ["/prep", "/booth-preflight", "/sessions", "/listen"]) {
+    for (const href of ["/prep", "/booth-preflight", "/sessions"]) {
       expect(links.some((link) => link.getAttribute("href") === href)).toBe(true);
     }
   });
