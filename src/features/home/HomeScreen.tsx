@@ -7,12 +7,14 @@ import { Pigeon } from "./Pigeon";
 import { PhraseDesk } from "./PhraseDesk";
 import { ChevronIcon } from "@/components/ui/icons";
 import { Wordmark } from "@/components/brand/Wordmark";
+import { useReadingSize } from "@/components/brand/ReadingSize";
 import styles from "./home.module.css";
 
 const modes = [
-  { href: "/counter", title: "QR로 대화하기", hint: "각자 휴대폰으로 말하거나 입력해요." },
-  { href: "#express", title: "한 화면으로 대화하기", hint: "한 기기에서 질문과 답을 골라요." },
-  { href: "/live", title: "발표 통역하기", hint: "원문과 번역을 보며 직접 통역해요." },
+  { href: "/listen", title: "이어폰 통역", hint: "상대방의 말을 내 언어로 들어요." },
+  { href: "/counter", title: "QR로 대화하기", hint: "두 사람이 각자 휴대폰을 써요." },
+  { href: "#express", title: "한 화면으로 대화하기", hint: "한 휴대폰에서 질문과 답을 골라요." },
+  { href: "/live", title: "발표 통역하기", hint: "발표를 들으며 번역을 읽어요." },
 ];
 
 const tools = [
@@ -29,18 +31,14 @@ function subscribe(listener: () => void) {
 // Keep the existing shortcut and offline cache key. Back returns to the choices
 // and unmounts the desk, clearing the previous visitor's answer.
 export function HomeScreen() {
+  const reading = useReadingSize();
   const express = useSyncExternalStore(subscribe, () => location.hash === "#express", () => false);
   return (
-    <div lang="ko" data-surface="launcher" className={styles.page}>
+    <div lang="ko" data-surface="launcher" data-large-text={reading.large} className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <a href="#modes" aria-label="ASAD 홈"><Wordmark variant="compact" /></a>
-          {express ? <a href="#modes">다른 방식 선택</a> : <Link href="/listen" className={styles.listen}>
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
-              <path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="2" y="12" width="6" height="9" rx="2"/><rect x="16" y="12" width="6" height="9" rx="2"/>
-            </svg>
-            이어폰 통역 ↗
-          </Link>}
+          {express ? <a href="#modes">다른 방식 선택</a> : reading.control}
         </div>
       </header>
       <main className={styles.main} id="main-content">
@@ -73,7 +71,6 @@ export function HomeScreen() {
             </details>
           </>
         )}
-        <p className={styles.note}>이름·날짜·금액과 부정 표현은 반드시 사람이 확인하세요.</p>
       </main>
     </div>
   );

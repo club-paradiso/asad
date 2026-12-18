@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import styles from "./desk.module.css";
 
 const lines = {
-  listen: "저도 귀는 있어요.",
+  listen: "귀에 쏙, 구구!",
   qr: "전서구도 QR 씁니다.",
   live: "마이크 먹지 마세요.",
   express: "목 아끼세구.",

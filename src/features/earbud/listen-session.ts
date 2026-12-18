@@ -61,7 +61,7 @@ export function warmServer(source: string, target: string) {
   }).catch(() => {});
 }
 
-const withheld = "번역을 확인하기 어려워 읽지 않았어요. 짧게 다시 말해 주세요.";
+const withheld = "이 문장은 번역하지 못했어요. 문장을 짧게 나눠 다시 시도하세요.";
 const unavailable = "번역에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.";
 
 // One request at a time. Never let a slow response read over the next session.
@@ -99,10 +99,12 @@ export class ListenSession {
     if (checkOutput) mic.setInputCheck(() => {
       if (!signal.aborted) this.ui.inputDetected?.();
     });
-    const fail = () => {
+    const fail = (error?: Error & { code?: string }) => {
       if (signal.aborted) return;
       this.stop();
-      this.ui.failed("마이크 권한과 네트워크를 확인해 주세요. 직접 입력으로도 들을 수 있어요.");
+      this.ui.failed(error?.code === "not-allowed" || error?.name === "NotAllowedError"
+        ? "지금은 글로 입력할 수 있어요. 말로 하려면 브라우저 설정에서 마이크를 허용하고 ‘마이크로 말하기’를 누르세요."
+        : "글로 입력할 수 있어요. 말로 하려면 인터넷 연결과 선택한 언어를 확인한 뒤 다시 시도하세요.");
     };
     mic.onStatus((state) => {
       if (signal.aborted) return;
@@ -180,7 +182,7 @@ export class ListenSession {
       const result = await Promise.race([this.translate(original, turn.signal, onServer), expired]);
       if (parent.aborted) return;
       if (typeof result === "string") return this.ui.warning(result);
-      if (turn.signal.aborted || Date.now() - at > (opening && !this.pending ? 41000 : 13000)) return this.ui.warning("늦게 도착한 번역은 건너뛰었어요.");
+      if (turn.signal.aborted || Date.now() - at > (opening && !this.pending ? 41000 : 13000)) return this.ui.warning("이 문장은 시간이 오래 걸려 건너뛰었어요. 한 문장씩 다시 시도하세요.");
       if (!validTranslation(original, result.translation, this.source, this.target)) return this.ui.warning(withheld);
       this.ui.result({ original, ...result });
     } catch {
@@ -219,8 +221,8 @@ export class ListenSession {
       } catch { /* The disclosed free provider remains available. */ }
     }
     const quota = usesAsadTranslation(source, target)
-      ? "요청이 많아요. 잠시 후 다시 말해 주세요."
-      : "무료 번역 한도에 도달했어요. 준비 문구나 기기 내 번역을 이용해 주세요.";
+      ? "1분 뒤 다시 시도하세요. 그동안 아래의 준비된 질문과 답을 이용할 수 있어요."
+      : "이 언어의 무료 번역 한도에 도달했어요. 아래의 준비된 질문과 답을 이용하세요.";
     if (this.cooldown > Date.now()) return quota;
     if (signal.aborted) return unavailable;
     onServer();

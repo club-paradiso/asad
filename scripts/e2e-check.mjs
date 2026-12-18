@@ -66,13 +66,20 @@ await page.screenshot({ path: join(outDir, "prep.png") });
 
 // --- The fork -------------------------------------------------------------
 await page.goto(base, { waitUntil: "networkidle" });
-const homeText = await page.locator("body").innerText();
-check(
-  "home prioritizes visitor conversation and retains interpreter assist",
-  /QR로 대화하기/.test(homeText) &&
-    /발표 통역하기/.test(homeText) && /한 화면으로 대화하기/.test(homeText) &&
-    (await page.locator("#modes a").first().getAttribute("href")) === "/counter",
-);
+const choices = [
+  ["이어폰 통역", "/listen"],
+  ["QR로 대화하기", "/counter"],
+  ["한 화면으로 대화하기", "#express"],
+  ["발표 통역하기", "/live"],
+];
+const modes = page.getByRole("navigation", { name: "통역 방식" }).getByRole("link");
+check("home offers four interpretation modes", await modes.count() === choices.length);
+for (const [index, [title, href]] of choices.entries()) {
+  const link = modes.nth(index);
+  check(`home choice ${index + 1} opens ${href}`,
+    await link.isVisible() && (await link.innerText()).includes(title) &&
+    (await link.getAttribute("href")) === href);
+}
 await page.screenshot({ path: join(outDir, "home.png") });
 
 // --- Live session ---------------------------------------------------------

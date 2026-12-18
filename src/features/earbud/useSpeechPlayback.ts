@@ -131,7 +131,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
     if (busy.current) return;
     let item = backlog.current.shift();
     while (item && Date.now() - item.queuedAt > STALE_AFTER_MS) {
-      setNotice("오래 기다린 통역 음성을 건너뛰었어. 최신 자막을 확인해.");
+      setNotice("이전 문장은 건너뛰었어요. 화면에서 번역을 확인하세요.");
       item = backlog.current.shift();
     }
     if (!item) {
@@ -166,7 +166,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
     }
     if (!("speechSynthesis" in window)) {
       busy.current = false;
-      setNotice("이 브라우저에는 음성 합성기가 없어.");
+      setNotice("이 브라우저에서는 자막으로 볼 수 있어요.");
       setStatus("unavailable");
       return;
     }
@@ -181,7 +181,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
       setStatus("speaking");
       if (watchdog.current) clearTimeout(watchdog.current);
       watchdog.current = setTimeout(() => {
-        setNotice("Safari 음성 합성기가 끝나지 않아 재설정했어.");
+        setNotice("음성이 중간에 멈췄어요. ‘다시 듣기’를 눌러 주세요.");
         synth.cancel();
         finish(token);
       }, BROWSER_FINISH_TIMEOUT_MS);
@@ -190,7 +190,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
     utterance.onerror = () => {
       if (generation.current !== token) return;
       setStatus("error");
-      setNotice("음성을 재생하지 못했어요. 출력 장치를 확인한 뒤 다시 듣기를 누르세요.");
+      setNotice("음성을 재생하지 못했어요. 이어폰을 연결하고 ‘다시 듣기’를 눌러 주세요.");
       backlog.current = [];
       if (watchdog.current) clearTimeout(watchdog.current);
       busy.current = false;
@@ -200,7 +200,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
       watchdog.current = setTimeout(() => {
         if (token !== generation.current || started) return;
         synth.cancel();
-        setNotice("음성이 시작되지 않았어요. 출력 장치를 확인한 뒤 다시 듣기를 누르세요.");
+        setNotice("음성이 시작되지 않았어요. 이어폰을 연결하고 ‘다시 듣기’를 눌러 주세요.");
         setStatus("error");
         backlog.current = [];
         busy.current = false;
@@ -210,7 +210,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
     } catch {
       if (watchdog.current) clearTimeout(watchdog.current);
       setStatus("error");
-      setNotice("브라우저 음성 재생을 시작할 수 없어.");
+      setNotice("이어폰을 연결하고 ‘다시 듣기’를 눌러 주세요.");
       busy.current = false;
       backlog.current = [];
     }
@@ -223,7 +223,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
     if (selected.current === "browser" && !supported) return;
     if (backlog.current.length >= MAX_EARBUD_AUDIO_BACKLOG) {
       backlog.current = [];
-      setNotice("통역이 밀려 오래된 음성을 버렸어.");
+      setNotice("가장 최근 문장부터 읽을게요. 앞 문장은 자막으로 확인하세요.");
     }
     backlog.current.push({ text: text.trim(), queuedAt: Date.now() });
     drainRef.current();
@@ -256,7 +256,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
     if (selected.current === "browser" && "speechSynthesis" in window) {
       setVoiceTest("pending");
       const utterance = speech(targetRef.current === "en-US"
-        ? "ASAD English speech output test." : "ASAD 한국어 음성 재생 점검입니다.", targetRef.current);
+        ? "Can you hear this in your earphones?" : "이어폰으로 이 말이 들리시나요?", targetRef.current);
       const finishTest = (state: "ended" | "failed") => {
         if (generation.current !== token) return;
         generation.current++;
@@ -279,7 +279,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
         window.speechSynthesis.speak(utterance);
       } catch { finishTest("failed"); }
     } else {
-      enqueue("ASAD 한국어 음성 재생 점검입니다.");
+      enqueue("이어폰으로 이 말이 들리시나요?");
       setVoiceTest("started"); // Request dispatched, not an assertion of audible output.
     }
   }, [stop, enqueue]);
