@@ -87,9 +87,13 @@ components:
 
 ## Overview
 
-ASAD treats a message that crosses a language border the way international airmail is handled: it is labelled in two languages, its risky contents are declared on a customs form so a person checks them, and its transit state is visible on the outside. The product is an Operate surface first. The world shows up in four places only: the palette, the type, square customs-form geometry, and one status device (the airmail chevron).
+ASAD treats a message that crosses a language border the way international airmail is handled: it is labelled in two languages, its risky contents are declared on a customs form so a person checks them, and its transit state is visible on the outside. The product is an Operate surface first. On working screens the world shows up in four places only: the palette, the type, square customs-form geometry, and one status device (the airmail chevron).
 
 Two surfaces, locked to their scene: airmail paper (light) for the launcher, counter, kiosk, prep and review, used in lit offices and bright counters; night mail (dark navy) for the live interpreter console, read in a dark auditorium.
+
+### Launcher voice
+
+The home page signs off with the full question “아무튼 서로 알아들었으면 된 거 아닌가요?” and the deadpan reply “네. 여기까지가 서비스 이름입니다.” The postal pigeon 구 대리 changes its call on tap. Keep that joke in the introduction. Prompts, replies, permission requests, critical values and error recovery use literal language. Express uses one device with a visitor area that can rotate independently of the Korean result.
 
 ## Colors
 

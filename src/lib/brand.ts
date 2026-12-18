@@ -2,8 +2,7 @@
  * Brand constants.
  *
  * The service is called ASAD, short for 아무튼서로알아들었으면된거아닌가요.
- * Since the 2026-11 airmail redesign the voice is plain and exact: the name
- * keeps its origin, but the product no longer shrugs at errors. It treats a
+ * The launcher can joke about the name. Working screens treat a
  * message crossing a language border like international airmail, labelled in
  * both languages, with the risky contents declared for a person to check.
  *
@@ -38,3 +37,4 @@ export const BRAND = {
 } as const;
 
 export const BRAND_TITLE = `${BRAND.shortName} · ${BRAND.descriptor}`;
+export const HOME_TITLE = `${BRAND.shortName} · ${BRAND.secondaryMark}?`;

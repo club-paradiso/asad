@@ -3,7 +3,7 @@ import "@fontsource-variable/public-sans";
 import "./globals.css";
 import "./public-ui.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
-import { BRAND, BRAND_TITLE } from "@/lib/brand";
+import { BRAND, BRAND_TITLE, HOME_TITLE } from "@/lib/brand";
 
 /**
  * Fonts are self-hosted and never fetched from a CDN at runtime: a booth on
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   applicationName: BRAND.shortName,
   manifest: "/manifest.webmanifest",
   openGraph: {
-    title: BRAND_TITLE,
+    title: HOME_TITLE,
     description: BRAND.description,
     url: "/",
     siteName: BRAND.name,
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary",
-    title: BRAND_TITLE,
+    title: HOME_TITLE,
     description: BRAND.description,
   },
   appleWebApp: {

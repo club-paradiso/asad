@@ -10,6 +10,8 @@ const config = [
       "next-env.d.ts",
       "public/offline-v1/ort-wasm-*",
       "public/offline-v1/transformers.min.js",
+      "public/offline-v2/ort-wasm-*",
+      "public/offline-v2/transformers.min.js",
       "public/sw.js",
       "coverage/**",
     ],

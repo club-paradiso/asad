@@ -305,8 +305,19 @@ describe("POST /api/counter/message", () => {
     const response = await SEND(
       send({ code, from: "host", source: "quick-phrase", text: "greeting" }),
     );
-    expect((await response.json()).viaModel).toBe(true);
-    expect(translateForCounter).toHaveBeenCalledOnce();
+    const body = await response.json();
+    expect(body.viaModel).toBe(true);
+    expect(body.message).toMatchObject({ originalText: "안녕하세요. 무엇을 도와드릴까요?", source: "text" });
+    expect(translateForCounter).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      text: "안녕하세요. 무엇을 도와드릴까요?", targetLang: "km-KH",
+    }));
+  });
+
+  it.each(["unknown", "need-help"])("rejects an unavailable staff phrase %s before translation", async (text) => {
+    const code = await openSession();
+    const response = await SEND(send({ code, from: "host", source: "quick-phrase", text }));
+    expect(response.status).toBe(400);
+    expect(translateForCounter).not.toHaveBeenCalled();
   });
 
   it("echoes a confirmation verbatim instead of re-translating it", async () => {
