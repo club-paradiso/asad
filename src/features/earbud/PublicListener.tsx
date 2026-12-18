@@ -1,12 +1,14 @@
 "use client";
 
 import { HomeLink } from "@/components/HomeLink";
+import { CopyText } from "@/components/CopyText";
+import { PhrasePicker } from "./PhrasePicker";
 import { useOnline } from "@/hooks/useOnline";
 import { preparedExamples } from "@/counter/phrase-match";
 import { useReadingSize } from "@/components/brand/ReadingSize";
 import { DeskTitle } from "@/components/brand/DeskTitle";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Wordmark } from "@/components/brand/Wordmark";
+import { LauncherBar } from "@/components/brand/LauncherBar";
 import { useCapability } from "@/hooks/useCapability";
 import { LIVE_SOURCE_LANGUAGES, findLanguage } from "@/lib/languages";
 import { WebSpeechProvider } from "@/providers/stt/webspeech";
@@ -17,7 +19,7 @@ import { earbudPairProblem, usesAsadTranslation, type EarbudOutputLanguage } fro
 import { useTranslationPack } from "./useTranslationPack";
 import { useSpeechPlayback } from "./useSpeechPlayback";
 
-const button = "min-h-12 rounded-md border border-[#586788] bg-white px-3 font-semibold text-[var(--accent)]";
+const button = "min-h-12 rounded-xl border border-[#586788] bg-white px-3 font-semibold text-[var(--accent)]";
 const primary = "gu-action min-h-14 rounded-md bg-[var(--accent)] px-3 font-bold text-white disabled:opacity-50";
 const select = "mt-1 min-h-12 w-full rounded-md border border-[#586788] bg-white px-2 text-base";
 
@@ -217,14 +219,7 @@ export function PublicListener() {
 
   return (
     <div lang="ko" data-surface="launcher" data-large-text={reading.large} className="min-h-dvh">
-      <header className="gu-bar pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex min-h-14 max-w-xl flex-wrap items-center justify-between gap-2 px-4 py-1">
-          <HomeLink href="/" className="flex min-h-11 items-center gap-2 font-bold">
-            <Wordmark variant="compact" /> 홈으로
-          </HomeLink>
-          {reading.control}
-        </div>
-      </header>
+      <LauncherBar reading={reading.control} />
       <main id="main-content" className="listen-screen mx-auto grid max-w-xl grid-cols-1 gap-3 px-4 pt-3 pb-[max(24px,env(safe-area-inset-bottom))] break-keep [overflow-wrap:anywhere]">
         {active ? <h1 tabIndex={-1} ref={heading} className="scroll-mt-20 text-2xl font-bold">
           {findLanguage(source)?.ko} → {findLanguage(target)?.ko}
@@ -238,7 +233,7 @@ export function PublicListener() {
         {!active ? <>
           <div className="gu-panel grid grid-cols-1 gap-3 bg-white p-4">
             <h2 className="text-lg font-bold">{voice ? "1. 언어 선택" : "언어 선택"}</h2>
-            <div className="listen-languages grid grid-cols-2 gap-3">
+            <div className="listen-languages" data-swap={direct}>
               <label className="min-w-0 font-semibold">{typing ? "입력할 언어" : "말하는 언어"}
                 <select className={select} value={source} onChange={(e) => {
                   const lang = e.target.value;
@@ -252,6 +247,17 @@ export function PublicListener() {
                   {LIVE_SOURCE_LANGUAGES.map((lang) => <option key={lang.id} value={lang.id}>{lang.ko}</option>)}
                 </select>
               </label>
+              {direct && <button type="button" className="gu-swap" aria-label="언어 방향 바꾸기" disabled={busy && state !== "failed"}
+                onClick={() => {
+                  if (source !== "en-US" && source !== "ko-KR") return;
+                  stop();
+                  setSource(target);
+                  setTarget(source);
+                }}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 8h16l-4-4M20 16H4l4 4" />
+                </svg>
+              </button>}
               <label className="min-w-0 font-semibold">{voice ? "들을 언어" : "자막 언어"}
                 <select className={select} value={target} onChange={(e) => {
                   const lang = e.target.value as EarbudOutputLanguage;
@@ -281,7 +287,7 @@ export function PublicListener() {
               {!typing && "음성은 브라우저 제공사에 전송될 수 있어요. "}
               {translate ? "번역은 이 기기에서 처리해요." : direct ?
                 "필요할 때 ASAD 서버로 문장을 보내 번역해요." :
-                "기기에서 바로 번역할 수 없으면 OpenRouter와 연결된 번역 서비스로 문장을 보내요."}
+                "기기에서 번역할 수 없으면 외부 번역 서비스로 문장을 보내요."}
             </p>
             </>}
             <button className={primary} ref={startButton} aria-describedby="listen-consent" disabled={!canStart} onClick={begin}>
@@ -322,8 +328,8 @@ export function PublicListener() {
             </div>}
           </div>}
           {online && !direct && !translate && <details className="text-[var(--fg-muted)]">
-            <summary className="min-h-11 cursor-pointer py-2">이 언어의 번역 방법과 이용 한도</summary>
-            <p>기기에서 2초 안에 번역 준비가 되지 않으면 외부 서비스로 번역해요. 무료 한도에 도달하면 아래의 준비된 질문과 답을 이용하세요.</p>
+            <summary className="min-h-11 cursor-pointer py-2">이 언어의 번역 방법</summary>
+            <p>기기에서 2초 안에 준비되지 않으면 OpenRouter를 통해 번역해요. 연결이 어려울 때는 준비된 질문과 답을 이용하세요.</p>
           </details>}
         </> : <>
           <div className="flex items-center justify-between">
@@ -373,7 +379,10 @@ export function PublicListener() {
                 className={result ? "text-2xl font-bold [overflow-wrap:anywhere]" : "sr-only"}>{result?.translation}</p>
               {result ? <>
                 <p lang={source} dir="auto" className="text-[var(--fg-muted)] [overflow-wrap:anywhere]">{result.original}</p>
-                {voice && <button className={button} onClick={() => { silence(); audio.enqueue(result.translation); }}>다시 듣기</button>}
+                <div className="flex flex-wrap items-center gap-2">
+                  {voice && <button className={button} onClick={() => { silence(); audio.enqueue(result.translation); }}>다시 듣기</button>}
+                  <CopyText key={result.translation} value={result.translation} label="번역 복사" />
+                </div>
               </> : <p>{offline && !translate ? "아래에서 문장을 누르면 여기에 번역이 나와요." : typing ? "문장을 입력하면 여기에 번역이 표시돼요." : "한 문장씩 말하고 잠깐 쉬어 주세요."}
                 {!typing && direct && !partial && <span className="mt-2 block text-[var(--fg-muted)]">
                   이렇게 말해 보세요. <q lang={source}>{source === "en-US" ? "The train arrives in five minutes." : "오늘은 바다를 보러 가고 싶어요."}</q>
@@ -391,18 +400,13 @@ export function PublicListener() {
                 value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} />
               <button className={primary} disabled={!draft.trim() || status === "번역 중" || status === "첫 번역 준비 중…"}>번역하기</button>
             </form>}
-            {typing && examples.length > 0 && <details open={offline && !translate}>
-              <summary className="min-h-12 cursor-pointer py-3 font-bold text-[var(--accent)]">준비된 문장 {examples.length}개</summary>
-              <div className="grid gap-2">
-                {examples.map(line => <button type="button" key={line} className={button + " text-left"}
-                  lang={source} dir="auto" disabled={status === "번역 중" || status === "첫 번역 준비 중…"}
-                  onClick={() => {
-                    session.current?.submit(line);
-                    heading.current?.focus();
-                    heading.current?.scrollIntoView({ block: "start" });
-                  }}>{line}</button>)}
-              </div>
-            </details>}
+            {typing && examples.length > 0 && <PhrasePicker source={source} target={target} examples={examples}
+              open={offline && !translate} busy={status === "번역 중" || status === "첫 번역 준비 중…"}
+              choose={line => {
+                session.current?.submit(line);
+                heading.current?.focus();
+                heading.current?.scrollIntoView({ block: "start" });
+              }} />}
             {!typing && <button className={button} onClick={() => {
               // Some browsers leave an utterance in the interim state. Let the
               // listener verify and submit it manually, without a second capture.

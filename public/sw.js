@@ -1,4 +1,4 @@
-const CACHE = "tong-yuck-shell-v6";
+const CACHE = "tong-yuck-shell-v7";
 const OFFLINE = "asad-offline-shell-v2";
 const READY = "/offline-v2/shell-ready";
 const PAGES = ["/", "/listen", "/live"];

@@ -62,7 +62,9 @@ describe("HomeScreen", () => {
       fireEvent.click(open);
       const inside = within(dialog);
       expect(inside.queryByText(/목 아끼세구/)).toBeNull();
-      expect(inside.getByText("잠시만 기다려 주세요.")).toBeTruthy();
+      const next = inside.getByLabelText("다음 질문 고르기") as HTMLSelectElement;
+      expect(next.value).toBe("wait-moment");
+      expect(inside.getByText("잠시만 기다려 주세요.", { selector: "span" })).toBeTruthy();
       const no = inside.getByRole("button", { name: "لا." });
       const surface = no.closest("[dir]")!;
       expect(surface.getAttribute("dir")).toBe("rtl");
@@ -73,6 +75,12 @@ describe("HomeScreen", () => {
       expect(inside.getByRole("status").textContent).toContain("아니요.");
       fireEvent.click(inside.getByRole("button", { name: "نعم." }));
       expect(inside.getByRole("status").textContent).toContain("네.");
+      fireEvent.change(next, { target: { value: "show-id" } });
+      expect(next.value).toBe("show-id");
+      expect(surface.getAttribute("data-flipped")).toBe("true");
+      expect(inside.getByRole("status").textContent).not.toContain("상대방 답변");
+      expect(no.getAttribute("aria-pressed")).toBe("false");
+      fireEvent.click(no);
       fireEvent.click(inside.getByRole("button", { name: "닫기" }));
       fireEvent.click(open);
       expect(inside.getByRole("status").textContent).not.toContain("상대방 답변");

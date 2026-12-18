@@ -10,6 +10,7 @@
  *
  * Three states, and no more: set up once, show the code, talk.
  */
+import { CopyText } from "@/components/CopyText";
 import { Mark } from "@/components/brand/Mark";
 import { DeskTitle } from "@/components/brand/DeskTitle";
 import { CheckIcon } from "@/components/ui/icons";
@@ -21,7 +22,8 @@ import { formatCode, joinUrl } from "@/counter/codes";
 import { buildConfirmationText } from "@/counter/risks";
 import { stringsFor } from "@/counter/ui-strings";
 import type { CounterMessage, SessionView } from "@/counter/types";
-import { Wordmark } from "@/components/brand/Wordmark";
+import { LauncherBar } from "@/components/brand/LauncherBar";
+import { useReadingSize } from "@/components/brand/ReadingSize";
 import { useClientValue } from "@/hooks/useClientValue";
 import { useLocalStore } from "@/lib/local-store";
 import { prefetchSttCredentials } from "@/providers/stt";
@@ -462,8 +464,8 @@ function JoinPanel({
   const typedAddress = url.replace(/^https?:\/\//, "");
 
   return (
-    <main className="scroll-y flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-5 py-6">
-      <div className="text-center">
+    <main className="scroll-y flex min-h-0 flex-1 flex-col items-center gap-4 px-5 py-4 text-center">
+      <div className="mt-auto text-center">
         <p className="text-lg font-semibold text-[var(--fg)]">
           QR 코드를 스캔해 주세요
         </p>
@@ -472,7 +474,7 @@ function JoinPanel({
         </p>
       </div>
 
-      <div className="w-full max-w-[min(70vw,26rem)] tall:max-w-[min(56vh,26rem)]">
+      <div className="w-full max-w-[clamp(170px,min(68vw,42dvh),26rem)]">
         {url ? (
           <QrCode
             value={url}
@@ -496,15 +498,16 @@ function JoinPanel({
         )}
       </div>
 
-      <p className="text-sm text-[var(--fg-muted)]">
-        {waiting ? "손님이 참여하기를 기다리는 중입니다." : "이미 참여 중입니다."}
-      </p>
+      {waiting && url && <div className="mb-auto">
+        <CopyText key={url} value={url} label="참여 링크 복사" />
+        <p className="mt-1 text-sm text-[var(--fg-muted)]">QR을 찍기 어렵다면 상대방에게만 링크를 보내세요.</p>
+      </div>}
 
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
-          className="rounded-md border border-[var(--line-strong)] px-4 py-2 text-sm text-[var(--fg-muted)] hover:text-[var(--fg)]"
+          className="mb-auto min-h-12 rounded-xl border border-[var(--line-strong)] px-4 py-2 text-[var(--accent)]"
         >
           대화로 돌아가기
         </button>
@@ -537,18 +540,14 @@ function SetupScreen({
   accessPrompt?: ReactNode;
 }) {
   const disclosure = useCounterDisclosure();
+  const reading = useReadingSize();
   return (
-    <div lang="ko" data-surface="launcher" className="min-h-dvh">
-      <main className="mx-auto flex max-w-xl flex-col gap-4 px-4 pt-[max(8px,var(--safe-top))] pb-[max(24px,var(--safe-bottom))] sm:gap-7">
-        <header className="flex items-center justify-between">
-          <HomeLink href="/" className="inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--accent)]">
-            <Wordmark variant="compact" /> 홈
-          </HomeLink>
-          <span className="text-sm text-[var(--fg-dim)]">창구 대화</span>
-        </header>
+    <div lang="ko" data-surface="launcher" data-large-text={reading.large} className="min-h-dvh">
+      <LauncherBar reading={reading.control} />
+      <main className="gu-qr mx-auto flex max-w-xl flex-col gap-4 px-4 pt-3 pb-[max(24px,var(--safe-bottom))] sm:gap-6">
         <div>
           <DeskTitle desk="qr"><h1>QR로 대화하기</h1></DeskTitle>
-          <p className="mt-2 text-[var(--fg-muted)]">{online ? "QR 코드를 띄우고 상대방의 휴대폰 카메라로 찍어 주세요." : "인터넷이 끊겼어요. 한 화면에서 질문과 답을 고를 수 있어요."}</p>
+          <p className="mt-2 text-[var(--fg-muted)]">{online ? "상대방이 QR 코드를 찍으면 대화가 시작돼요." : "인터넷이 끊겼어요. 한 화면에서 질문과 답을 고를 수 있어요."}</p>
         </div>
         <section className="gu-panel flex flex-col gap-4 rounded-lg border border-[var(--line)] bg-white p-4 sm:p-6">
           <label className="grid gap-2 font-semibold">내가 쓰는 언어

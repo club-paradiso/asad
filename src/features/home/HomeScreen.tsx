@@ -6,16 +6,16 @@ import { ModeArt } from "./ModeArt";
 import { Pigeon } from "./Pigeon";
 import { PhraseDesk } from "./PhraseDesk";
 import { ChevronIcon } from "@/components/ui/icons";
-import { Wordmark } from "@/components/brand/Wordmark";
+import { LauncherBar } from "@/components/brand/LauncherBar";
 import { useReadingSize } from "@/components/brand/ReadingSize";
 import { useOnline } from "@/hooks/useOnline";
 import styles from "./home.module.css";
 
 const modes = [
   { href: "/listen", title: "이어폰 통역", hint: "상대방의 말을 내 언어로 들어요." },
-  { href: "/counter", title: "QR로 대화하기", hint: "두 사람이 각자 휴대폰을 써요." },
-  { href: "#express", title: "한 화면으로 대화하기", hint: "한 휴대폰에서 질문과 답을 골라요." },
-  { href: "/live", title: "발표 통역하기", hint: "발표를 들으며 번역을 읽어요." },
+  { href: "/counter", title: "QR로 대화하기", hint: "각자 휴대폰으로 대화해요." },
+  { href: "#express", title: "한 화면으로 대화하기", hint: "휴대폰 한 대로 묻고 답해요." },
+  { href: "/live", title: "발표 통역하기", hint: "발표를 실시간 자막으로 봐요." },
 ];
 
 const offlineModes = [
@@ -36,13 +36,8 @@ export function HomeScreen() {
   const reading = useReadingSize();
   const express = useSyncExternalStore(subscribe, () => location.hash === "#express", () => false);
   return (
-    <div lang="ko" data-surface="launcher" data-large-text={reading.large} className={styles.page}>
-      <header className={styles.header}>
-        <div className={styles.headerInner}>
-          <a href="#modes" aria-label="ASAD 홈"><Wordmark variant="compact" /></a>
-          {express ? <a href="#modes">다른 방식 선택</a> : reading.control}
-        </div>
-      </header>
+    <div lang="ko" data-surface="launcher" data-large-text={reading.large} className={styles.page} data-home={!express}>
+      <LauncherBar reading={reading.control} home express={express} />
       <main className={styles.main} id="main-content">
         {express ? <PhraseDesk /> : (
           <>
@@ -58,7 +53,7 @@ export function HomeScreen() {
               {(online ? modes : offlineModes).map(({ href, title, hint }) => {
                 const content = (
                   <>
-                    <ModeArt href={href} />
+                    <ModeArt href={href} textOnly={!online && href === "/listen"} />
                     <span><strong>{title}</strong><span>{hint}</span></span>
                     <ChevronIcon size={22} />
                   </>
