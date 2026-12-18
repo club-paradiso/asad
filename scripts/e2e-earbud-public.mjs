@@ -40,10 +40,11 @@ for (const engine of [chromium, webkit]) {
     const hold = new Promise((resolve) => { release = resolve; });
     await page.route("**/api/earbud/translate", async route => {
       const body = route.request().postDataJSON();
+      if (body.prepare) return route.fulfill({ json: { ready: true } });
       sent.push(body);
       if (body.text === "Wait for me.") await hold;
       const translation = body.text === "Lost 25." ? "분실했어요." : body.target === "en-US" ? "Where is the station?" : "기차가 곧 와요.";
-      await route.fulfill({ json: { translation } }).catch(() => {});
+      await route.fulfill({ json: { translation, via: "ASAD" } }).catch(() => {});
     });
     const click = name => page.getByRole("button", { name, exact: true }).click();
     await page.goto(base + "/listen");

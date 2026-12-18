@@ -3,17 +3,23 @@
 On the public Vercel deployment, the existing free-only OpenRouter policy enables a separate short-conversation interface. Check `/api/earbud/status` → `publicTranslation.available` for configuration. This flag does not guarantee provider uptime or quota. The older private Gemini, Index and ensemble flags below remain independent.
 
 - Pair the earphones in system settings. Pick a source and Korean or English output. Test the voice and confirm where it played. Choose captions if there is no usable voice.
-- Obtain permission from the speaker. Browser speech recognition may transmit microphone audio to the browser vendor. Without an ASAD pack, ASAD matches fixed phrases, uses an installed browser translator when available (a 2 second limit applies to the support check), then sends a single utterance to OpenRouter and its upstream with data collection denied. A device voice may use system services. No session transcript is saved. Avoid personal, sensitive and official case data.
+- Obtain permission from the speaker. Browser speech recognition may transmit microphone audio to the browser vendor. Without a pack, ASAD matches fixed phrases, then tries an installed browser translator (two-second support check). English ↔ Korean uses ASAD server inference if needed. Other language pairs may send a single utterance to OpenRouter and its upstream with data collection denied and are subject to the provider’s free quota. A device voice may use system services. No session transcript is saved. Avoid personal, sensitive and official case data.
 - Only final speech results are submitted automatically. If the browser never finalizes an utterance, switch to typing and check the draft. Stopping or hiding the page ends capture and clears results. Active devices, voice languages, routing and simultaneous input/output require actual hardware verification.
 - The server enforces session, origin, body, rate and language checks. No paid recovery provider is enabled. A quota or failure is displayed instead of reading the original aloud. Numbers and negations still require human review.
 
-### Device translation packs
+### No-install English ↔ Korean
 
-On supported browsers, select **기기 번역팩 설치** before starting. Each direction is optional. Wi-Fi and sufficient available memory are recommended. First-use estimates include the shared ASAD runtime. Files come directly from Hugging Face at fixed revisions. Only complete, size- and SHA-256-verified assets are published to browser storage. A sample translation checks the vocabulary before the pack is enabled. Cancel or retry an interrupted download. The browser may evict unused data.
+The sound check can warm the selected server model without sending a transcript. The first request per server instance fetches the immutable OPUS-MT files from Hugging Face, checks SHA-256 and size, and loads the local CPU graph. Only model files are requested from the registry. The server removes temporary files after loading and shares the model across requests. Incoming utterances and translations are never cached by this path. Model or validation failures never forward a turn to OpenRouter. The public configuration guard, session checks, request limits and hosting resource limits remain in force. The first sentence may take longer on a cold instance.
+
+Test with a fresh profile, no browser Translator and no installed pack. Select the default pair and verify that a novel sentence reports **ASAD 서버 번역**, then change direction and repeat. Check there are no model downloads in the browser. Run the local synthetic tests below without real cloud keys.
+
+### Optional device translation packs
+
+On supported browsers, open **기기에서만 번역하기 (선택)** and select **기기 번역팩 설치** before starting. Each direction is optional. Wi-Fi and sufficient available memory are recommended. First-use estimates include the shared ASAD runtime. Files come directly from Hugging Face at fixed revisions. Only complete, size- and SHA-256-verified assets are published to browser storage. A sample translation checks the vocabulary before the pack is enabled. Cancel or retry an interrupted download. The browser may evict unused data.
 
 | Direction | First use | Model |
 | --- | --- | --- |
-| English to Korean | ~312 MB | [bjkang12104/opus-mt-en-ko](https://huggingface.co/bjkang12104/opus-mt-en-ko/tree/490ec7f05f217827b0eea2678104f4b0f19d1139) with separate English source.spm and Korean decoder vocabulary |
+| English to Korean | ~313 MB | [bjkang12104/opus-mt-en-ko](https://huggingface.co/bjkang12104/opus-mt-en-ko/tree/490ec7f05f217827b0eea2678104f4b0f19d1139) with separate English source.spm and Korean decoder vocabulary |
 | Korean to English | ~151 MB | [Xenova/opus-mt-ko-en](https://huggingface.co/Xenova/opus-mt-ko-en/tree/d9fa1ac6008242100fecb4fff9b0a5917a1be81f) shared with Live |
 
 Once **기기 번역팩 사용 중** appears, fixed phrases and device inference are the only translation paths. A failure never forwards that turn to a server. Browser dictation, voice playback, page loading and runtime assets may still require connectivity. Deleting the selected pack also removes that direction from shared browser storage. Do not rely on machine translations for consequential decisions.

@@ -5,6 +5,8 @@ import { POST } from "./route";
 
 const guard = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/guard", () => ({ guardInferenceRoute: guard }));
+const local = vi.hoisted(() => ({ prepareServerTranslation: vi.fn(), serverTranslation: vi.fn() }));
+vi.mock("@/features/earbud/server-mt", () => local);
 const upstream = vi.fn();
 const text = "Please come to room 12.";
 const request = () => new Request("https://example.org/api/earbud/translate", { method: "POST" });
@@ -22,7 +24,7 @@ describe("public earbud translation", () => {
     vi.stubEnv("OPENROUTER_API_KEY", "unit-test-fake-key");
     vi.stubGlobal("fetch", upstream);
     __resetEnvCache();
-    guard.mockResolvedValue({ ok: true, body: { source: "en-US", target: "ko-KR", text } });
+    guard.mockResolvedValue({ ok: true, body: { source: "fr-FR", target: "ko-KR", text } });
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -68,5 +70,39 @@ describe("public earbud translation", () => {
     upstream.mockResolvedValueOnce(new Response("Rate limit", { status: 429 }));
     expect((await POST(request())).status).toBe(429);
     expect(upstream).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["en-US", "ko-KR", text, "12번 방으로 오세요."],
+    ["ko-KR", "en-US", "12번 방으로 오세요.", text],
+  ])("translates %s locally on the server without an upstream quota", async (source, target, text, translation) => {
+    guard.mockResolvedValueOnce({ ok: true, body: { source, target, text } });
+    local.serverTranslation.mockResolvedValueOnce(translation);
+    const response = await POST(request());
+    expect(await response.json()).toEqual({ translation, via: "ASAD" });
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(local.serverTranslation).toHaveBeenCalledWith(source, target, text, expect.anything());
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("prepares only an allowed pair, without accepting a transcript", async () => {
+    const body = { source: "en-US", target: "ko-KR", prepare: true };
+    guard.mockResolvedValueOnce({ ok: true, body });
+    expect(await (await POST(request())).json()).toEqual({ ready: true });
+    guard.mockResolvedValueOnce({ ok: true, body: { ...body, text } });
+    expect((await POST(request())).status).toBe(400);
+    guard.mockResolvedValueOnce({ ok: true, body: { ...body, source: "fr-FR" } });
+    expect((await POST(request())).status).toBe(400);
+    expect(local.prepareServerTranslation).toHaveBeenCalledExactlyOnceWith(body.source, body.target);
+    expect(local.serverTranslation).not.toHaveBeenCalled();
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("does not leak speech to OpenRouter on a local model fault or lost number", async () => {
+    guard.mockResolvedValue({ ok: true, body: { source: "en-US", target: "ko-KR", text } });
+    local.serverTranslation.mockRejectedValueOnce(Error("offline")).mockResolvedValueOnce("방으로 오세요.");
+    expect((await POST(request())).status).toBe(503);
+    expect((await POST(request())).status).toBe(422);
+    expect(upstream).not.toHaveBeenCalled();
   });
 });

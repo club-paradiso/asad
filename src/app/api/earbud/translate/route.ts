@@ -2,17 +2,19 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { guardInferenceRoute } from "@/lib/guard";
 import { publicEarbudProvider } from "@/features/earbud/public-provider";
-import { earbudPairProblem, earbudTargetName } from "@/features/earbud/language-pairs";
+import { earbudPairProblem, earbudTargetName, usesAsadTranslation } from "@/features/earbud/language-pairs";
 import { validTranslation } from "@/features/earbud/validated";
 import { LlmError } from "@/providers/llm/errors";
 
 export const runtime = "nodejs";
+export const maxDuration = 45;
 
 const input = z.object({
   source: z.string().max(24),
   target: z.string().max(24),
   text: z.string().trim().min(1).max(500),
 }).strict();
+const prepare = input.omit({ text: true }).extend({ prepare: z.literal(true) });
 const output = z.object({ translation: z.string().trim().max(800) }).strict();
 const respond = (body: object, status = 200) => NextResponse.json(body, {
   status, headers: { "Cache-Control": "private, no-store" },
@@ -27,13 +29,33 @@ export async function POST(request: Request) {
     ],
   });
   if (!guard.ok) return guard.response;
-  const parsed = input.safeParse(guard.body);
+  const parsed = z.union([input, prepare]).safeParse(guard.body);
   if (!parsed.success || earbudPairProblem(parsed.data.source, parsed.data.target)) {
     return respond({ error: "invalid_input" }, 400);
   }
   const provider = publicEarbudProvider();
   if (!provider) return respond({ error: "unavailable" }, 503);
-  const { text, source, target } = parsed.data;
+  const { source, target } = parsed.data;
+  if (usesAsadTranslation(source, target)) {
+    try {
+      const { prepareServerTranslation, serverTranslation } = await import("@/features/earbud/server-mt");
+      if ("prepare" in parsed.data) {
+        await prepareServerTranslation(source, target);
+        return respond({ ready: true });
+      }
+      const { text } = parsed.data;
+      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(38000)]);
+      const translation = await serverTranslation(source, target, text, signal);
+      if (signal.aborted) return respond({ error: "unavailable" }, 503);
+      if (!validTranslation(text, translation, source, target)) return respond({ error: "withheld" }, 422);
+      return respond({ translation, via: "ASAD" });
+    } catch {
+      // A local failure must never disclose the utterance to another service.
+      return respond({ error: "unavailable" }, 503);
+    }
+  }
+  if ("prepare" in parsed.data) return respond({ error: "invalid_input" }, 400);
+  const { text } = parsed.data;
   try {
     const result = await provider.complete({
       system: [

@@ -8,8 +8,8 @@ import { LIVE_SOURCE_LANGUAGES, findLanguage } from "@/lib/languages";
 import { WebSpeechProvider } from "@/providers/stt/webspeech";
 import { sttLanguageSupport } from "@/providers/stt/capability";
 import { setAudioSessionMode } from "./audio-routing";
-import { ListenSession, type ListenResult, type ListenCallbacks } from "./listen-session";
-import { earbudPairProblem, type EarbudOutputLanguage } from "./language-pairs";
+import { ListenSession, warmServer, type ListenResult, type ListenCallbacks } from "./listen-session";
+import { earbudPairProblem, usesAsadTranslation, type EarbudOutputLanguage } from "./language-pairs";
 import { useTranslationPack } from "./useTranslationPack";
 import { useSpeechPlayback } from "./useSpeechPlayback";
 
@@ -37,6 +37,7 @@ export function PublicListener() {
   const typing = typed || !canListen;
   const voice = audio.supported && audio.enabled;
   const { pack, state, busy, translate } = useTranslationPack(source, target);
+  const direct = usesAsadTranslation(source, target);
   const canStart = !busy && !earbudPairProblem(source, target) && (!voice || (tested && heard && audio.voiceTest !== "failed"));
 
   const release = useCallback(() => {
@@ -102,7 +103,7 @@ export function PublicListener() {
       <main className="mx-auto grid max-w-xl gap-4 px-4 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] break-keep">
         <h1 className="text-3xl font-bold">{active ? findLanguage(source)?.ko + " → " + findLanguage(target)?.ko : "이어폰 통역"}</h1>
         {!active ? <>
-          <p className="text-[var(--fg-muted)]">이어폰을 연결하고 짧게 말해 보세요. 번역을 자막과 음성으로 전해요.</p>
+          <p className="text-[var(--fg-muted)]">이어폰을 연결하고 한 문장씩 말해 보세요. 한영 통역은 설치 없이 바로 쓸 수 있어요.</p>
           <div className="grid gap-4 rounded-lg border border-[var(--line)] bg-white p-4">
             <div className="grid grid-cols-2 gap-3">
               <label className="min-w-0 text-sm font-semibold">말하는 언어
@@ -143,10 +144,13 @@ export function PublicListener() {
                 }}>삭제</button>
               </div> : state === "available" || state === "failed" ? <>
                 {state === "failed" && <p role="alert">번역팩을 열지 못했어요. 저장 공간과 연결을 확인하고 다시 시도해 주세요.</p>}
-                <button className={button} onClick={() => void pack.prepare(true)}>
-                  {state === "failed" ? "설치 다시 시도" : "기기 번역팩 설치"} · 약 {pack.megabytes}MB
-                </button>
-                <p className="text-[var(--fg-muted)]">설치하면 무료 한도 없이 번역해요. Wi-Fi 권장</p>
+                <details open={state === "failed"}>
+                  <summary className="cursor-pointer py-3 text-[var(--fg-muted)] underline">기기에서만 번역하기 (선택)</summary>
+                  <p className="mb-2">번역할 문장을 ASAD에 보내지 않으려면 설치하세요. Wi-Fi를 권장해요.</p>
+                  <button className={button} onClick={() => void pack.prepare(true)}>
+                    {state === "failed" ? "설치 다시 시도" : "기기 번역팩 설치"} · 약 {pack.megabytes}MB
+                  </button>
+                </details>
                 {state === "failed" && <button className="min-h-11 underline" onClick={pack.cancel}>번역팩 없이 계속</button>}
               </> : <div className="flex min-h-12 items-center justify-between">
                 <span role="status">{typeof state === "number" ? "번역팩 받는 중 " + state + "%" :
@@ -159,6 +163,7 @@ export function PublicListener() {
                 setHeard(false);
                 setTested(true);
                 audio.testVoice();
+                if (!tested && !translate && !busy) warmServer(source, target);
               }}>{tested ? "테스트 음성 다시 듣기" : "이어폰 소리 확인"}</button>
               {tested && audio.voiceTest !== "failed" && <label className="flex min-h-11 items-center gap-2 text-sm">
                 <input type="checkbox" checked={heard} className="size-5" onChange={(e) => setHeard(e.target.checked)} />
@@ -169,7 +174,8 @@ export function PublicListener() {
             {!audio.supported && <p>이 기기는 음성 출력을 지원하지 않아 자막만 표시해요.</p>}
             <p className="text-sm leading-relaxed text-[var(--fg-muted)]">
               {!typing && "브라우저 제공사에 음성이 전송될 수 있어요. "}
-              {translate ? "번역은 이 기기에서만 처리해요. " :
+              {translate ? "번역은 이 기기에서만 처리해요. " : direct ?
+                "기기에서 번역할 수 없으면 문장을 ASAD 서버에서 번역해요. " :
                 "기기 내 번역이 안 되거나 지원 확인이 2초를 넘기면 문장을 OpenRouter와 연결된 모델로 보내요. "}
               상대방의 동의를 받고 개인정보는 말하거나 입력하지 마세요.
             </p>
@@ -181,7 +187,7 @@ export function PublicListener() {
             stop();
             audio.setPlayback(!audio.enabled);
           }}>{voice ? "소리가 안 들려요 · 자막만 사용" : "이어폰 음성 켜기"}</button>}
-          <p className="text-sm text-[var(--fg-muted)]">화면을 열어 두세요. 다른 앱으로 이동하면 통역이 종료돼요.{!translate && " 서버 번역은 무료 한도에 따라 중단될 수 있어요."}</p>
+          <p className="text-sm text-[var(--fg-muted)]">화면을 열어 두세요. 다른 앱으로 이동하면 통역이 종료돼요.{!translate && !direct && " 이 언어는 무료 서버 한도에 따라 통역이 중단될 수 있어요."}</p>
         </> : <>
           <div className="flex items-center justify-between">
             <p role="status">{audio.status === "speaking" ? "번역 읽는 중" : status}</p>
@@ -203,7 +209,7 @@ export function PublicListener() {
           }}>
             <textarea className="min-h-24 rounded-md border bg-white p-3 text-base" aria-label="번역할 문장" placeholder="번역할 문장" dir="auto"
               value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} />
-            <button className={primary} disabled={!draft.trim() || status === "번역 중"}>번역하기</button>
+            <button className={primary} disabled={!draft.trim() || status === "번역 중" || status === "첫 번역 준비 중…"}>번역하기</button>
           </form>}
           {!typing && <button className={button} onClick={() => {
             // Some browsers leave an utterance in the interim state. Let the
@@ -220,10 +226,6 @@ export function PublicListener() {
           <p className="text-sm text-[var(--fg-muted)]">이름·숫자·부정 표현은 원문과 대조하세요. 통역 종료 시 화면의 대화를 지워요.</p>
         </>}
         {warning && <p role="alert" className="text-[var(--danger)]">{warning}</p>}
-        {active && pack && !translate && warning.includes("무료 번역 한도") && state === "available" &&
-          <button className={button} onClick={() => { stop(); void pack.prepare(true); }}>
-            통역 종료 후 기기 번역팩 설치 · 약 {pack.megabytes}MB
-          </button>}
         {active && audio.notice && <p role="alert">{audio.notice}</p>}
         <Link href="/#express" className="min-h-11 text-center font-semibold text-[var(--accent)]">준비된 질문과 답 보기</Link>
       </main>
