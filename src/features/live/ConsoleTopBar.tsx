@@ -20,6 +20,7 @@
  * Interactive controls still keep a 44px touch target; shaving eight pixels off
  * a button is not worth missed taps in the middle of a sentence.
  */
+import { Mark } from "@/components/brand/Mark";
 import { AirmailBand } from "@/components/brand/AirmailBand";
 import type { ConnectionState, ContextMode, SubsystemHealth } from "@/types";
 import { Button, StatusDot } from "@/components/ui/primitives";
@@ -302,6 +303,7 @@ export function ConsoleTopBar({
 
   return (
     <header className="relative flex h-11 shrink-0 items-center gap-2 border-b border-[var(--line)] bg-[var(--bg-raised)] pl-3 pr-1 text-[0.7rem] sm:pl-4 tall:h-12 tall:text-[0.75rem]">
+      <Mark className="hidden shrink-0 lg:block" />
       {/* One live region, announced only when the reading changes. A partial
           transcript must never reach a screen reader token by token, so nothing
           that updates continuously lives in here. */}

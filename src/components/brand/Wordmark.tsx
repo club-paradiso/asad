@@ -19,8 +19,8 @@ export function Wordmark({
   if (variant === "compact") {
     return (
       <span className={cn("inline-flex items-center gap-2", className)} title={BRAND.name}>
-        <Mark size={22} />
-        <span className="brand-wordmark whitespace-nowrap text-[1.0625rem]">{BRAND.wordmark}</span>
+        <Mark size={32} />
+        <span className="brand-wordmark whitespace-nowrap text-[1.38rem]">{BRAND.wordmark}</span>
       </span>
     );
   }

@@ -1,4 +1,4 @@
-const CACHE = "tong-yuck-shell-v4";
+const CACHE = "tong-yuck-shell-v5";
 const OFFLINE = "asad-offline-shell-v2";
 const READY = "/offline-v2/shell-ready";
 const SHELL = ["/", "/live", "/prep", "/sessions", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];

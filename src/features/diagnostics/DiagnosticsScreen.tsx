@@ -8,6 +8,7 @@
  * service they need three words of status, not forty metrics. Everything
  * detailed lives here instead.
  */
+import { Mark } from "@/components/brand/Mark";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Button, Label, StatusDot } from "@/components/ui/primitives";
@@ -344,7 +345,7 @@ export function DiagnosticsScreen() {
     <div className="mx-auto flex min-h-[100dvh] w-full max-w-3xl flex-col gap-5 px-5 py-8">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Diagnostics</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight"><Mark className="shrink-0" />Diagnostics</h1>
           <p className="mt-1 text-sm text-[var(--fg-muted)]">
             Deployment configuration and live health. No secrets are shown here or sent to the
             browser.

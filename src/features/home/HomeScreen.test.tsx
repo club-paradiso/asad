@@ -22,8 +22,12 @@ describe("HomeScreen", () => {
 
   it("keeps the pigeon joke on the launcher and out of the phrase", () => {
     render(<HomeScreen />);
-    fireEvent.click(screen.getByRole("button", { name: /구 대리/ }));
-    expect(screen.getByText("Coo coo.")).toBeTruthy();
+    const bird = screen.getByRole("button", { name: /구 대리/ });
+    expect(bird.textContent).toContain("구 대리 출근.");
+    for (const line of ["Coo coo.", "ポッポ。", "퇴근 좀.", "아직도요?", "노조 부른다.", "구구.", "구 대리 출근."]) {
+      fireEvent.click(bird);
+      expect(bird.textContent).toContain(line);
+    }
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -31,6 +35,7 @@ describe("HomeScreen", () => {
     history.replaceState(null, "", "/#express");
     render(<HomeScreen />);
     expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.getByText(/목 아끼세구/)).toBeTruthy();
     const language = screen.getByRole("combobox", { name: "상대방 언어" });
     expect(within(language).getAllByRole("option")).toHaveLength(17);
     expect(within(language).queryByText(/크메르어/)).toBeNull();
@@ -45,6 +50,7 @@ describe("HomeScreen", () => {
     try {
       fireEvent.click(open);
       const inside = within(dialog);
+      expect(inside.queryByText(/목 아끼세구/)).toBeNull();
       expect(inside.getByText("잠시만 기다려 주세요.")).toBeTruthy();
       const no = inside.getByRole("button", { name: "لا." });
       const surface = no.closest("[dir]")!;

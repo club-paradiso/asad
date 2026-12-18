@@ -4,3 +4,29 @@
 [data-surface="launcher"] a[href="/diagnostics"] {
   display: none;
 }
+
+/* Printed ink and paper stay on the setup screens. Never style a transcript
+   or permission prompt via a generic heading or button selector. */
+[data-surface="launcher"] .gu-panel,
+[data-surface="launcher"] .gu-list > li {
+  border: 2px solid var(--fg);
+  border-radius: var(--radius-panel);
+  box-shadow: 3px 4px var(--fg);
+}
+[data-surface="launcher"] .gu-panel select,
+[data-surface="launcher"] .gu-panel input[type="text"] {
+  border-radius: var(--radius-field);
+  border-color: #8792aa;
+}
+[data-surface="launcher"] .gu-action {
+  border-radius: 10px;
+  border: 2px solid var(--fg);
+  font-weight: 780;
+}
+[data-surface="launcher"] .gu-action:enabled {
+  box-shadow: 2px 3px var(--fg);
+}
+[data-surface="launcher"] .gu-action:enabled:active {
+  box-shadow: none;
+}
+.gu-bar { color: var(--accent); border-bottom: 2px solid var(--fg); }

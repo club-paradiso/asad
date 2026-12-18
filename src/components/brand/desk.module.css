@@ -1,0 +1,27 @@
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--fg);
+}
+.title > svg { width: clamp(76px, 25vw, 124px); flex: none; }
+.title h1 { font-weight: 880; font-size: clamp(1.55rem, 7.4vw, 2.25rem); line-height: 1.18; letter-spacing: -.045em; word-break: keep-all; }
+.title .quip {
+  width: fit-content;
+  background: #ffdc54;
+  border: 1.5px solid var(--fg);
+  border-radius: 12px 12px 2px 12px;
+  padding: 2px 9px;
+  color: var(--fg);
+  font-size: .8125rem;
+  font-weight: 760;
+  line-height: 1.4;
+  margin: 0 0 6px;
+  word-break: keep-all;
+}
+@media (max-height: 690px) {
+  .title > svg { width: 70px; }
+  .title .quip { margin-bottom: 3px; font-size: .75rem; }
+  .title h1 { font-size: 1.45rem; }
+}

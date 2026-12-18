@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import { ModeArt } from "./ModeArt";
 import { Pigeon } from "./Pigeon";
 import { PhraseDesk } from "./PhraseDesk";
 import { ChevronIcon } from "@/components/ui/icons";
@@ -9,9 +10,9 @@ import { Wordmark } from "@/components/brand/Wordmark";
 import styles from "./home.module.css";
 
 const modes = [
-  { href: "/counter", title: "QR로 대화하기", hint: "각자 휴대폰으로 자유롭게 말하거나 입력해요." },
-  { href: "#express", title: "한 화면으로 대화하기", hint: "기기 한 대로 준비된 질문과 답을 골라요." },
-  { href: "/live", title: "발표 통역하기", hint: "통역사가 원문과 번역 제안을 보며 직접 말해요." },
+  { href: "/counter", title: "QR로 대화하기", hint: "각자 휴대폰으로 말하거나 입력해요." },
+  { href: "#express", title: "한 화면으로 대화하기", hint: "한 기기에서 질문과 답을 골라요." },
+  { href: "/live", title: "발표 통역하기", hint: "원문과 번역을 보며 직접 통역해요." },
 ];
 
 const tools = [
@@ -34,7 +35,12 @@ export function HomeScreen() {
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <a href="#modes" aria-label="ASAD 홈"><Wordmark variant="compact" /></a>
-          {express ? <a href="#modes">다른 방식 선택</a> : <Link href="/listen">이어폰 통역 ↗</Link>}
+          {express ? <a href="#modes">다른 방식 선택</a> : <Link href="/listen" className={styles.listen}>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+              <path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="2" y="12" width="6" height="9" rx="2"/><rect x="16" y="12" width="6" height="9" rx="2"/>
+            </svg>
+            이어폰 통역 ↗
+          </Link>}
         </div>
       </header>
       <main className={styles.main} id="main-content">
@@ -51,6 +57,7 @@ export function HomeScreen() {
               {modes.map(({ href, title, hint }) => {
                 const content = (
                   <>
+                    <ModeArt href={href} />
                     <span><strong>{title}</strong><span>{hint}</span></span>
                     <ChevronIcon size={22} />
                   </>

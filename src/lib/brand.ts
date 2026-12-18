@@ -2,7 +2,7 @@
  * Brand constants.
  *
  * The service is called ASAD, short for 아무튼서로알아들었으면된거아닌가요.
- * The launcher can joke about the name. Working screens treat a
+ * Gu jokes while people choose a mode. Working screens treat a
  * message crossing a language border like international airmail, labelled in
  * both languages, with the risky contents declared for a person to check.
  *
@@ -25,7 +25,7 @@ export const BRAND = {
   descriptor: "AI 통역 보조",
   englishDescriptor: "AI-assisted interpretation",
   description:
-    "창구에서는 방문객과 QR로 대화하고, 설교·강연에서는 통역사를 돕는 AI 통역 보조. 이름·숫자·날짜·금액은 따로 표시해 사람이 확인합니다.",
+    "말 배달은 구 대리에게. 이어폰 통역, QR 대화, 한 화면 대화와 발표 통역을 한곳에서 시작하세요.",
   liveDescription:
     "설교·강연·회의에서 사람이 직접 통역할 때, 원문 흐름과 표현 제안을 화면에 보여주는 실시간 통역 보조.",
   /**
@@ -33,7 +33,7 @@ export const BRAND = {
    * manifest, a store listing, an embed host's `primaryColor`. Airmail blue,
    * the same value as the action colour on light surfaces.
    */
-  primaryColor: "#1d44a6",
+  primaryColor: "#214de2",
 } as const;
 
 export const BRAND_TITLE = `${BRAND.shortName} · ${BRAND.descriptor}`;

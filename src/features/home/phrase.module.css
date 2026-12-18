@@ -6,22 +6,12 @@
   background: white;
   scroll-margin-top: 16px;
 }
-.heading, .controls {
+.controls {
   display: flex;
   justify-content: space-between;
   gap: 8px;
   align-items: baseline;
   color: var(--accent);
-}
-.heading h1 {
-  font-size: 1.5rem;
-  font-weight: 830;
-  letter-spacing: -.035em;
-}
-.heading span {
-
-  font-weight: 780;
-  font-size: .875rem;
 }
 .hint {
   word-break: keep-all;
@@ -147,4 +137,10 @@
   .staff p { display: none; }
   .answers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .answers button:last-child:nth-child(odd) { grid-column: auto; }
+}
+
+@media (max-height: 690px) {
+  .desk { padding: 12px; }
+  .desk label { margin-top: 8px; }
+  .preview { margin: 9px 0; padding-top: 8px; }
 }
