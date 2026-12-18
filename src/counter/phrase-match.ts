@@ -1,3 +1,4 @@
+import { travel } from "./travel";
 import { QUICK_PHRASES } from "./quick-phrases";
 
 const everyday = [
@@ -21,6 +22,7 @@ const everyday = [
 
 const entries: Record<string, string>[] = [
   ...everyday.map(([ko, en]) => ({ "ko-KR": ko, "en-US": en })),
+  ...travel.map(([, , ko, en]) => ({ "ko-KR": ko, "en-US": en })),
   ...QUICK_PHRASES.map(({ text }) => text),
 ];
 

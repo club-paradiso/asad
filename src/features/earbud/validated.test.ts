@@ -30,7 +30,7 @@ describe("spoken and offline translations", () => {
   it("can present every ready-made sentence in both directions", () => {
     for (const [source, target] of [["en-US", "ko-KR"], ["ko-KR", "en-US"]]) {
       const examples = preparedExamples(source, target);
-      expect(new Set(examples).size).toBe(30);
+      expect(new Set(examples).size).toBe(70);
       for (const text of examples) {
         const answer = knownPhrase(text, source, target)!;
         expect(knownPhrase(answer, target, source)).toBe(text);

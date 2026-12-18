@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { ModeArt } from "./ModeArt";
 import { Pigeon } from "./Pigeon";
+import { TravelDesk } from "./TravelDesk";
 import { PhraseDesk } from "./PhraseDesk";
 import { ChevronIcon } from "@/components/ui/icons";
 import { LauncherBar } from "@/components/brand/LauncherBar";
@@ -34,12 +35,13 @@ function subscribe(listener: () => void) {
 export function HomeScreen() {
   const online = useOnline();
   const reading = useReadingSize();
-  const express = useSyncExternalStore(subscribe, () => location.hash === "#express", () => false);
+  const hash = useSyncExternalStore(subscribe, () => location.hash, () => "");
+  const express = hash === "#express" || hash === "#travel";
   return (
     <div lang="ko" data-surface="launcher" data-large-text={reading.large} className={styles.page} data-home={!express}>
       <LauncherBar reading={reading.control} home express={express} />
       <main className={styles.main} id="main-content">
-        {express ? <PhraseDesk /> : (
+        {hash === "#travel" ? <TravelDesk /> : express ? <PhraseDesk /> : (
           <>
             <div className={styles.intro}>
               <h1 className={styles.title}>
@@ -48,21 +50,24 @@ export function HomeScreen() {
               </h1>
               <Pigeon />
             </div>
-            <nav id="modes" aria-label="통역 방식" className={styles.doors} data-offline={!online}>
-              {!online && <p role="status" className="font-semibold">오프라인 · QR 대화는 인터넷이 필요해요.</p>}
-              {(online ? modes : offlineModes).map(({ href, title, hint }) => {
-                const content = (
-                  <>
-                    <ModeArt href={href} textOnly={!online && href === "/listen"} />
-                    <span><strong>{title}</strong><span>{hint}</span></span>
-                    <ChevronIcon size={22} />
-                  </>
-                );
-                return !online || href.startsWith("#")
-                  ? <a href={href} key={href}>{content}</a>
-                  : <Link href={href} key={href}>{content}</Link>;
-              })}
-            </nav>
+            <div className="self-center">
+              <nav id="modes" aria-label="통역 방식" className={styles.doors} data-offline={!online}>
+                {!online && <p role="status" className="font-semibold">오프라인 · QR 대화는 인터넷이 필요해요.</p>}
+                {(online ? modes : offlineModes).map(({ href, title, hint }) => {
+                  const content = (
+                    <>
+                      <ModeArt href={href} textOnly={!online && href === "/listen"} />
+                      <span><strong>{title}</strong><span>{hint}</span></span>
+                      <ChevronIcon size={22} />
+                    </>
+                  );
+                  return !online || href.startsWith("#")
+                    ? <a href={href} key={href}>{content}</a>
+                    : <Link href={href} key={href}>{content}</Link>;
+                })}
+              </nav>
+              <a className={styles.travel} href="#travel">✈ 여행 회화 · 인터넷 없이 40문장</a>
+            </div>
           </>
         )}
       </main>

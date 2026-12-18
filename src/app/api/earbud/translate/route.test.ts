@@ -32,6 +32,19 @@ describe("public earbud translation", () => {
     __resetEnvCache();
   });
 
+  it("accepts a known situation but rejects any free-form context", async () => {
+    const input = { source: "fr-FR", target: "ko-KR", text };
+    guard.mockResolvedValueOnce({ ok: true, body: { ...input, scene: "business" } });
+    reply("12번 방으로 오세요.");
+    expect((await POST(request())).status).toBe(200);
+    expect(JSON.parse(upstream.mock.calls[0][1].body).messages[0].content).toContain("setting: business");
+    for (const extra of [{ scene: "misc" }, { history: "old message" }]) {
+      guard.mockResolvedValueOnce({ ok: true, body: { ...input, ...extra } });
+      expect((await POST(request())).status).toBe(400);
+    }
+    expect(upstream).toHaveBeenCalledOnce();
+  });
+
   it("routes a single utterance to free models only, separately from private probes", async () => {
     const status = await (await GET()).json();
     expect(status.publicTranslation.available).toBe(true);

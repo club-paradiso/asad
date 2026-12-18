@@ -6,7 +6,7 @@ import { useOnline } from "@/hooks/useOnline";
 
 // The service worker saves the home document, not Next router payloads.
 export function HomeLink(props: {
-  href: "/" | "/#express";
+  href: "/" | "/#express" | "/#travel";
   className?: string;
   target?: "_blank";
   rel?: "noopener";
