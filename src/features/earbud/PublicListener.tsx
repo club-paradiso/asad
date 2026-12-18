@@ -96,7 +96,7 @@ export function PublicListener() {
   return (
     <div lang="ko" data-surface="launcher" className="min-h-dvh">
       <header className="bg-[var(--accent)] text-white pt-[env(safe-area-inset-top)]">
-        <Link href="/" className="mx-auto flex min-h-14 max-w-xl items-center justify-between px-4 text-sm font-semibold">
+        <Link href="/" prefetch={false} className="mx-auto flex min-h-14 max-w-xl items-center justify-between px-4 text-sm font-semibold">
           <Wordmark variant="compact" /> 홈으로
         </Link>
       </header>

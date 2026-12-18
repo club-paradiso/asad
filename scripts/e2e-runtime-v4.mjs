@@ -4,7 +4,7 @@ import { chromiumLaunchOptions } from "./browser.mjs";
 
 const base = process.argv[2] ?? "http://localhost:3000";
 const runtime = "/offline-v2/";
-const assets = ["inference.js", "transformers.min.js", "ort-wasm-simd-threaded.jsep.mjs",
+const assets = ["inference.js", "source-vocab.mjs", "transformers.min.js", "ort-wasm-simd-threaded.jsep.mjs",
   "ort-wasm-simd-threaded.jsep.wasm", "ko-check.wav"].map(x => runtime + x);
 for (const [name, engine] of [["Chromium", chromium], ["WebKit", webkit]]) {
   const browser = await engine.launch(name === "Chromium" ? chromiumLaunchOptions() : {});
@@ -33,6 +33,8 @@ for (const [name, engine] of [["Chromium", chromium], ["WebKit", webkit]]) {
     }
     await context.setOffline(true);
     await page.reload({ waitUntil: "domcontentloaded" });
+    const vocabulary = await page.evaluate(async path => typeof (await import(path)).sourceVocab, runtime + "source-vocab.mjs");
+    assert.equal(vocabulary, "function", name + ": English vocabulary parser unavailable offline");
     const probe = await page.evaluate(url => new Promise((resolve, reject) => {
       const worker = new Worker(url, { type: "module" });
       const timer = setTimeout(() => { worker.terminate(); reject(Error("Worker probe timed out")); }, 45000);
