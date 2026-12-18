@@ -190,6 +190,11 @@ export class WebSpeechProvider extends BaseSpeechProvider {
       };
 
       recognition.onresult = (event) => {
+        // A browser can retract trailing interim results and reuse their
+        // indices for unrelated speech, including the first real sentence.
+        for (const index of checkingIndices) {
+          if (index >= event.results.length) checkingIndices.delete(index);
+        }
         const interim: string[] = [];
         for (let i = 0; i < event.results.length; i += 1) {
           const result = event.results[i];
@@ -197,7 +202,7 @@ export class WebSpeechProvider extends BaseSpeechProvider {
           // FINAL result below it was settled earlier and has already been
           // emitted — the old code computed it anyway and then discarded it.
           //
-          // The list only ever grows within a recognition session, so that made
+          // The list of settled results grows within a session, so that made
           // the per-event cost proportional to how long the service had been
           // running: `alternativesFor` + `pickSpeechAlternative` score every
           // alternative character by character, on the same thread that renders
