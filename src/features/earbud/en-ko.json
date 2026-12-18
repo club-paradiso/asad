@@ -1,0 +1,41 @@
+{
+  "repo": "bjkang12104/opus-mt-en-ko",
+  "revision": "490ec7f05f217827b0eea2678104f4b0f19d1139",
+  "files": [
+    {
+      "path": "config.json",
+      "bytes": 1014,
+      "sha256": "03d0221ed994b4d3b7592476cb8cb5de27b002cce6e4697cab5c3a4a7ddc608f"
+    },
+    {
+      "path": "generation_config.json",
+      "bytes": 288,
+      "sha256": "8af5f2dc6ff1a555a22fd99d92b0b85407185a01640e4a4ea638a10fd2a976c6"
+    },
+    {
+      "path": "onnx/decoder_model_merged_quantized.onnx",
+      "bytes": 168365272,
+      "sha256": "8360c40db8ef16f1b17d3c0fb697f2b5ee12fafe3d3117ba2bc30157a924cf52"
+    },
+    {
+      "path": "onnx/encoder_model_quantized.onnx",
+      "bytes": 109777901,
+      "sha256": "baf75b5905a3f7144577b7edeb45ff46501e0bd467c2d7fc5ba2b981a001e766"
+    },
+    {
+      "path": "tokenizer.json",
+      "bytes": 2105419,
+      "sha256": "a6f573332df0b9bab56dc78ca3b46c972476d1dc39dcd3f73f9eda38838e74d0"
+    },
+    {
+      "path": "tokenizer_config.json",
+      "bytes": 847,
+      "sha256": "a7d1805d36f1dce795b69cc336ec5163bc23d0b56ab3401df1998620b4218893"
+    },
+    {
+      "path": "source.spm",
+      "bytes": 789870,
+      "sha256": "3d0591e65c49541d82f48df33d7b322c3d4ee7aa0ee8747f9a7f9355dbf22c95"
+    }
+  ]
+}

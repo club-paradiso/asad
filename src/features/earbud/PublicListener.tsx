@@ -10,6 +10,7 @@ import { sttLanguageSupport } from "@/providers/stt/capability";
 import { setAudioSessionMode } from "./audio-routing";
 import { ListenSession, type ListenResult, type ListenCallbacks } from "./listen-session";
 import { earbudPairProblem, type EarbudOutputLanguage } from "./language-pairs";
+import { useTranslationPack } from "./useTranslationPack";
 import { useSpeechPlayback } from "./useSpeechPlayback";
 
 const button = "min-h-12 rounded-md border border-[var(--line-strong)] bg-white px-3 font-semibold text-[var(--accent)]";
@@ -35,7 +36,8 @@ export function PublicListener() {
   const canListen = hasMic && sttLanguageSupport("webspeech", source) !== "unsupported";
   const typing = typed || !canListen;
   const voice = audio.supported && audio.enabled;
-  const canStart = !earbudPairProblem(source, target) && (!voice || (tested && heard && audio.voiceTest !== "failed"));
+  const { pack, state, busy, translate } = useTranslationPack(source, target);
+  const canStart = !busy && !earbudPairProblem(source, target) && (!voice || (tested && heard && audio.voiceTest !== "failed"));
 
   const release = useCallback(() => {
     session.current?.stop();
@@ -82,7 +84,7 @@ export function PublicListener() {
     setWarning("");
     setActive(true);
     setStatus(typing ? "입력 대기" : "마이크 연결 중");
-    const next = new ListenSession(source, target, callbacks());
+    const next = new ListenSession(source, target, callbacks(), translate);
     session.current = next;
     if (!typing) {
       audio.prepareMic();
@@ -133,6 +135,25 @@ export function PublicListener() {
                   onClick={() => setTyped(!!index)}>{name}</button>
               ))}
             </div> : <p className="text-sm">이 브라우저나 언어에서 음성 인식을 지원하지 않아 직접 입력으로 시작해요.</p>}
+            {pack && state !== "unsupported" && <div className="grid gap-1 text-sm">
+              {state === "ready" ? <div className="flex items-center justify-between">
+                <span role="status" className="font-bold">✓ 기기 번역팩 사용 중</span>
+                <button className="min-h-11 px-2 underline" onClick={() => {
+                  if (window.confirm("이 방향의 번역팩을 삭제할까요? ASAD의 다른 화면에서도 사용할 수 없게 돼요.")) void pack.remove();
+                }}>삭제</button>
+              </div> : state === "available" || state === "failed" ? <>
+                {state === "failed" && <p role="alert">번역팩을 열지 못했어요. 저장 공간과 연결을 확인하고 다시 시도해 주세요.</p>}
+                <button className={button} onClick={() => void pack.prepare(true)}>
+                  {state === "failed" ? "설치 다시 시도" : "기기 번역팩 설치"} · 약 {pack.megabytes}MB
+                </button>
+                <p className="text-[var(--fg-muted)]">설치하면 무료 한도 없이 번역해요. Wi-Fi 권장</p>
+                {state === "failed" && <button className="min-h-11 underline" onClick={pack.cancel}>번역팩 없이 계속</button>}
+              </> : <div className="flex min-h-12 items-center justify-between">
+                <span role="status">{typeof state === "number" ? "번역팩 받는 중 " + state + "%" :
+                  state === "loading" ? "번역 시험 중…" : "번역팩 확인 중…"}</span>
+                <button className="min-h-11 px-2 underline" onClick={pack.cancel}>취소</button>
+              </div>}
+            </div>}
             {voice && <>
               <button className={tested ? button : primary} onClick={() => {
                 setHeard(false);
@@ -147,7 +168,10 @@ export function PublicListener() {
             </>}
             {!audio.supported && <p>이 기기는 음성 출력을 지원하지 않아 자막만 표시해요.</p>}
             <p className="text-sm leading-relaxed text-[var(--fg-muted)]">
-              {!typing && "브라우저 제공사에 음성이 전송될 수 있어요. "}기기 내 번역이 안 되거나 지원 확인이 2초를 넘기면 문장을 OpenRouter와 연결된 모델로 보내요. 상대방의 동의를 받고 개인정보는 말하거나 입력하지 마세요.
+              {!typing && "브라우저 제공사에 음성이 전송될 수 있어요. "}
+              {translate ? "번역은 이 기기에서만 처리해요. " :
+                "기기 내 번역이 안 되거나 지원 확인이 2초를 넘기면 문장을 OpenRouter와 연결된 모델로 보내요. "}
+              상대방의 동의를 받고 개인정보는 말하거나 입력하지 마세요.
             </p>
             {(!voice || tested) && <button className={primary} disabled={!canStart} onClick={begin}>
               {voice ? "동의하고 통역 시작" : "동의하고 자막 시작"}
@@ -157,7 +181,7 @@ export function PublicListener() {
             stop();
             audio.setPlayback(!audio.enabled);
           }}>{voice ? "소리가 안 들려요 · 자막만 사용" : "이어폰 음성 켜기"}</button>}
-          <p className="text-sm text-[var(--fg-muted)]">화면을 열어 두세요. 다른 앱으로 이동하면 통역이 종료돼요. 무료 번역은 사용량에 따라 잠시 중단될 수 있어요.</p>
+          <p className="text-sm text-[var(--fg-muted)]">화면을 열어 두세요. 다른 앱으로 이동하면 통역이 종료돼요.{!translate && " 서버 번역은 무료 한도에 따라 중단될 수 있어요."}</p>
         </> : <>
           <div className="flex items-center justify-between">
             <p role="status">{audio.status === "speaking" ? "번역 읽는 중" : status}</p>
@@ -191,11 +215,15 @@ export function PublicListener() {
             setDraft(partial.slice(0, 500));
             setPartial("");
             setStatus("입력 대기");
-            session.current = new ListenSession(source, target, callbacks());
+            session.current = new ListenSession(source, target, callbacks(), translate);
           }}>{partial ? "마이크 끄고 인식한 문장 수정" : "마이크 끄고 직접 입력으로 전환"}</button>}
           <p className="text-sm text-[var(--fg-muted)]">이름·숫자·부정 표현은 원문과 대조하세요. 통역 종료 시 화면의 대화를 지워요.</p>
         </>}
         {warning && <p role="alert" className="text-[var(--danger)]">{warning}</p>}
+        {active && pack && !translate && warning.includes("무료 번역 한도") && state === "available" &&
+          <button className={button} onClick={() => { stop(); void pack.prepare(true); }}>
+            통역 종료 후 기기 번역팩 설치 · 약 {pack.megabytes}MB
+          </button>}
         {active && audio.notice && <p role="alert">{audio.notice}</p>}
         <Link href="/#express" className="min-h-11 text-center font-semibold text-[var(--accent)]">준비된 질문과 답 보기</Link>
       </main>
