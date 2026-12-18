@@ -1,0 +1,175 @@
+import { QUICK_PHRASES } from "@/counter/quick-phrases";
+import { findLanguage } from "@/lib/languages";
+import { guardedFetch } from "@/lib/session-client";
+import { beginBrowserTranslatorPreparation, type BrowserTranslatorSession } from "@/providers/llm/browser-translator";
+import { WebSpeechProvider } from "@/providers/stt/webspeech";
+import { validTranslation } from "./validated";
+
+export type ListenResult = { original: string; translation: string; via: string };
+export type ListenCallbacks = {
+  status: (status: string) => void;
+  partial: (text: string) => void;
+  result: (value: ListenResult) => void;
+  warning: (message: string) => void;
+  failed: (message: string) => void;
+};
+
+function phraseKey(text: string) {
+  return text.trim().toLowerCase().replace(/[.!?。？！]+$/u, "");
+}
+
+export function knownPhrase(text: string, source: string, target: string) {
+  const key = phraseKey(text);
+  return QUICK_PHRASES.find((p) => p.text[source] && phraseKey(p.text[source]) === key)?.text[target];
+}
+
+// Only use a language pack already available on this device. Never silently
+// start a large download or hold a live microphone waiting for a pack.
+async function deviceTranslator(source: string, target: string, signal: AbortSignal) {
+  const from = findLanguage(source)?.translator;
+  const to = findLanguage(target)?.translator;
+  const factory = (globalThis as typeof globalThis & {
+    Translator?: { availability(opts: { sourceLanguage: string; targetLanguage: string }): Promise<string> };
+  }).Translator;
+  if (!from || !to || !factory?.availability) return null;
+  if (await factory.availability({ sourceLanguage: from, targetLanguage: to }) !== "available" || signal.aborted) return null;
+  return beginBrowserTranslatorPreparation({ source: from, target: to, signal }).session;
+}
+
+const withheld = "번역을 확인하기 어려워 읽지 않았어요. 짧게 다시 말해 주세요.";
+const unavailable = "번역에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.";
+
+// One request at a time. Never let a slow response read over the next session.
+export class ListenSession {
+  private readonly controller = new AbortController();
+  private mic?: WebSpeechProvider;
+  private translator?: BrowserTranslatorSession;
+  private busy = false;
+  private pending?: { text: string; at: number };
+  private last = { text: "", at: 0 };
+  private cooldown = 0;
+  private startup?: ReturnType<typeof setTimeout>;
+
+  constructor(private source: string, private target: string, private ui: ListenCallbacks) {
+    const { signal } = this.controller;
+    void deviceTranslator(source, target, signal).then((session) => {
+      if (!session) return;
+      if (signal.aborted) session.destroy();
+      else this.translator = session;
+    }).catch(() => {});
+  }
+
+  start() {
+    const mic = new WebSpeechProvider({ language: this.source, finalOnly: true });
+    this.mic = mic;
+    const { signal } = this.controller;
+    const fail = () => {
+      if (signal.aborted) return;
+      this.stop();
+      this.ui.failed("마이크 권한과 네트워크를 확인해 주세요. 직접 입력으로도 들을 수 있어요.");
+    };
+    mic.onStatus((state) => {
+      if (signal.aborted) return;
+      if (state === "listening") clearTimeout(this.startup);
+      if (state === "reconnecting") {
+        clearTimeout(this.startup);
+        this.startup = setTimeout(fail, 12000);
+      }
+      this.ui.status(state === "listening" ? "듣는 중" : state === "reconnecting" ? "다시 연결 중" : "마이크 연결 중");
+    });
+    mic.onPartial((text) => { if (!signal.aborted) this.ui.partial(text); });
+    mic.onStable((text) => {
+      if (signal.aborted) return;
+      this.ui.partial("");
+      this.submit(text);
+    });
+    mic.onError(fail);
+    this.startup = setTimeout(fail, 12000);
+    // Must run inside the Start gesture, including on Safari.
+    void mic.connect().catch(fail);
+  }
+
+  stop() {
+    this.controller.abort();
+    clearTimeout(this.startup);
+    this.pending = undefined;
+    void this.mic?.disconnect().catch(() => {});
+    this.translator?.destroy();
+    this.translator = undefined;
+  }
+
+  submit(raw: string) {
+    const text = raw.trim();
+    if (!text || this.controller.signal.aborted) return;
+    if (text.length > 500) return this.ui.warning("한 번에 500자 이내로 짧게 말해 주세요.");
+    const at = Date.now();
+    if (this.mic && this.last.text === text && at - this.last.at < 1800) return;
+    this.last = { text, at };
+    if (this.busy) {
+      if (this.pending) this.ui.warning("통역이 밀려 가장 최근 문장부터 이어갈게요.");
+      this.pending = { text, at };
+      return;
+    }
+    void this.process(text, at);
+  }
+
+  private async process(original: string, at: number) {
+    const parent = this.controller.signal;
+    const turn = new AbortController();
+    const timer = setTimeout(() => turn.abort(), 12000);
+    const cancel = () => turn.abort();
+    parent.addEventListener("abort", cancel, { once: true });
+    this.busy = true;
+    this.ui.status("번역 중");
+    try {
+      const result = await this.translate(original, turn.signal);
+      if (parent.aborted) return;
+      if (typeof result === "string") return this.ui.warning(result);
+      if (turn.signal.aborted || Date.now() - at > 13000) return this.ui.warning("늦게 도착한 번역은 건너뛰었어요.");
+      if (!validTranslation(original, result.translation, this.source, this.target)) return this.ui.warning(withheld);
+      this.ui.result({ original, ...result });
+    } catch {
+      if (!parent.aborted) this.ui.warning(unavailable);
+    } finally {
+      clearTimeout(timer);
+      parent.removeEventListener("abort", cancel);
+      this.busy = false;
+      if (!parent.aborted) {
+        const next = this.pending;
+        this.pending = undefined;
+        if (next && Date.now() - next.at < 8000) void this.process(next.text, next.at);
+        else {
+          if (next) this.ui.warning("오래 기다린 문장을 건너뛰었어요. 다시 말해 주세요.");
+          this.ui.status(this.mic ? "듣는 중" : "입력 대기");
+        }
+      }
+    }
+  }
+
+  private async translate(text: string, signal: AbortSignal) {
+    const { source, target } = this;
+    const phrase = knownPhrase(text, source, target);
+    if (phrase) return { translation: phrase, via: "준비 문구" };
+    if (this.translator) {
+      try {
+        const translation = (await this.translator.translate(text, { signal })).trim();
+        if (validTranslation(text, translation, source, target)) return { translation, via: "기기 내 번역" };
+      } catch { /* The disclosed free provider remains available. */ }
+    }
+    const quota = "무료 번역 한도에 도달했어요. 준비 문구나 기기 내 번역을 이용해 주세요.";
+    if (this.cooldown > Date.now()) return quota;
+    if (signal.aborted) return unavailable;
+    const response = await guardedFetch("/api/earbud/translate", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source, target, text }), signal, cache: "no-store",
+    });
+    if (response.status === 429) {
+      this.cooldown = Date.now() + 60000;
+      return quota;
+    }
+    if (!response.ok) return response.status === 422 ? withheld : unavailable;
+    const data = await response.json();
+    if (typeof data.translation !== "string") return withheld;
+    return { translation: data.translation as string, via: "OpenRouter" };
+  }
+}

@@ -12,6 +12,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: "QR로 대화하기", url: "/counter" },
       { name: "한 화면으로 대화하기", url: "/#express" },
       { name: "발표 통역하기", url: "/live" },
+      { name: "이어폰 통역", url: "/listen" },
     ],
     display: "standalone",
     // Ink, not the console's near-black. The first screen a launched PWA

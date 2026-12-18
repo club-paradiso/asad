@@ -54,6 +54,8 @@ export interface SttProviderOptions {
    * Counter Mode uses this while Live Mode keeps the continuous default.
    */
   utterance?: boolean;
+  /** Never promote changing hypotheses to speech for automatic playback. */
+  finalOnly?: boolean;
   /** Terminology hints, where the provider supports custom vocabulary. */
   hints?: string[];
   /** Signed connection details fetched from `/api/stt/token`. */

@@ -1,3 +1,21 @@
+# Public listening at /listen
+
+On the public Vercel deployment, the existing free-only OpenRouter policy enables a separate short-conversation interface. Check `/api/earbud/status` → `publicTranslation.available` for configuration. This flag does not guarantee provider uptime or quota. The older private Gemini, Index and ensemble flags below remain independent.
+
+- Pair the earphones in system settings. Pick a source and Korean or English output. Test the voice and confirm where it played. Choose captions if there is no usable voice.
+- Obtain permission from the speaker. Browser speech recognition may transmit microphone audio to the browser vendor. ASAD matches fixed phrases, uses an installed browser translator when available, then sends a single utterance to OpenRouter and its upstream with data collection denied. A device voice may use system services. No session transcript is saved. Avoid personal, sensitive and official case data.
+- Only final speech results are submitted automatically. If the browser never finalizes an utterance, switch to typing and check the draft. Stopping or hiding the page ends capture and clears results. Active devices, voice languages, routing and simultaneous input/output require actual hardware verification.
+- The server enforces session, origin, body, rate and language checks. No paid recovery provider is enabled. A quota or failure is displayed instead of reading the original aloud. Numbers and negations still require human review.
+- Local browser regression after `npm run build`, using a fake key and intercepted speech and translation responses
+
+```sh
+VERCEL=1 LLM_ROUTING_MODE=reliable LLM_PROVIDER=openrouter OPENROUTER_API_KEY=mock_key_for_tests_only OPENROUTER_PRIMARY_MODEL=nex-agi/nex-n2.5-mini:free OPENROUTER_DATA_COLLECTION=deny npm start
+# In another shell
+node scripts/e2e-earbud-public.mjs http://localhost:3000
+```
+
+## Historical private preview notes
+
 # Earbud Mode — Phase 1 MVP
 
 Route: `/listen` (home page links to it)

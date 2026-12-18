@@ -124,7 +124,7 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
       return;
     }
     busy.current = true;
-    const token = generation.current;
+    const token = ++generation.current;
     const text = item.text;
     setNotice(null);
     if (selected.current === "gemini") {
@@ -183,7 +183,8 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
       setStatus("error");
       setNotice(`Safari 음성 합성 오류: ${e.error}. 오디오 파일 출력을 시도해.`);
       backlog.current = [];
-      finish(token);
+      if (watchdog.current) clearTimeout(watchdog.current);
+      busy.current = false;
     };
     try {
       synth.resume();
@@ -246,15 +247,16 @@ export function useSpeechPlayback(targetLanguage: "ko-KR" | "en-US" = "ko-KR") {
       const utterance = new SpeechSynthesisUtterance(targetRef.current === "en-US"
         ? "ASAD English speech output test." : "ASAD 한국어 음성 재생 점검입니다.");
       utterance.lang = targetRef.current;
-      utterance.onstart = () => { if (generation.current === token) setVoiceTest("started"); };
-      utterance.onend = () => { if (generation.current === token) setVoiceTest("ended"); };
+      let responded = false;
+      utterance.onstart = () => { responded = true; if (generation.current === token) setVoiceTest("started"); };
+      utterance.onend = () => { responded = true; if (generation.current === token) setVoiceTest("ended"); };
       utterance.onerror = () => { if (generation.current === token) setVoiceTest("failed"); };
       try {
         window.speechSynthesis.cancel();
         window.speechSynthesis.resume();
         window.speechSynthesis.speak(utterance);
         watchdog.current = setTimeout(() => {
-          if (generation.current === token && !window.speechSynthesis.speaking) setVoiceTest("failed");
+          if (generation.current === token && !responded) setVoiceTest("failed");
         }, 3_500);
       } catch { setVoiceTest("failed"); }
     } else {
