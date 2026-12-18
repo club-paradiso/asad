@@ -17,12 +17,6 @@ const modes = [
   { href: "/live", title: "발표 통역하기", hint: "발표를 들으며 번역을 읽어요." },
 ];
 
-const tools = [
-  { href: "/prep", title: "발표 자료와 용어 준비" },
-  { href: "/booth-preflight", title: "마이크 점검" },
-  { href: "/sessions", title: "지난 통역 기록" },
-];
-
 function subscribe(listener: () => void) {
   window.addEventListener("hashchange", listener);
   return () => window.removeEventListener("hashchange", listener);
@@ -65,10 +59,6 @@ export function HomeScreen() {
                   : <Link href={href} key={href}>{content}</Link>;
               })}
             </nav>
-            <details id="toolkit" className={styles.tools}>
-              <summary>통역 준비 · 기록</summary>
-              {tools.map(({ href, title }) => <Link key={href} href={href}>{title}<ChevronIcon /></Link>)}
-            </details>
           </>
         )}
       </main>

@@ -549,10 +549,11 @@ function SetupScreen({
           </label>
           {disclosure?.provider ? (
             <details className="text-sm leading-relaxed text-[var(--fg-muted)]">
-              <summary className="cursor-pointer py-2">
-                대화 내용이 {disclosure.provider}로 전송돼요.{disclosure.mayTrain && " 학습에 사용될 수 있어요."}
+              <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">
+                외부 번역 및 개인정보 안내{disclosure.mayTrain && " · 학습에 사용될 수 있어요."}
               </summary>
-              <p>{disclosure.note || "제공자의 데이터 처리 정책이 적용돼요."}</p>
+              <p>번역할 문장을 <strong>{disclosure.provider}</strong>에 보내요. 개인정보는 빼고 대화하세요.</p>
+              {disclosure.note && <p lang="en" className="mt-2">{disclosure.note}</p>}
             </details>
           ) : disclosure ? (
             <p role="status" className="text-sm text-[var(--warn)]">지금은 새 문장을 번역할 수 없어요. 준비된 문구를 이용해 주세요.</p>
