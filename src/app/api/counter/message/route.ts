@@ -16,7 +16,8 @@ import { detectRisks } from "@/counter/risks";
 import { extractCriticalValues } from "@/counter/integrity";
 import { assessTranslation, semanticChecksEnabled } from "@/counter/admin/assess";
 import { adminLayerEnabled, analyzeUtterance } from "@/counter/admin/meaning";
-import { translateForCounter } from "@/counter/translate";
+import { knownPhrase } from "@/counter/phrase-match";
+import { translateForCounter, type TranslationResult } from "@/counter/translate";
 import { detectCounterProfile } from "@/counter/profile-detection";
 import type { CounterMessage } from "@/counter/types";
 import { guardInferenceRoute } from "@/lib/guard";
@@ -158,7 +159,7 @@ export async function POST(request: Request) {
     const duplicate: CounterMessage = duplicateOf;
     return NextResponse.json({
       message: toParticipantMessage(duplicate, from!),
-      viaModel: duplicate.source !== "quick-phrase" && duplicate.source !== "confirm",
+      viaModel: !duplicate.prepared && duplicate.source !== "quick-phrase" && duplicate.source !== "confirm",
       duplicate: true,
     });
   }
@@ -279,7 +280,14 @@ export async function POST(request: Request) {
   // deliberately threaded only through server code and never persisted.
   const gatewayToken = request.headers.get("x-vercel-oidc-token")?.trim() || undefined;
 
-  const result = await translateForCounter({
+  // Preserve the user's text/voice source and all reviews and corrections.
+  // Requests for alternate wording must still use the contextual translator.
+  const prepared = (source === "text" || source === "voice") && !action &&
+    !correctionOf && !clarifies && !rephraseOf ? knownPhrase(text, originalLang, targetLang) : undefined;
+  const result: TranslationResult = prepared ? {
+    ok: true, latencyMs: 0, provider: "prepared",
+    output: { translation: prepared, confidence: "high" },
+  } : await translateForCounter({
     text,
     sourceLang: originalLang,
     targetLang,
@@ -331,6 +339,7 @@ export async function POST(request: Request) {
     rephraseOf,
     action,
     actionOf,
+    ...(prepared ? { prepared: true } : {}),
     ...(correctionOf ? { correctionOf } : {}),
     ...(clarifies ? { clarifies } : {}),
   };
@@ -397,7 +406,7 @@ export async function POST(request: Request) {
   }
   telemetry.recordLatency({ stage: "counter_persist", ms: Date.now() - persistStarted });
 
-  if (!persisted.duplicate && message.status === "done" && !forceSensitiveRouting) {
+  if (!prepared && !persisted.duplicate && message.status === "done" && !forceSensitiveRouting) {
     // Nobody at the counter is waiting for this write. It runs once the
     // response is on its way rather than adding a Redis round trip to the
     // time the sender watches their message spin.
@@ -417,7 +426,7 @@ export async function POST(request: Request) {
   telemetry.recordLatency({ stage: "counter_server_total", ms: Date.now() - receivedAt });
   return NextResponse.json({
     message: toParticipantMessage(persisted.message, from),
-    viaModel: true,
+    viaModel: !persisted.message.prepared,
     duplicate: persisted.duplicate,
     provider: result.provider,
     latencyMs: result.latencyMs,

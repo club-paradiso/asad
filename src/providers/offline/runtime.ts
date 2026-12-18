@@ -276,9 +276,9 @@ async function shellReady() {
   return (await Promise.all(manifest.map((path) => cache.match(path)))).every(Boolean);
 }
 
-async function prepareShell() {
-  if (typeof navigator.serviceWorker === "undefined" || process.env.NODE_ENV !== "production") return;
-  const worker = navigator.serviceWorker.controller;
+export async function prepareShell(listener = false) {
+  if (process.env.NODE_ENV !== "production") return;
+  const worker = navigator.serviceWorker?.controller;
   if (!worker) throw new Error("ASAD is installing offline support. Reload this page and retry.");
   const paths = [
     ...ASSETS.map((file) => RUNTIME + file),
@@ -301,6 +301,6 @@ async function prepareShell() {
       if (data?.ok) resolve();
       else reject(new Error("Could not cache the offline app shell. Reload and retry."));
     };
-    worker.postMessage({ type: "ASAD_PREPARE_SHELL", paths: [...new Set(paths)] }, [channel.port2]);
+    worker.postMessage({ type: "ASAD_PREPARE_SHELL", listener, paths: [...new Set(paths)] }, [channel.port2]);
   });
 }

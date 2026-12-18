@@ -15,7 +15,6 @@ import { DeskTitle } from "@/components/brand/DeskTitle";
 import { CheckIcon } from "@/components/ui/icons";
 import { AirmailBand } from "@/components/brand/AirmailBand";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { COUNTER_LANGUAGES, findLanguage } from "@/counter/languages";
 import { formatCode, joinUrl } from "@/counter/codes";
@@ -31,6 +30,8 @@ import { ConversationView } from "./ConversationView";
 import { Composer } from "./Composer";
 import { QuickPhraseBar } from "./QuickPhraseBar";
 import { QrCode } from "./QrCode";
+import { HomeLink } from "@/components/HomeLink";
+import { useOnline } from "@/hooks/useOnline";
 import { useCounterDisclosure } from "./ProviderNotice";
 import { VoiceReadinessButton } from "./VoiceReadinessButton";
 import { cn } from "@/lib/cn";
@@ -525,19 +526,20 @@ function SetupScreen({
   configured: boolean;
   accessPrompt?: ReactNode;
 }) {
+  const online = useOnline();
   const disclosure = useCounterDisclosure();
   return (
     <div lang="ko" data-surface="launcher" className="min-h-dvh">
       <main className="mx-auto flex max-w-xl flex-col gap-4 px-4 pt-[max(8px,var(--safe-top))] pb-[max(24px,var(--safe-bottom))] sm:gap-7">
         <header className="flex items-center justify-between">
-          <Link href="/" className="inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--accent)]">
+          <HomeLink href="/" className="inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--accent)]">
             <Wordmark variant="compact" /> 홈
-          </Link>
+          </HomeLink>
           <span className="text-sm text-[var(--fg-dim)]">창구 대화</span>
         </header>
         <div>
           <DeskTitle desk="qr"><h1>QR로 대화하기</h1></DeskTitle>
-          <p className="mt-2 text-[var(--fg-muted)]">상대방이 QR을 찍고 언어를 고르면 대화가 시작돼요.</p>
+          <p className="mt-2 text-[var(--fg-muted)]">{online ? "QR 코드를 띄우고 상대방의 휴대폰 카메라로 찍어 주세요." : "인터넷이 끊겼어요. 한 화면에서 질문과 답을 고를 수 있어요."}</p>
         </div>
         <section className="gu-panel flex flex-col gap-4 rounded-lg border border-[var(--line)] bg-white p-4 sm:p-6">
           <label className="grid gap-2 font-semibold">내가 쓰는 언어
@@ -547,7 +549,7 @@ function SetupScreen({
                 <option key={code} value={code}>{ko === endonym ? ko : ko + " · " + endonym}</option>)}
             </select>
           </label>
-          {disclosure?.provider ? (
+          {online && (disclosure?.provider ? (
             <details className="text-sm leading-relaxed text-[var(--fg-muted)]">
               <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">
                 외부 번역 및 개인정보 안내{disclosure.mayTrain && " · 학습에 사용될 수 있어요."}
@@ -557,9 +559,13 @@ function SetupScreen({
             </details>
           ) : disclosure ? (
             <p role="status" className="text-sm text-[var(--warn)]">지금은 새 문장을 번역할 수 없어요. 준비된 문구를 이용해 주세요.</p>
-          ) : null}
-          {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
-          {accessPrompt || (
+          ) : null)}
+          {error && online && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
+          {!online ? (
+            <HomeLink href="/#express" className="gu-action flex min-h-14 items-center justify-center bg-[var(--accent)] text-lg text-white">
+              한 화면으로 대화하기
+            </HomeLink>
+          ) : accessPrompt || (
             <button type="button" onClick={onStart} disabled={starting}
               className="gu-action min-h-14 rounded-md bg-[var(--accent)] px-4 text-lg font-bold text-white disabled:opacity-50">
               {starting ? "준비 중…" : configured ? "새 민원 시작 · QR 코드 띄우기" : "QR 코드 띄우기"}
@@ -567,9 +573,9 @@ function SetupScreen({
           )}
           <p className="text-center text-xs text-[var(--fg-dim)]">대화 기록은 세션 동안만 임시 보관돼요.</p>
         </section>
-        <Link href="/#express" className="inline-flex min-h-11 items-center justify-center font-semibold text-[var(--accent)]">
+        {online && <HomeLink href="/#express" className="inline-flex min-h-11 items-center justify-center font-semibold text-[var(--accent)]">
           QR 없이 한 화면으로 대화하기
-        </Link>
+        </HomeLink>}
         <details className="border-t border-[var(--line-strong)]">
           <summary className="cursor-pointer py-4 text-sm font-semibold text-[var(--fg-muted)]">
             창구 이름 · 마이크 설정{deskLabel.trim() && " · " + deskLabel}

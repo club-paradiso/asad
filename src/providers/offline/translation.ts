@@ -1,3 +1,4 @@
+import { validateTranslationIntegrity } from "@/counter/integrity";
 import { chunkTranslation } from "@/lib/chunk-text";
 import { interpreterOutputSchema } from "@/lib/schema";
 import { isEnglishTranslation, localRuntime } from "./runtime";
@@ -18,6 +19,7 @@ export function prepareLocalTranslation(source: string) {
     text,
     accepts(english: string) {
       if (!isEnglishTranslation(source, english)) return false;
+      if (validateTranslationIntegrity(source, english, "ko-KR", "en-US").status !== "verified") return false;
       const amountsInEnglish = [...english.matchAll(
         /\b(?:([\d,]+)\s+(?:South Korean |Korean )?(?:won|KRW)|(?:won|KRW)\s+([\d,]+))\b/gi,
       )].map((match) => (match[1] ?? match[2]).replace(/,/g, ""));

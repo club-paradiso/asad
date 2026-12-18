@@ -176,3 +176,17 @@ it.each(["finalized", "retracted"])("discards %s microphone checks and accepts t
   expect(network).toHaveBeenCalledOnce();
   expect(ui.result.mock.calls[0][0].original).toBe("We will arrive soon.");
 });
+
+it("keeps an offline session local even when the connection returns", async () => {
+  const network = vi.fn();
+  vi.stubGlobal("fetch", network);
+  vi.stubGlobal("navigator", { onLine: true });
+  const ui = { result: vi.fn(), warning: vi.fn(), partial: vi.fn(), status: vi.fn(), failed: vi.fn() };
+  const session = new ListenSession("en-US", "ko-KR", ui, undefined, true);
+  session.submit("I don't have an appointment.");
+  await vi.waitFor(() => expect(ui.result).toHaveBeenCalledOnce());
+  session.submit("My appointment is at 8.");
+  await vi.waitFor(() => expect(ui.warning).toHaveBeenCalledOnce());
+  expect(network).not.toHaveBeenCalled();
+  session.stop();
+});

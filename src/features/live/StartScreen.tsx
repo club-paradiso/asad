@@ -59,7 +59,9 @@ import {
   type LanguagePairProblem,
 } from "@/lib/languages";
 import { CONTEXT_LABEL_KO } from "@/interpreter/context/context-mode";
-import { OfflineSettings, useOfflineRuntime, useOnline } from "./OfflineSettings";
+import { HomeLink } from "@/components/HomeLink";
+import { useOnline } from "@/hooks/useOnline";
+import { OfflineSettings, useOfflineRuntime } from "./OfflineSettings";
 import { isKoEn, localRuntime } from "@/providers/offline/runtime";
 import { LiveConsole } from "./LiveConsole";
 import { LanguagePair } from "./LanguagePair";
@@ -447,13 +449,13 @@ export function StartScreen() {
     <div lang="ko" data-surface="launcher" className={styles.screen}>
       <div className={styles.shell}>
         <header className={styles.topbar}>
-          <Link href="/" prefetch={false} className={styles.brand} aria-label="ASAD 홈">
+          <HomeLink href="/" className={styles.brand} aria-label="ASAD 홈">
             <Wordmark variant="compact" />
             <span className={styles.brandDivider} aria-hidden="true" />
             <span className={styles.brandLabel}>실시간 통역 보조</span>
-          </Link>
+          </HomeLink>
           <nav className={styles.navigation} aria-label="페이지 이동">
-            <Link href="/" prefetch={false}>홈으로</Link>
+            <HomeLink href="/">홈으로</HomeLink>
           </nav>
         </header>
 
@@ -518,11 +520,17 @@ export function StartScreen() {
                 </fieldset>
               )}
 
+              {offlineMode && !offlineReady && (
+                <p role="status" className="mt-3">
+                  {online ? "오프라인 통역 파일을 준비해 주세요." : "인터넷 연결이 끊겼어요. 준비된 질문과 답은 바로 쓸 수 있어요."}
+                  <HomeLink className="flex min-h-11 items-center font-semibold text-[var(--accent)] underline" href="/#express">한 화면으로 대화하기</HomeLink>
+                </p>
+              )}
               {blocked && rows.filter((row) => row.level === "blocked").map((row) => (
                 <p key={row.label} role="alert" className="mt-3 text-sm font-medium text-[var(--danger)]">{row.detail || row.value}</p>
               ))}
-              {!setupReady && !blocked && (
-                <p role="alert" className="mt-3 text-sm text-[var(--danger)]">고급 설정에서 입력 장치와 오프라인 모델을 확인해 주세요.</p>
+              {!setupReady && !blocked && !(offlineMode && !offlineReady) && (
+                <p role="alert" className="mt-3 text-sm text-[var(--danger)]">고급 설정에서 마이크와 오프라인 통역 준비 상태를 확인하세요.</p>
               )}
               {source === "demo" ? (
                 <p className={styles.consentFootnote}>데모는 마이크 없이 한국어 예시를 영어로 보여줘요.
@@ -563,7 +571,7 @@ export function StartScreen() {
                   <span>
                     <span className="font-semibold text-[var(--accent)]">고급 설정</span>
                     <span className="ml-2 text-sm text-[var(--fg-muted)]">
-                      음성 인식 · 통역 속도 · 자료
+                      오프라인 통역 · 마이크 · 자료
                     </span>
                   </span>
                   <svg aria-hidden viewBox="0 0 20 20" className="size-4 shrink-0 text-[var(--accent)]" fill="none">

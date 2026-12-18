@@ -338,7 +338,7 @@ describe("POST /api/counter/message", () => {
     const oidc = "oidc_" + "x".repeat(32);
     const response = await SEND(
       send(
-        { code, from: "host", source: "text", text: "예약하셨나요?" },
+        { code, from: "host", source: "text", text: "어느 날짜로 예약하셨나요?" },
         oidc,
       ),
     );
@@ -447,7 +447,7 @@ describe("POST /api/counter/message", () => {
   it("uses the fail-closed privacy route while a general session is still unclassified", async () => {
     const code = await openSession();
     translateForCounter.mockClear();
-    await SEND(send({ code, from: "host", source: "text", text: "잠시만 기다려 주세요." }));
+    await SEND(send({ code, from: "host", source: "text", text: "잠시만 여기에서 기다려 주세요." }));
 
     expect(translateForCounter).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -517,7 +517,7 @@ describe("POST /api/counter/message", () => {
     });
     const code = await openSession();
     const guestResponse = await SEND(
-      send({ code, from: "guest", source: "text", text: "I need help." }),
+      send({ code, from: "guest", source: "text", text: "I need some help." }),
     );
     const guestBody = await guestResponse.json();
     expect(guestBody.message.reviewFlags).toBeUndefined();
@@ -628,4 +628,16 @@ describe("POST /api/counter/message — latency path", () => {
     );
     expect(guestPoll.status).toBe(200);
   });
+});
+
+it("uses an exact prepared translation without sending the typed turn to a model or the vault", async () => {
+  const code = await openSession();
+  const response = await SEND(send({ code, from: "host", source: "text", text: "예약이 없어요." }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    viaModel: false,
+    message: { source: "text", translatedText: "I don't have an appointment." },
+  });
+  expect(translateForCounter).not.toHaveBeenCalled();
+  expect(recordLearningCandidate).not.toHaveBeenCalled();
 });
