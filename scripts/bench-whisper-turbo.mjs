@@ -6,7 +6,7 @@
  * 1. Downloads every file the browser will download, at the pinned revision in
  *    src/providers/offline/models.json, and checks bytes + SHA-256. A model
  *    file that changed upstream fails here, not on a counter PC.
- * 2. Fetches a few FLEURS test utterances (CC-BY-4.0) for each of the eight
+ * 2. Fetches a few FLEURS validation utterances (CC-BY-4.0) for each of the eight
  *    counter languages and transcribes them with the language set, the way the
  *    app calls the model. Reports character error rate, latency and memory.
  *
@@ -43,6 +43,8 @@ const LANGUAGES = [
   ["hi_in", "hi", "hi-IN"],
 ];
 const PER_LANGUAGE = Number(process.env.TURBO_SAMPLES ?? 3);
+// Skip the first rows: public/offline-v1/ko-check.wav came from ko_kr/validation.
+const OFFSET = 10;
 
 
 async function download(url, target) {
@@ -121,7 +123,9 @@ function decodeWav(buffer) {
 }
 
 async function samples(config) {
-  const url = `https://datasets-server.huggingface.co/rows?dataset=google%2Ffleurs&config=${config}&split=test&offset=0&length=${PER_LANGUAGE}`;
+  // The validation split: every config's validation Parquet is under the
+  // rows API's 300 MB scan limit, which several test splits exceed.
+  const url = `https://datasets-server.huggingface.co/rows?dataset=google%2Ffleurs&config=${config}&split=validation&offset=${OFFSET}&length=${PER_LANGUAGE}`;
   const response = await fetch(url);
   if (!response.ok) throw new Error(`FLEURS rows failed for ${config}: ${response.status}`);
   const { rows } = await response.json();
