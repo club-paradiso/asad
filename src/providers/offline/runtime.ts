@@ -2,7 +2,7 @@
 
 import models from "./models.json";
 import qualification from "./asr-qualification.json";
-import { hasTranscriptContent, isDegenerateTranscript, wrongTranscriptScript } from "@/providers/stt/degenerate";
+import { hasTranscriptContent, hasUnknownTranscriptToken, isDegenerateTranscript, wrongTranscriptScript } from "@/providers/stt/degenerate";
 
 export type LocalModel = keyof typeof models;
 type Status = "unavailable" | "downloading" | "loading" | "ready";
@@ -237,8 +237,8 @@ class LocalRuntime extends InferenceWorker {
     }
     const raw = reply.result?.trim() ?? "";
     const text = kind === "speechTurbo" && !hasTranscriptContent(raw) ? "" : raw;
-    if (kind === "speechTurbo" && (isDegenerateTranscript(text) || wrongTranscriptScript(text, options?.language))) {
-      // A repetition loop is a failed turn, not a transcript. The model itself
+    if (kind === "speechTurbo" && (hasUnknownTranscriptToken(raw) || isDegenerateTranscript(text) || wrongTranscriptScript(text, options?.language))) {
+      // An unusable transcript is a failed turn, not a transcript. The model itself
       // is fine, so its verified status is left alone.
       throw new Error("음성을 또렷하게 알아듣지 못했어요. 다시 말해 주세요.");
     }

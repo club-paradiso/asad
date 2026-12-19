@@ -130,7 +130,7 @@ describe("HF Counter STT boundary", () => {
     expect(result).toMatchObject({ ok: false, status: 502 });
   });
 
-  it.each(["...", "паспорт авчирсан ".repeat(4)])("refuses unusable HF output: %s", async (text) => {
+  it.each(["...", "паспорт авчирсан ".repeat(4), "паспорт �", "�"])("refuses unusable HF output: %s", async (text) => {
     const result = await requestHfTranscription({
       token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: "mn-MN",
       fetcher: async () => new Response(JSON.stringify({ text }), { status: 200 }),

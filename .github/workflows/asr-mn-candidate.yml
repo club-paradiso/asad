@@ -38,11 +38,18 @@ jobs:
           node scripts/asr-prepare-omni.mjs "$RUNNER_TEMP/asr"
           node scripts/bench-whisper-mn-ab.mjs "$RUNNER_TEMP/asr" --prepare
           node scripts/bench-whisper-mn-ab.mjs "$RUNNER_TEMP/asr" --prepare-24
+          node --input-type=module -e 'import {samples} from "./scripts/asr-fleurs.mjs"; import {LANGUAGES} from "./scripts/whisper-turbo-quality.mjs"; await samples(LANGUAGES.find(p => p.code === "mn"), process.env.RUNNER_TEMP + "/asr/fleurs");'
       - name: Convert and compare locally against the FP32 reference
         run: |
           python scripts/run-asr-no-network.py python scripts/asr-quantize.py "$RUNNER_TEMP/asr" dynamic
           python scripts/run-asr-no-network.py node scripts/asr-compare.mjs "$RUNNER_TEMP/asr" dynamic paired
           node scripts/asr-report.mjs "$RUNNER_TEMP/asr/dynamic-paired.json" "$RUNNER_TEMP/asr/metrics.json" scripts/asr-mn-baseline.json
+      - name: Stress-test fixed offline denoising and prefix beam candidate
+        run: |
+          python scripts/run-asr-no-network.py node scripts/asr-noise-ab.mjs "$RUNNER_TEMP/asr" paired-holdout normal beam
+          python scripts/run-asr-no-network.py node scripts/asr-noise-ab.mjs "$RUNNER_TEMP/asr" all normal beam
+          python scripts/run-asr-no-network.py node scripts/asr-noise-ab.mjs "$RUNNER_TEMP/asr" colored normal beam
+          node scripts/asr-noise-gate.mjs "$RUNNER_TEMP/asr" "$RUNNER_TEMP/asr/stress-metrics.json"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -50,4 +57,6 @@ jobs:
           path: |
             ${{ runner.temp }}/asr/dynamic-paired.json
             ${{ runner.temp }}/asr/metrics.json
+            ${{ runner.temp }}/asr/noise-ab-*.json
+            ${{ runner.temp }}/asr/stress-metrics.json
           if-no-files-found: warn

@@ -1,5 +1,5 @@
-// v11: refresh the prepared worker and its shared Whisper decoder policy.
-const CACHE = "tong-yuck-shell-v11";
+// v12: refresh the prepared worker and its shared Whisper decoder policy.
+const CACHE = "tong-yuck-shell-v12";
 const OFFLINE = "asad-offline-shell-v2";
 const READY = "/offline-v2/shell-ready";
 const PAGES = ["/", "/listen", "/live"];

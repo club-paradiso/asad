@@ -77,3 +77,45 @@ Chromium 158, Linux lab, WASM four threads, real worker, 24 clips, 16.65% mean C
 The release remains blocked. Resolve the failed language gates and review noisy speech, native-speaker field utterances and actual-device behavior before merger or activation. The model's public source and ONNX conversion are linked in scripts/whisper-mn-experimental-models.json; honor the applicable Apache-2.0 conditions.
 
 The follow-up browser E2E confirms that rejecting the remote voice consent prompt leaves recognition and credential requests untouched, including during counter setup. Accepting consent preserves the editable transcript workflow. All 52 local Chromium checks passed twice. The initial remote E2E did not account for the new prompt; the regression test now exercises both decisions.
+
+## Follow-up: noise resilience and locale decoder A/B (2026-12-19 KST)
+
+Local CPU inference with IPv4/IPv6 socket creation denied, verified existing public model assets and fixture hashes. The 8 development utterances and 16 held-out utterances were fixed by the order of the paired Mongolian conversion set. No test/reference text enters the audio filter or the beam decoder. The separate 24-clip release set shares three sentence IDs with the paired set, one with development. It is not wholly independent. All stress inputs are deterministic 10 dB SNR synthetic white noise or colored rumble/hum, not real recordings from a counter. The table uses mean CER and corpus WER; the existing absolute ceilings and regression tolerances are unchanged.
+
+| Mongolian experiment | Clips | Baseline greedy CER / WER | Normal suppression + prefix beam CER / WER | Candidate status |
+| --- | ---: | ---: | ---: | --- |
+| Paired development, white noise | 8 | 23.92% / 75.78% | 21.35% / 67.70% | development only |
+| Paired held-out, clean | 16 | not rerun | 18.05% / 62.57% | control fails |
+| Paired held-out, white noise | 16 | not rerun | 26.47% / 73.05% | WER fails |
+| Release fixture, clean | 24 | 15.73% / 60.05% | 15.68% / 60.28% | control fails |
+| Release fixture, white noise | 24 | 23.93% / 74.94% | 23.43% / 74.00% | WER fails |
+| Release fixture, colored noise | 24 | 21.02% / 70.45% | 20.20% / 67.85% | WER fails |
+
+The normal setting was chosen on the eight development clips, then frozen. Every held-out/24-clip noise evaluation failed the 65% WER ceiling. Raw beam without denoising emitted text on three of the six non-speech controls. Normal suppression plus beam still emitted an "n" on 12 seconds of digital silence. Greedy decoded all six controls as empty in these runs. Do not activate the beam decoder or filter in the app. Candidate CI now independently checks all three pinned stress scopes, rejects missing/changed fixtures, incomplete metrics, invalid model pins, any nonempty silence/noise control, and the existing per-language quality ceilings; its locally reproduced exit status was 1 (expected failing quality). Diagnostic reports cannot qualify an app engine.
+
+| Whisper locale A/B, 12 identical pinned clips each | Prior mean CER / corpus CER / WER | Candidate mean CER / corpus CER / WER | Worst CER prior → candidate |
+| --- | --- | --- | --- |
+| hi, 160 → 384 output tokens | 17.82% / 24.16% / 39.40% | 13.44% / 16.71% / 33.11% | 57.27% → 39.55% |
+| zh, repetition penalty 1.1, no-repeat 4-gram | 9.14% / 6.27% / 8.19% | 8.90% / 6.27% / 10.34% | 82.35% → 76.47% |
+
+Hindi no longer emits the replacement character in this run; its 12-clip candidate passes all thresholds and the previous baseline regression tolerances. Adopt the bounded 384-token candidate in the shared locale decoder so quality CI measures it, but do not add Hindi to the automatic routing allowlist until independently recorded audio and physical-device tests validate it. Mandarin passes the numerical candidate thresholds, but its corpus CER is unchanged and WER rises. Retain the prior Mandarin decoder and its blocked routing. Same-fixture A/B results are not independent generalization evidence. Mean per-clip CPU latency for Hindi was 35.35 s versus 23.78 s previously, measured during different concurrent workloads; this is not a controlled speed comparison or a device latency estimate. No model weights or paid services were introduced.
+
+The browser local Whisper guard and existing remote HF guard now reject U+FFFD even if it appears alone, without invalidating an otherwise verified model or pretending the utterance succeeded. Numeric identifiers are preserved. The five previously qualified language routes remain unchanged.
+
+Reproduction after staging public assets and dynamic INT8 model as above:
+
+```sh
+node --input-type=module -e 'import {samples} from "./scripts/asr-fleurs.mjs"; import {LANGUAGES} from "./scripts/whisper-turbo-quality.mjs"; await samples(LANGUAGES.find(p => p.code === "mn"), process.argv[1]+"/fleurs");' "$work"
+for scope in paired-holdout all colored; do
+  python scripts/run-asr-no-network.py node scripts/asr-noise-ab.mjs "$work" "$scope" normal beam
+done
+node scripts/asr-noise-gate.mjs "$work" "$work/stress-metrics.json"
+# For a same-fixture unfiltered comparison use profile raw instead of normal.
+# For zh/hi Turbo candidates, first stage their pinned Turbo model and fixtures.
+python scripts/run-asr-no-network.py node scripts/asr-whisper-locale-ab.mjs "$work" hi hi-long
+python scripts/run-asr-no-network.py node scripts/asr-whisper-locale-ab.mjs "$work" zh zh-repeat
+```
+
+Local verification: 27 Node quality/DSP regression tests passed, 2,128 Vitest tests passed (2 skipped) after the transcript guard; 47 targeted Vitest tests passed after the final Hindi decoder edit. Typecheck, lint, production build and isolated offline runtime asset verification passed. Full eight-language Turbo inference was not rerun with the new Hindi option; remote CI must run it. No physical iPhone/Safari/WebGPU or field-audio validation was performed in this follow-up. Keep the PR in draft; do not merge or deploy even if unit tests are green.
+
+Additional 12-clip Hindi OmniASR diagnostic: constraining prefix-beam tokens to Devanagari/Latin letters, marks and identifiers (without transcript rewriting) lowered mean CER from greedy 25.90% to 16.55%, corpus CER from 22.43% to 16.24%, and WER from 42.05% to 36.42%. It removed the Arabic-script substitutions in the measured rows and nominally passed, but the worst row was exactly 80% CER and remained very poorly recognized. No selection change. Reproduce with `python scripts/run-asr-no-network.py node scripts/asr-noise-ab.mjs "$work" hi raw beam` after staging Hindi fixtures. This is not independent data, and no field accuracy, speed or compatibility claim follows from it.

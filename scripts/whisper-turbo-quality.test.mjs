@@ -23,6 +23,7 @@ test("explicit deterministic decode policy limits repetition only for Mongolian"
     assert.equal(options.return_timestamps, false);
     assert.equal(options.do_sample, false);
     assert.equal(options.num_beams, 1);
+    assert.equal(options.max_new_tokens, code === "hi" ? 384 : 160);
     assert.equal(options.no_repeat_ngram_size, code === "mn" ? 4 : undefined);
     assert.equal(options.repetition_penalty, code === "mn" ? 1.1 : undefined);
   }

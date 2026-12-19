@@ -6,12 +6,18 @@ export function turboDecodeOptions(language) {
   if (!languages.has(language)) throw new Error("Unsupported Whisper Turbo language");
   return {
     language, task: "transcribe", return_timestamps: false,
-    max_new_tokens: 160, do_sample: false, num_beams: 1,
+    // Hindi exceeded the common 160-token cap on long utterances in the
+    // pinned evaluation. Keep the higher cap limited to this locale.
+    // Hindi remains unqualified for automatic use until independent validation.
+    max_new_tokens: language === "hi" ? 384 : 160, do_sample: false, num_beams: 1,
     // Candidate mitigation for Mongolian runaway token repetition. Keep other
     // languages on their existing greedy decoder; validate before release.
     ...(language === "mn" ? { repetition_penalty: 1.1, no_repeat_ngram_size: 4 } : {}),
   };
 }
+
+/** U+FFFD indicates decoding loss, never a verified transcript. */
+export const hasUnknownTranscriptToken = text => text.includes("\uFFFD");
 
 /** Silences/punctuation-only output are not usable speech. */
 export const hasTranscriptContent = text => /[\p{L}\p{N}]/u.test(text.normalize("NFKC"));

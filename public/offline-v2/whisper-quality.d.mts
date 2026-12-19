@@ -11,3 +11,4 @@ export declare function turboDecodeOptions(language: string): {
 export declare function isDegenerateTranscript(text: string): boolean;
 export declare function hasTranscriptContent(text: string): boolean;
 export declare function wrongTranscriptScript(text: string, code?: string): boolean;
+export declare function hasUnknownTranscriptToken(text: string): boolean;

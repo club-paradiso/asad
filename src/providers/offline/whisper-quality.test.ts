@@ -13,9 +13,11 @@ describe("local Whisper Turbo output safety", () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it("rejects unqualified Mongolian Turbo before requesting the worker", async () => {
+  it("rejects unqualified Mongolian, Mandarin and Hindi Turbo before requesting the worker", async () => {
     const request = vi.spyOn(localRuntime, "request");
-    await expect(localRuntime.run("speechTurbo", audio, undefined, { language: "mn" })).rejects.toThrow(/정확도 검증/);
+    for (const language of ["mn", "zh", "hi"]) {
+      await expect(localRuntime.run("speechTurbo", audio, undefined, { language })).rejects.toThrow(/정확도 검증/);
+    }
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -41,4 +43,11 @@ describe("local Whisper Turbo output safety", () => {
 it("rejects Arabic script on an explicitly Russian turn",async()=>{
   vi.spyOn(localRuntime,"request").mockResolvedValue({id:1,result:"دنیا میں سبسے اچھی"});
   await expect(localRuntime.run("speechTurbo",new Float32Array(1000),undefined,{language:"ru"})).rejects.toThrow(/다시 말해/);
+});
+
+it.each(["паспорт �", "�"])("rejects Unicode replacement in Turbo output: %s", async result => {
+  const before = localRuntime.snapshot();
+  vi.spyOn(localRuntime, "request").mockResolvedValue({id: 1, result});
+  await expect(localRuntime.run("speechTurbo", new Float32Array(1000), undefined, {language: "ru"})).rejects.toThrow(/다시 말해/);
+  expect(localRuntime.snapshot()).toBe(before);
 });
