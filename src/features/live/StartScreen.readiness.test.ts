@@ -1,3 +1,4 @@
+import qualification from "@/providers/offline/asr-qualification.json";
 import { describe, expect, it } from "vitest";
 import type { AppConfig } from "@/app/api/config/route";
 import { readinessRows } from "./StartScreen";
@@ -173,5 +174,25 @@ describe("launcher input kind", () => {
       boothPreflightVerified: true,
     });
     expect(input.level).toBe("ready");
+  });
+});
+
+describe("on-device Whisper turbo readiness", () => {
+  const language = (input: Partial<Parameters<typeof readinessRows>[0]>) =>
+    readinessRows({ config: configWithDisclosure, source: "offline", ...input })
+      .find((row) => row.label === "언어");
+
+  it("only offers qualified locales and keeps Korean tiny on Korean → English", () => {
+    for (const tag of ["ko-KR", "en-US", "zh-CN", "zh-TW", "ru-RU", "vi-VN", "id-ID", "hi-IN"]) {
+      const target = tag === "ko-KR" ? "en-US" : "ko-KR";
+      expect(language({ localSpeechModel: "speechTurbo", sourceLanguage: tag, targetLanguage: target })?.level).toBe(qualification.qualified.includes(tag) ? "ready" : "blocked");
+    }
+    expect(language({ sourceLanguage: "mn-MN", targetLanguage: "ko-KR" })?.level).toBe("blocked");
+    expect(language({ localSpeechModel: "speechTurbo", sourceLanguage: "mn-MN", targetLanguage: "ko-KR" })?.level).toBe("blocked");
+  });
+
+  it("blocks a language outside the eight and keeps offline mode on Korean → English", () => {
+    expect(language({ localSpeechModel: "speechTurbo", sourceLanguage: "th-TH", targetLanguage: "ko-KR" })?.level).toBe("blocked");
+    expect(language({ localSpeechModel: "speechTurbo", offlineMode: true, sourceLanguage: "mn-MN", targetLanguage: "ko-KR" })?.level).toBe("blocked");
   });
 });

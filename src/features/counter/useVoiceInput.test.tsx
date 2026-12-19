@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useVoiceInput } from "./useVoiceInput";
 
 interface ResultEvent {
@@ -66,6 +66,7 @@ class MockRecognition {
 }
 
 beforeEach(() => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
   Object.assign(window, {
     SpeechRecognition: MockRecognition,
     webkitSpeechRecognition: undefined,
@@ -73,12 +74,21 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   MockRecognition.current = null;
   Reflect.deleteProperty(window, "SpeechRecognition");
   Reflect.deleteProperty(window, "webkitSpeechRecognition");
 });
 
 describe("useVoiceInput", () => {
+  it("never starts browser recognition when the user declines remote audio", async () => {
+    vi.mocked(window.confirm).mockReturnValue(false);
+    const { result } = renderHook(() => useVoiceInput("en-US"));
+    await act(async () => { expect(await result.current.start()).toBe(""); });
+    expect(MockRecognition.current).toBeNull();
+    expect(result.current.active).toBe(false);
+  });
+
   it("starts from one call and resolves when the controller decides the utterance ended", async () => {
     const { result } = renderHook(() => useVoiceInput("ko-KR"));
 

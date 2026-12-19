@@ -1,0 +1,47 @@
+{
+  "model": {
+    "repo": "Blgn94/whisper-small-mn-v3",
+    "revision": "c428c628ae41d87711eb0b5486f063dc89f293e6",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "path": "model.safetensors",
+        "bytes": 966995080,
+        "sha256": "11245bcd25ad8671399e218bb0aae73562705491dbf7e7e615b9e4d568d0a5d0"
+      },
+      {
+        "path": "config.json",
+        "bytes": 1251,
+        "sha256": "29221baf1aa5e7f547abdccd72f0269c2021382a6a8f9617185a33bc3579bbdb"
+      },
+      {
+        "path": "generation_config.json",
+        "bytes": 4592,
+        "sha256": "5c3d19116765011a4b49a5bc50d074e77b223d754a4a2564e2dcae75895d21f6"
+      },
+      {
+        "path": "processor_config.json",
+        "bytes": 409,
+        "sha256": "8c648fa85aafc59a07435ed751322499bd4238b819ca9200ddd2b5ba4df50e68"
+      },
+      {
+        "path": "tokenizer.json",
+        "bytes": 3931230,
+        "sha256": "19118f1176c90dc1b2d28e4e5ec7c8fd1f4b09ca48a705061b3a060996b745f7"
+      },
+      {
+        "path": "tokenizer_config.json",
+        "bytes": 2128,
+        "sha256": "db1b99e8c93ce10fc65f5393fdb17db083b75db6c5d0bb02fdc27a9d39021d55"
+      }
+    ]
+  },
+  "vad": {
+    "repo": "snakers4/silero-vad",
+    "revision": "446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4",
+    "license": "MIT",
+    "path": "src/silero_vad/data/silero_vad.onnx",
+    "bytes": 2204103,
+    "sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
+  }
+}

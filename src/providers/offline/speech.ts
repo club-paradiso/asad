@@ -1,5 +1,5 @@
 import { BaseSpeechProvider } from "@/providers/stt/types";
-import { localRuntime } from "./runtime";
+import { localRuntime, turboLanguage, turboReleaseQualityBlocked, TURBO_QUALITY_MESSAGE } from "./runtime";
 
 const RATE = 16_000;
 const MAXIMUM = 7 * RATE;
@@ -7,7 +7,14 @@ const MINIMUM = RATE * 0.35;
 const PAUSE = RATE * 0.55;
 const VOICE_RMS = 0.012;
 
-/** Chunked Korean ASR on the existing AudioWorklet's 16 kHz little-endian PCM. */
+export interface LocalSpeechOptions {
+  /** `speech` is Korean Whisper tiny (WASM); `speechTurbo` is multilingual large-v3-turbo (WebGPU). */
+  model?: "speech" | "speechTurbo";
+  /** BCP-47 tag of the speaker's language. Turbo requires one of its eight. */
+  language?: string;
+}
+
+/** Chunked on-device ASR on the existing AudioWorklet's 16 kHz little-endian PCM. */
 export class LocalSpeechProvider extends BaseSpeechProvider {
   readonly id = "offline" as const;
   readonly needsAudio = true;
@@ -18,13 +25,31 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
   private running: Promise<void> | null = null;
   private queued: Float32Array | null = null;
   private lifetime: AbortController | null = null;
+  private readonly model: "speech" | "speechTurbo";
+  private readonly language: string | null;
+  private readonly qualityBlocked: boolean;
+
+  constructor(options: LocalSpeechOptions = {}) {
+    super();
+    this.model = options.model ?? "speech";
+    this.qualityBlocked = this.model === "speechTurbo" && turboReleaseQualityBlocked(options.language);
+    this.language = this.model === "speechTurbo" ? turboLanguage(options.language) : "ko";
+  }
 
   async connect() {
-    if (localRuntime.snapshot().speech.status !== "ready") {
-      await localRuntime.prepare(["speech"], false);
+    if (!this.language) {
+      throw new DOMException("선택한 언어는 기기 내 음성 인식을 지원하지 않아요.", "NotSupportedError");
     }
-    if (localRuntime.snapshot().speech.status !== "ready") {
-      throw new DOMException("Prepare and verify the Korean speech model in Settings first.", "NotSupportedError");
+    if (this.qualityBlocked) {
+      throw new DOMException(TURBO_QUALITY_MESSAGE, "NotSupportedError");
+    }
+    if (localRuntime.snapshot()[this.model].status !== "ready") {
+      await localRuntime.prepare([this.model], false);
+    }
+    if (localRuntime.snapshot()[this.model].status !== "ready") {
+      throw new DOMException(this.model === "speechTurbo"
+        ? localRuntime.snapshot().speechTurbo.error ?? "고급 설정에서 기기 안 Whisper를 먼저 받아 주세요."
+        : "Prepare and verify the Korean speech model in Settings first.", "NotSupportedError");
     }
     this.lifetime = new AbortController();
     this.emitStatus("listening");
@@ -70,14 +95,15 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
   private transcribe(samples: Float32Array) {
     const lifetime = this.lifetime;
     if (!lifetime) return;
-    this.running = localRuntime.run("speech", samples, lifetime.signal).then(({ text, reply }) => {
+    const options = this.model === "speechTurbo" ? { language: this.language ?? undefined } : undefined;
+    this.running = localRuntime.run(this.model, samples, lifetime.signal, options).then(({ text, reply }) => {
       if (lifetime.signal.aborted) return;
-      localRuntime.record("speech", reply);
+      localRuntime.record(this.model, reply);
       if (text) this.emitStable(text);
     }).catch((error) => {
       if (lifetime.signal.aborted) return;
       this.emitError(error);
-      if (localRuntime.snapshot().speech.status !== "ready") this.emitStatus("error", "unsupported");
+      if (localRuntime.snapshot()[this.model].status !== "ready") this.emitStatus("error", "unsupported");
     }).finally(() => {
       if (lifetime !== this.lifetime) return;
       this.running = null;

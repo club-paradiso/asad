@@ -68,6 +68,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Whisper quality gate regression tests
+        run: node --test scripts/whisper-turbo-quality.test.mjs scripts/whisper-mn-ctc.test.mjs scripts/asr-gate.test.mjs scripts/asr-enhancement.test.mjs scripts/asr-noise-gate.test.mjs scripts/asr-independent.test.mjs scripts/asr-vad.test.mjs
+
       - name: Earbud synthetic benchmark harness (mock only, no API calls)
         run: npm run bench:earbud
 

@@ -63,7 +63,7 @@ import { CONTEXT_LABEL_KO } from "@/interpreter/context/context-mode";
 import { HomeLink } from "@/components/HomeLink";
 import { useOnline } from "@/hooks/useOnline";
 import { OfflineSettings, useOfflineRuntime } from "./OfflineSettings";
-import { isKoEn, localRuntime } from "@/providers/offline/runtime";
+import { isKoEn, localRuntime, turboLanguage, turboReleaseQualityBlocked, TURBO_QUALITY_MESSAGE } from "@/providers/offline/runtime";
 import { LiveConsole } from "./LiveConsole";
 import { LanguagePair } from "./LanguagePair";
 import {
@@ -148,6 +148,10 @@ export function StartScreen() {
   const offlineMode = settings.offlineMode || !online;
   const offlineReady = local.shell && local.translation.status === "ready" && local.speech.status === "ready";
   useEffect(() => { void localRuntime.prepare(["translation", "speech"], false); }, []);
+  // Turbo is ~566 MB on the GPU. Restore it only for someone who chose it.
+  const turboSelected = settings.speechEngine === "turbo";
+  useEffect(() => { if (turboSelected) void localRuntime.prepare(["speechTurbo"], false); }, [turboSelected]);
+  const localSpeechModel = turboSelected ? "speechTurbo" as const : "speech" as const;
   const [sourceOverride, setSourceOverride] = useState<SttProviderId | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [finished, setFinished] = useState<StoredSession | null>(null);
@@ -194,7 +198,7 @@ export function StartScreen() {
 
   const source = offlineMode ? "offline"
     : sourceOverride === "demo" ? "demo"
-    : settings.speechEngine === "local" ? "offline"
+    : settings.speechEngine === "local" || settings.speechEngine === "turbo" ? "offline"
     : settings.speechEngine === "browser" ? "webspeech"
     : sourceOverride ?? configuredSource;
   const [audioMode, setAudioMode] = useState<AudioMode>("device");
@@ -247,6 +251,7 @@ export function StartScreen() {
     noiseSuppression: settings.noiseSuppression,
     translationEngine: settings.translationEngine,
     offlineMode,
+    localSpeechModel,
   });
 
   // The phone came back after the session gave up waiting for it (a long
@@ -299,6 +304,7 @@ export function StartScreen() {
         targetLanguage,
         consent: consent.phase,
         offlineMode,
+        localSpeechModel,
         localTranslationReady: local.translation.status === "ready" && isKoEn(sourceLanguage, targetLanguage),
         audioInputLabel: selectedAudioLabel,
         audioInputSupported: audioInputs.supported,
@@ -310,6 +316,7 @@ export function StartScreen() {
       config,
       settings.context,
       source,
+      localSpeechModel,
       sourceLanguage,
       targetLanguage,
       consent.phase,
@@ -396,7 +403,7 @@ export function StartScreen() {
     !pairProblem &&
     !blocked &&
     (!offlineMode || offlineReady) &&
-    (source !== "offline" || local.speech.status === "ready") &&
+    (source !== "offline" || local[localSpeechModel].status === "ready") &&
     (settings.translationEngine !== "local" || local.translation.status === "ready" && isKoEn(sourceLanguage, targetLanguage)) &&
     !(canChooseAudioInput && !audioInputs.selectionAvailable) &&
     // A paired phone is not proof of audio: samples must actually be arriving.
@@ -791,6 +798,8 @@ export function readinessRows(input: {
   targetLanguage?: string;
   consent?: string;
   offlineMode?: boolean;
+  /** Which on-device model the `offline` source runs. */
+  localSpeechModel?: "speech" | "speechTurbo";
   localTranslationReady?: boolean;
   audioInputLabel?: string;
   audioInputSupported?: boolean;
@@ -805,7 +814,8 @@ export function readinessRows(input: {
   const sourceLanguage = input.sourceLanguage ?? "ko-KR";
   const targetLanguage = input.targetLanguage ?? "en-US";
 
-  const language = languageRow({ demo, source, sourceLanguage, targetLanguage });
+  const turbo = input.localSpeechModel === "speechTurbo";
+  const language = languageRow({ demo, source, sourceLanguage, targetLanguage, turbo, offlineMode: input.offlineMode });
 
   const audio: ReadinessRow = input.remote && !demo
     ? remoteAudioRow(input.remote, RAW_AUDIO_SOURCES.has(source), input.context === "worship")
@@ -862,7 +872,9 @@ export function readinessRows(input: {
               };
 
   const recognition: ReadinessRow = source === "offline"
-    ? { label: "인식", value: "기기 내 한국어 인식", level: "limited", detail: "짧은 음성 단위로 한 문장씩 표시합니다." }
+    ? turbo
+      ? { label: "인식", value: "기기 내 다국어 음성 인식", level: "limited", detail: "음성을 밖으로 보내지 않아요. 짧은 음성 단위로 한 문장씩 표시합니다." }
+      : { label: "인식", value: "기기 내 한국어 인식", level: "limited", detail: "짧은 음성 단위로 한 문장씩 표시합니다." }
     : demo
     ? { label: "인식", value: "녹음에 포함되어 있습니다", level: "ready" }
     : source === "webspeech"
@@ -997,6 +1009,8 @@ function languageRow(input: {
   source: SttProviderId;
   sourceLanguage: string;
   targetLanguage: string;
+  turbo?: boolean;
+  offlineMode?: boolean;
 }): ReadinessRow {
   const pair = `${languageName(input.sourceLanguage)} → ${languageName(input.targetLanguage)}`;
   const problem = liveLanguagePairProblem(input.sourceLanguage, input.targetLanguage);
@@ -1008,6 +1022,15 @@ function languageRow(input: {
     return { label: "언어", value: "한국어 → English (데모 고정)", level: "ready" };
   }
 
+  // Turbo recognises the counter's eight languages. Without internet the
+  // translation is still the on-device Korean → English pack, so offline mode
+  // keeps that pair; online, translation runs as it always has.
+  if (input.source === "offline" && input.turbo && !input.offlineMode && turboReleaseQualityBlocked(input.sourceLanguage)) {
+    return { label: "언어", value: pair, level: "blocked", detail: TURBO_QUALITY_MESSAGE };
+  }
+  if (input.source === "offline" && input.turbo && !input.offlineMode) return turboLanguage(input.sourceLanguage)
+    ? { label: "언어", value: pair, level: "ready" }
+    : { label: "언어", value: pair, level: "blocked", detail: "선택한 언어는 기기 내 음성 인식을 지원하지 않아요." };
   if (input.source === "offline") return isKoEn(input.sourceLanguage, input.targetLanguage)
     ? { label: "언어", value: pair, level: "ready" }
     : { label: "언어", value: pair, level: "blocked", detail: "기기 내 인식은 한국어 → 영어 통역을 지원합니다." };
