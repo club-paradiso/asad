@@ -71,33 +71,45 @@
     "count": 24
   },
   "vi": {
-    "passed": false,
-    "count": 0,
-    "meanCer": null,
-    "corpusCer": null,
-    "wer": null,
-    "reasons": [
-      "Pending: no complete reviewed CPU baseline"
-    ]
+    "passed": true,
+    "wer": 0.09259259259259259,
+    "maxWer": 0.5,
+    "reasons": [],
+    "meanCer": 0.050990956304973696,
+    "corpusCer": 0.04946043165467626,
+    "worstCer": 0.16666666666666666,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.2,
+    "count": 12
   },
   "id": {
-    "passed": false,
-    "count": 0,
-    "meanCer": null,
-    "corpusCer": null,
-    "wer": null,
-    "reasons": [
-      "Pending: no complete reviewed CPU baseline"
-    ]
+    "passed": true,
+    "wer": 0.07883817427385892,
+    "maxWer": 0.5,
+    "reasons": [],
+    "meanCer": 0.03602971199207274,
+    "corpusCer": 0.032280701754385965,
+    "worstCer": 0.13157894736842105,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.2,
+    "count": 12
   },
   "hi": {
     "passed": false,
-    "count": 0,
-    "meanCer": null,
-    "corpusCer": null,
-    "wer": null,
+    "wer": 0.39403973509933776,
+    "maxWer": 0.5,
     "reasons": [
-      "Pending: no complete reviewed CPU baseline"
-    ]
+      "Unknown token",
+      "Corpus CER exceeds ceiling or is missing"
+    ],
+    "meanCer": 0.17821654503542236,
+    "corpusCer": 0.2415686274509804,
+    "worstCer": 0.5727272727272728,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.2,
+    "count": 12
   }
 }

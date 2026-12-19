@@ -55,21 +55,25 @@ For exploratory coverage, stage the three-row pilot with `node scripts/asr-fleur
 
 ## Local measurements (2026-12-19 KST, draft review)
 
-All voice clips below are public research fixtures. No user recordings, paid inference, new API credentials or deployment. The Turbo CPU run is in progress; the reviewed baseline intentionally carries nulls for unmeasured locales. CI must fail until the missing baseline evidence has been reviewed. Do not silently replace the pending data with a later run's scores.
+All voice clips below are public research fixtures. No user recordings, paid inference, new API credentials or deployment. The Turbo CPU run completed 108 of 108 clips with all model and fixture pins verified. The reviewed baseline records the full run, including failing languages. CI must fail until all eight language gates pass. Do not silently replace the reviewed data with a later run's scores.
 
 | Locale | Turbo CPU mean CER | OmniASR dynamic INT8 mean CER | Turbo auto-selection |
 | --- | ---: | ---: | --- |
 | ko | 2.65% | 8.41% | candidate |
 | en | 1.03% | 4.37% | candidate |
-| zh | 9.14% | 13.38% | blocked/pending |
+| zh | 9.14% | 13.38% | blocked |
 | ru | 1.94% | 4.78% | candidate |
-| mn | 43.51% | 15.73% | blocked/pending |
-| vi | pending | 11.60% | blocked/pending |
-| id | pending | 6.24% | blocked/pending |
-| hi | pending | 25.90% | blocked/pending |
+| mn | 43.51% | 15.73% | blocked |
+| vi | 5.10% | 11.60% | candidate |
+| id | 3.60% | 6.24% | candidate |
+| hi | 17.82% | 25.90% | blocked |
+
+Turbo passed five of the eight language gates. Mandarin failed the worst-utterance limit (82.35% versus 80%); Mongolian failed both CER ceilings and WER (93.85% versus 65%); Hindi failed corpus CER (24.16% versus 20%) and emitted an unknown/replacement character. No thresholds were relaxed.
 
 OmniASR dynamic passed seven of eight provisional language gates on 108 clips. Hindi failed (25.90% mean CER and two Arabic-script transcripts). The model is an experimental candidate, never selected by the product. On the separate 24-clip Mongolian sample it scored 16.74% mean CER, 18.35% corpus CER, 60.40% WER versus FP32 16.66%, 18.24%, 58.99%. The dynamic file is 328,193,802 bytes versus FP32 1,302,396,166 bytes (74.8% smaller). The original PR's 78.1% is based on different samples. The new results cannot be treated as a paired percentage improvement over that number.
 
 Chromium 158, Linux lab, WASM four threads, real worker, 24 clips, 16.65% mean CER, zero blocked network requests during the offline run. The worker processed 274.5 s of speech in 193.1 s (one slower-than-real-time clip). Concurrent workloads preclude a controlled latency comparison. WebGPU adapter unavailable here; iPhone/Safari and physical target devices untested. The 10 dB synthetic noise test scored 25.96% CER and 75.56% WER, failing the word-error ceiling. All six silence/noise-only controls returned empty text. Real counter speech and native-speaker review remain outstanding.
 
-The release remains blocked. Review the remaining CPU results, failed languages, noisy speech, native-speaker field utterances and actual-device behavior before merger or activation. The model's public source and ONNX conversion are linked in scripts/whisper-mn-experimental-models.json; honor the applicable Apache-2.0 conditions.
+The release remains blocked. Resolve the failed language gates and review noisy speech, native-speaker field utterances and actual-device behavior before merger or activation. The model's public source and ONNX conversion are linked in scripts/whisper-mn-experimental-models.json; honor the applicable Apache-2.0 conditions.
+
+The follow-up browser E2E confirms that rejecting the remote voice consent prompt leaves recognition and credential requests untouched, including during counter setup. Accepting consent preserves the editable transcript workflow. All 52 local Chromium checks passed twice. The initial remote E2E did not account for the new prompt; the regression test now exercises both decisions.
