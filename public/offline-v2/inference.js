@@ -1,4 +1,5 @@
 import { env, pipeline } from "./transformers.min.js";
+import { turboDecodeOptions } from "./whisper-quality.mjs";
 
 const runtime = new URL("./", import.meta.url).href;
 const networkFetch = self.fetch.bind(self);
@@ -180,14 +181,14 @@ self.addEventListener("message", ({ data }) => {
       publish({ ok: true });
       return;
     }
-    if (kind === "speechTurbo" && !options?.language) throw new Error("On-device Whisper needs a language.");
+    const decodeOptions = kind === "speechTurbo" ? turboDecodeOptions(options?.language) : null;
     const { run, translate, device, setupMs } = await load(kind, spec);
     publish({ loading: false });
     const started = performance.now();
     const result = kind === "speech"
       ? (await run(input, { language: "ko", task: "transcribe", return_timestamps: false, max_new_tokens: 96 })).text
       : kind === "speechTurbo"
-      ? (await run(input, { language: options?.language, task: "transcribe", return_timestamps: false, max_new_tokens: 160 })).text
+      ? (await run(input, decodeOptions)).text
       : translate ? await translate(input)
       : (await run(input, { max_new_tokens: 160, truncation: true })).at(0)?.translation_text;
     publish({ ok: true, result, ms: performance.now() - started, device, setupMs });

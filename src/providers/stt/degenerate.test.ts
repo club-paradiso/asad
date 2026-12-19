@@ -6,6 +6,7 @@ describe("degenerate Whisper output", () => {
     expect(isDegenerateTranscript("Та перимеджүдэг харамхээд үүмдээдэгээээээээээээээээээээээ")).toBe(true);
     expect(isDegenerateTranscript("네네네네네네네네네네네네")).toBe(true);
     expect(isDegenerateTranscript("hahahahahahahahahaha")).toBe(true);
+    expect(isDegenerateTranscript("паспорт авчирсан, ".repeat(4))).toBe(true);
   });
 
   it("keeps ordinary sentences in the eight counter languages", () => {
@@ -20,6 +21,8 @@ describe("degenerate Whisper output", () => {
       "अर्जेंटीना दुनिया में सबसे अच्छी पोलो टीम के लिए जाना जाता है।",
       "2026년 12월 18일 오전 9시 30분",
       "1111-2222",
+      "111111111111",
+      "passport number 123 passport number 456 passport number 789 passport number 012",
     ]) expect(isDegenerateTranscript(text)).toBe(false);
   });
 });

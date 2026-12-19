@@ -1,0 +1,103 @@
+{
+  "ko": {
+    "passed": true,
+    "wer": 0.12886597938144329,
+    "maxWer": 0.45,
+    "reasons": [],
+    "meanCer": 0.026540797475054573,
+    "corpusCer": 0.029159519725557463,
+    "worstCer": 0.10144927536231885,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.15,
+    "count": 12
+  },
+  "en": {
+    "passed": true,
+    "wer": 0.026785714285714284,
+    "maxWer": 0.45,
+    "reasons": [],
+    "meanCer": 0.010263604458328511,
+    "corpusCer": 0.014247551202137132,
+    "worstCer": 0.10077519379844961,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.15,
+    "count": 12
+  },
+  "zh": {
+    "passed": false,
+    "wer": 0.08189655172413793,
+    "maxWer": 0.45,
+    "reasons": [
+      "Worst utterance CER exceeds ceiling or is missing"
+    ],
+    "meanCer": 0.09144911664454365,
+    "corpusCer": 0.06265664160401002,
+    "worstCer": 0.8235294117647058,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.15,
+    "count": 12
+  },
+  "ru": {
+    "passed": true,
+    "wer": 0.04285714285714286,
+    "maxWer": 0.45,
+    "reasons": [],
+    "meanCer": 0.019384818443844258,
+    "corpusCer": 0.02106084243369735,
+    "worstCer": 0.1885245901639344,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.15,
+    "count": 12
+  },
+  "mn": {
+    "passed": false,
+    "wer": 0.9385342789598109,
+    "maxWer": 0.65,
+    "reasons": [
+      "Mean CER exceeds ceiling or is missing",
+      "Corpus CER exceeds ceiling or is missing",
+      "Corpus WER exceeds ceiling or is missing"
+    ],
+    "meanCer": 0.43513559700469556,
+    "corpusCer": 0.4354010272619518,
+    "worstCer": 0.6880733944954128,
+    "rejected": 0,
+    "minimum": 24,
+    "maxCer": 0.3,
+    "count": 24
+  },
+  "vi": {
+    "passed": false,
+    "count": 0,
+    "meanCer": null,
+    "corpusCer": null,
+    "wer": null,
+    "reasons": [
+      "Pending: no complete reviewed CPU baseline"
+    ]
+  },
+  "id": {
+    "passed": false,
+    "count": 0,
+    "meanCer": null,
+    "corpusCer": null,
+    "wer": null,
+    "reasons": [
+      "Pending: no complete reviewed CPU baseline"
+    ]
+  },
+  "hi": {
+    "passed": false,
+    "count": 0,
+    "meanCer": null,
+    "corpusCer": null,
+    "wer": null,
+    "reasons": [
+      "Pending: no complete reviewed CPU baseline"
+    ]
+  }
+}

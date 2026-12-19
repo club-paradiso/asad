@@ -63,7 +63,7 @@ import { CONTEXT_LABEL_KO } from "@/interpreter/context/context-mode";
 import { HomeLink } from "@/components/HomeLink";
 import { useOnline } from "@/hooks/useOnline";
 import { OfflineSettings, useOfflineRuntime } from "./OfflineSettings";
-import { isKoEn, localRuntime, turboLanguage } from "@/providers/offline/runtime";
+import { isKoEn, localRuntime, turboLanguage, turboReleaseQualityBlocked, TURBO_QUALITY_MESSAGE } from "@/providers/offline/runtime";
 import { LiveConsole } from "./LiveConsole";
 import { LanguagePair } from "./LanguagePair";
 import {
@@ -873,7 +873,7 @@ export function readinessRows(input: {
 
   const recognition: ReadinessRow = source === "offline"
     ? turbo
-      ? { label: "인식", value: "기기 안 Whisper large-v3-turbo", level: "limited", detail: "음성을 밖으로 보내지 않아요. 짧은 음성 단위로 한 문장씩 표시합니다." }
+      ? { label: "인식", value: "기기 내 다국어 음성 인식", level: "limited", detail: "음성을 밖으로 보내지 않아요. 짧은 음성 단위로 한 문장씩 표시합니다." }
       : { label: "인식", value: "기기 내 한국어 인식", level: "limited", detail: "짧은 음성 단위로 한 문장씩 표시합니다." }
     : demo
     ? { label: "인식", value: "녹음에 포함되어 있습니다", level: "ready" }
@@ -1025,9 +1025,12 @@ function languageRow(input: {
   // Turbo recognises the counter's eight languages. Without internet the
   // translation is still the on-device Korean → English pack, so offline mode
   // keeps that pair; online, translation runs as it always has.
+  if (input.source === "offline" && input.turbo && !input.offlineMode && turboReleaseQualityBlocked(input.sourceLanguage)) {
+    return { label: "언어", value: pair, level: "blocked", detail: TURBO_QUALITY_MESSAGE };
+  }
   if (input.source === "offline" && input.turbo && !input.offlineMode) return turboLanguage(input.sourceLanguage)
     ? { label: "언어", value: pair, level: "ready" }
-    : { label: "언어", value: pair, level: "blocked", detail: "기기 안 Whisper는 한국어·영어·중국어·러시아어·몽골어·베트남어·인도네시아어·힌디어 음성을 인식해요." };
+    : { label: "언어", value: pair, level: "blocked", detail: "선택한 언어는 기기 내 음성 인식을 지원하지 않아요." };
   if (input.source === "offline") return isKoEn(input.sourceLanguage, input.targetLanguage)
     ? { label: "언어", value: pair, level: "ready" }
     : { label: "언어", value: pair, level: "blocked", detail: "기기 내 인식은 한국어 → 영어 통역을 지원합니다." };

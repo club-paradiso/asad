@@ -1,6 +1,5 @@
-// v9: a new install refreshes the prepared offline worker (inference.js),
-// which gained on-device Whisper large-v3-turbo.
-const CACHE = "tong-yuck-shell-v9";
+// v11: refresh the prepared worker and its shared Whisper decoder policy.
+const CACHE = "tong-yuck-shell-v11";
 const OFFLINE = "asad-offline-shell-v2";
 const READY = "/offline-v2/shell-ready";
 const PAGES = ["/", "/listen", "/live"];
@@ -8,6 +7,7 @@ const SHELL = [...PAGES, "/prep", "/sessions", "/manifest.webmanifest", "/icons/
 const RUNTIME = new Set([
   "/offline-v2/inference.js",
   "/offline-v2/source-vocab.mjs",
+  "/offline-v2/whisper-quality.mjs",
   "/offline-v2/transformers.min.js",
   "/offline-v2/ort-wasm-simd-threaded.jsep.mjs",
   "/offline-v2/ort-wasm-simd-threaded.jsep.wasm",
@@ -63,8 +63,8 @@ self.addEventListener("install", (event) => {
           if (!(await prepared.match(path))) return;
           // Install the new dependency first. A failed upgrade must not leave
           // the old shell with a worker that imports a missing module.
-          const vocab = "/offline-v2/source-vocab.mjs";
-          for (const file of [vocab, path]) {
+          const dependencies = ["/offline-v2/source-vocab.mjs", "/offline-v2/whisper-quality.mjs"];
+          for (const file of [...dependencies, path]) {
             const updated = await fetch(file, { cache: "reload", redirect: "error" });
             if (!updated.ok || !updated.headers.get("content-type")?.includes("javascript")) return;
             await prepared.put(file, updated);
@@ -72,8 +72,8 @@ self.addEventListener("install", (event) => {
           const marker = await prepared.match(READY);
           if (marker) {
             const paths = await marker.json();
-            if (Array.isArray(paths) && !paths.includes(vocab)) {
-              await prepared.put(READY, new Response(JSON.stringify([...paths, vocab])));
+            if (Array.isArray(paths)) {
+              await prepared.put(READY, new Response(JSON.stringify([...new Set([...paths, ...dependencies])])));
             }
           }
         })(),

@@ -3,7 +3,7 @@ import { LocalSpeechProvider } from "./speech";
 import { localRuntime } from "./runtime";
 
 vi.mock("./runtime", async (original) => ({
-  turboLanguage: (await original<typeof import("./runtime")>()).turboLanguage,
+  ...(await original<typeof import("./runtime")>()),
   localRuntime: {
     snapshot: () => ({ speech: { status: "ready" }, speechTurbo: { status: "ready" } }),
     prepare: vi.fn(async () => {}),
@@ -39,19 +39,29 @@ describe("chunked local speech", () => {
 
   it("sends Turbo the speaker's language, never an auto-detect", async () => {
     vi.mocked(localRuntime.run).mockClear();
-    const provider = new LocalSpeechProvider({ model: "speechTurbo", language: "mn-MN" });
+    const provider = new LocalSpeechProvider({ model: "speechTurbo", language: "ru-RU" });
     const stable = vi.fn();
     provider.onStable(stable);
     await provider.connect();
     for (let i = 0; i < 25; i++) provider.sendAudio(frame(3200));
     for (let i = 0; i < 28; i++) provider.sendAudio(frame(0));
     await vi.waitFor(() => expect(stable).toHaveBeenCalledOnce());
-    expect(localRuntime.run).toHaveBeenCalledWith("speechTurbo", expect.any(Float32Array), expect.any(AbortSignal), { language: "mn" });
+    expect(localRuntime.run).toHaveBeenCalledWith("speechTurbo", expect.any(Float32Array), expect.any(AbortSignal), { language: "ru" });
     await provider.disconnect();
+  });
+
+  it("refuses unqualified Mongolian Turbo before loading or recording", async () => {
+    const provider = new LocalSpeechProvider({ model: "speechTurbo", language: "mn-MN" });
+    await expect(provider.connect()).rejects.toThrow(/정확도 검증/);
+  });
+
+  it("does not reuse Mandarin results for Traditional Chinese", async () => {
+    const provider = new LocalSpeechProvider({ model: "speechTurbo", language: "zh-TW" });
+    await expect(provider.connect()).rejects.toThrow(/정확도 검증/);
   });
 
   it("refuses a language outside Turbo's eight instead of guessing", async () => {
     const provider = new LocalSpeechProvider({ model: "speechTurbo", language: "th-TH" });
-    await expect(provider.connect()).rejects.toThrow(/몽골어/);
+    await expect(provider.connect()).rejects.toThrow(/지원하지 않아요/);
   });
 });

@@ -114,12 +114,23 @@ const nextTask = async () => { await Promise.resolve(); await Promise.resolve();
 
 describe("CounterSpeechController", () => {
   it("uses prepared on-device Whisper first and sends nothing to cloud or HF", async () => {
-    const run = harness({ cloud: true, browser: true, hf: true, local: true, localText: "Би паспортоо авчирсан", language: "mn-MN" });
+    const run = harness({ cloud: true, browser: true, hf: true, local: true, localText: "Я принёс паспорт", language: "ru-RU" });
     const resultPromise = run.controller.listen();
     await vi.waitFor(() => expect(run.phases).toContain("listening"));
     run.controller.stop();
-    await expect(resultPromise).resolves.toEqual({ text: "Би паспортоо авчирсан", usedFallback: false });
-    expect(run.dependencies.transcribeLocal).toHaveBeenCalledWith(expect.objectContaining({ language: "mn-MN" }));
+    await expect(resultPromise).resolves.toEqual({ text: "Я принёс паспорт", usedFallback: false });
+    expect(run.dependencies.transcribeLocal).toHaveBeenCalledWith(expect.objectContaining({ language: "ru-RU" }));
+    expect(run.dependencies.fetchCredentials).not.toHaveBeenCalled();
+    expect(run.dependencies.transcribeHf).not.toHaveBeenCalled();
+    expect(run.providers).toHaveLength(0);
+  });
+
+  it("blocks unqualified prepared Mongolian Turbo before microphone or external STT", async () => {
+    const run = harness({ cloud: true, browser: true, hf: true, local: true, language: "mn-MN" });
+    const microphone = vi.spyOn(run.dependencies, "createMicrophone");
+    await expect(run.controller.listen()).resolves.toEqual({ text: "", failure: "unsupported-language", usedFallback: false });
+    expect(microphone).not.toHaveBeenCalled();
+    expect(run.dependencies.transcribeLocal).not.toHaveBeenCalled();
     expect(run.dependencies.fetchCredentials).not.toHaveBeenCalled();
     expect(run.dependencies.transcribeHf).not.toHaveBeenCalled();
     expect(run.providers).toHaveLength(0);

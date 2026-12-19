@@ -49,7 +49,7 @@ import {
 } from "@/providers/stt";
 import type { DemoBeat, DemoScript } from "@/demo/types";
 import { demoScriptFor } from "@/demo/sermon-script";
-import { isEnglishTranslation, isKoEn, localRuntime, turboLanguage } from "@/providers/offline/runtime";
+import { isEnglishTranslation, isKoEn, localRuntime, turboLanguage, turboReleaseQualityBlocked, TURBO_QUALITY_MESSAGE } from "@/providers/offline/runtime";
 import { translateLocally } from "@/providers/offline/translation";
 import { guardedFetch } from "@/lib/session-client";
 import { ClientLatencyQueue } from "./client-latency";
@@ -577,8 +577,11 @@ export function useLiveSession(options: LiveSessionOptions) {
         throw new TransportError("unsupported", "Offline recognition needs a local microphone. End this session and choose a device input.");
       }
       const turbo = current.localSpeechModel === "speechTurbo";
+      if (source === "offline" && turbo && turboReleaseQualityBlocked(current.sourceLanguage)) {
+        throw new TransportError("unsupported", TURBO_QUALITY_MESSAGE);
+      }
       if (source === "offline" && turbo && !offlineSessionRef.current && !turboLanguage(current.sourceLanguage)) {
-        throw new TransportError("unsupported", "On-device Whisper recognises Korean, English, Chinese, Russian, Mongolian, Vietnamese, Indonesian and Hindi.");
+        throw new TransportError("unsupported", "On-device Whisper recognises Korean, English, Chinese, Russian, Vietnamese, Indonesian and Hindi.");
       }
       if (source === "offline" && (!turbo || offlineSessionRef.current) && !isKoEn(current.sourceLanguage, current.targetLanguage)) {
         throw new TransportError("unsupported", "Local interpretation supports Korean speech and English output.");

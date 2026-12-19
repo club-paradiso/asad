@@ -130,6 +130,31 @@ describe("HF Counter STT boundary", () => {
     expect(result).toMatchObject({ ok: false, status: 502 });
   });
 
+  it.each(["...", "паспорт авчирсан ".repeat(4)])("refuses unusable HF output: %s", async (text) => {
+    const result = await requestHfTranscription({
+      token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: "mn-MN",
+      fetcher: async () => new Response(JSON.stringify({ text }), { status: 200 }),
+    });
+    expect(result).toMatchObject({ ok: false, status: 502 });
+  });
+
+  it("refuses an Arabic-script transcription for a Hindi request", async () => {
+    const result = await requestHfTranscription({
+      token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: "hi-IN",
+      fetcher: async () => new Response(JSON.stringify({ text: "دنیا میں سبسے اچھی" }), { status: 200 }),
+    });
+    expect(result).toMatchObject({ ok: false, status: 502 });
+  });
+
+  it("keeps repeated digits in HF output", async () => {
+    const text = "111111111111";
+    const result = await requestHfTranscription({
+      token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: "mn-MN",
+      fetcher: async () => new Response(JSON.stringify({ text }), { status: 200 }),
+    });
+    expect(result).toEqual({ ok: true, text });
+  });
+
   it("treats a 200 without text as a failure, not an empty turn", async () => {
     const result = await requestHfTranscription({
       token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: "mn-MN",

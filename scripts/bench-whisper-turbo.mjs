@@ -6,7 +6,7 @@
  * 1. Downloads every file the browser will download, at the pinned revision in
  *    src/providers/offline/models.json, and checks bytes + SHA-256. A model
  *    file that changed upstream fails here, not on a counter PC.
- * 2. Fetches a few FLEURS validation utterances (CC-BY-4.0) for each of the eight
+ * 2. Fetches 12 FLEURS validation utterances per language (24 for Mongolian, CC-BY-4.0) for each of the eight
  *    counter languages and transcribes them with the language set, the way the
  *    app calls the model. Reports character error rate, latency and memory.
  *
@@ -15,14 +15,18 @@
  * Accuracy is the useful part: the same quantised weights are being decoded.
  */
 import { createHash } from "node:crypto";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createWriteStream } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline as streamPipeline } from "node:stream/promises";
 import os from "node:os";
+import { turboDecodeOptions } from "../public/offline-v2/whisper-quality.mjs";
+import { LANGUAGES, OFFSETS, score, evaluateLanguage, evaluateGate } from "./whisper-turbo-quality.mjs";
 
-const [workArg, outArg] = process.argv.slice(2);
+const args = process.argv.slice(2).filter(arg => arg !== "--prepare-only");
+if (args.length > 2 || args.some(arg => arg.startsWith("--"))) throw Error("Unexpected benchmark argument");
+const [workArg, outArg] = args;
 if (!workArg) throw new Error("Usage: node scripts/bench-whisper-turbo.mjs <work-dir> [out.json]");
 const work = resolve(workArg);
 const out = outArg ? resolve(outArg) : join(work, "whisper-turbo.json");
@@ -31,23 +35,11 @@ const models = JSON.parse(await readFile(new URL("src/providers/offline/models.j
 const spec = models.speechTurbo;
 if (!spec) throw new Error("models.json has no speechTurbo entry");
 
-// FLEURS config, Whisper code, the app's language tag.
-const LANGUAGES = [
-  ["ko_kr", "ko", "ko-KR"],
-  ["en_us", "en", "en-US"],
-  ["cmn_hans_cn", "zh", "zh-CN"],
-  ["ru_ru", "ru", "ru-RU"],
-  ["mn_mn", "mn", "mn-MN"],
-  ["vi_vn", "vi", "vi-VN"],
-  ["id_id", "id", "id-ID"],
-  ["hi_in", "hi", "hi-IN"],
-];
-const PER_LANGUAGE = Number(process.env.TURBO_SAMPLES ?? 3);
-// Skip the first rows: public/offline-v1/ko-check.wav came from ko_kr/validation.
-const OFFSET = 10;
-
-
+// No environment override may shrink a release gate below its fixed sample size.
+await mkdir(dirname(out), { recursive: true });
+await rm(out, { force: true });
 async function download(url, target) {
+  if (process.env.ASR_LOCAL_FIXTURES === "1") throw new Error("Missing verified local model file");
   await mkdir(dirname(target), { recursive: true });
   const response = await fetch(url, { redirect: "follow" });
   if (!response.ok || !response.body) throw new Error(`Download failed ${response.status}: ${url}`);
@@ -64,106 +56,39 @@ async function fileHash(path) {
 // 1. Pinned files. Bootstrap: a spec still pointing at "main" with empty
 // hashes is resolved to the current commit and reported, never accepted.
 let revision = spec.revision;
-if (revision === "main") {
-  const response = await fetch(`https://huggingface.co/api/models/${spec.repo}/revision/main`);
-  if (!response.ok) throw new Error(`Could not resolve ${spec.repo}@main: ${response.status}`);
-  revision = (await response.json()).sha;
-}
-const modelDir = join(work, "models", spec.repo);
 const verified = [];
-for (const file of spec.files) {
-  const target = join(modelDir, file.path);
-  const existing = await stat(target).catch(() => null);
-  if (!existing || existing.size !== file.bytes) {
-    await download(`https://huggingface.co/${spec.repo}/resolve/${revision}/${file.path}`, target);
+let pinError;
+try {
+  if (revision === "main") {
+    const response = await fetch(`https://huggingface.co/api/models/${spec.repo}/revision/main`);
+    if (!response.ok) throw new Error(`Could not resolve ${spec.repo}@main: ${response.status}`);
+    revision = (await response.json()).sha;
   }
-  const bytes = (await stat(target)).size;
-  const hash = await fileHash(target);
-  verified.push({ path: file.path, bytes, sha256: hash, ok: bytes === file.bytes && hash === file.sha256 });
+  const modelDir = join(work, "models", spec.repo);
+  for (const file of spec.files) {
+    const target = join(modelDir, file.path);
+    const existing = await stat(target).catch(() => null);
+    if (!existing || existing.size !== file.bytes) {
+      await download(`https://huggingface.co/${spec.repo}/resolve/${revision}/${file.path}`, target);
+    }
+    const bytes = (await stat(target)).size;
+    const hash = await fileHash(target);
+    verified.push({ path: file.path, bytes, sha256: hash, ok: bytes === file.bytes && hash === file.sha256 });
+  }
+} catch (error) {
+  pinError = error instanceof Error ? error.message : String(error);
 }
-const pinned = revision === spec.revision && verified.every((file) => file.ok);
+const pinned = !pinError && /^[a-f0-9]{40}$/.test(spec.revision) && revision === spec.revision &&
+  verified.length === spec.files.length && verified.length > 0 && verified.every((file) => file.ok);
 
 // 2. FLEURS samples through the datasets-server rows API.
-function decodeWav(buffer) {
-  const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-  if (buffer.toString("ascii", 0, 4) !== "RIFF" || buffer.toString("ascii", 8, 12) !== "WAVE") throw new Error("Not a WAV file");
-  let offset = 12;
-  let format;
-  let channels;
-  let rate;
-  let bits;
-  while (offset + 8 <= buffer.length) {
-    const id = buffer.toString("ascii", offset, offset + 4);
-    const size = view.getUint32(offset + 4, true);
-    const body = offset + 8;
-    if (id === "fmt ") {
-      format = view.getUint16(body, true);
-      channels = view.getUint16(body + 2, true);
-      rate = view.getUint32(body + 4, true);
-      bits = view.getUint16(body + 14, true);
-    } else if (id === "data") {
-      const frames = Math.floor(size / (channels * (bits / 8)));
-      const mono = new Float32Array(frames);
-      for (let frame = 0; frame < frames; frame++) {
-        let sum = 0;
-        for (let channel = 0; channel < channels; channel++) {
-          const at = body + (frame * channels + channel) * (bits / 8);
-          sum += format === 3 ? view.getFloat32(at, true) : view.getInt16(at, true) / 32768;
-        }
-        mono[frame] = sum / channels;
-      }
-      if (rate === 16000) return mono;
-      // Linear resample; FLEURS is already 16 kHz, this is only a guard.
-      const ratio = rate / 16000;
-      return Float32Array.from({ length: Math.floor(frames / ratio) }, (_, i) => mono[Math.floor(i * ratio)]);
-    }
-    offset = body + size + (size % 2);
-  }
-  throw new Error("WAV has no data chunk");
-}
+import { samples } from "./asr-fleurs.mjs";
 
-async function samples(config) {
-  // The validation split: every config's validation Parquet is under the
-  // rows API's 300 MB scan limit, which several test splits exceed.
-  const url = `https://datasets-server.huggingface.co/rows?dataset=google%2Ffleurs&config=${config}&split=validation&offset=${OFFSET}&length=${PER_LANGUAGE}`;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`FLEURS rows failed for ${config}: ${response.status}`);
-  const { rows } = await response.json();
-  const result = [];
-  for (const { row } of rows) {
-    const source = Array.isArray(row.audio) ? row.audio[0] : row.audio;
-    const audio = await fetch(source.src);
-    if (!audio.ok) throw new Error(`FLEURS audio failed for ${config}: ${audio.status}`);
-    const bytes = Buffer.from(await audio.arrayBuffer());
-    if (!(source.type ?? "").includes("wav") && bytes.toString("ascii", 0, 4) !== "RIFF") {
-      throw new Error(`FLEURS audio for ${config} is ${source.type}, not WAV`);
-    }
-    result.push({ id: row.id, reference: row.transcription, audio: decodeWav(bytes) });
-  }
-  return result;
+if (process.argv.includes("--prepare-only")) {
+  if (!pinned) throw new Error(pinError ?? "Model integrity failure");
+  for (const policy of LANGUAGES) await samples(policy, join(work, "fleurs"));
+  process.exit(0);
 }
-
-// Character error rate on letters and digits only: punctuation, spacing and
-// case are not what a counter conversation depends on.
-const normalise = (text) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-function cer(reference, hypothesis) {
-  const a = [...normalise(reference)];
-  const b = [...normalise(hypothesis)];
-  if (!a.length) return b.length ? 1 : 0;
-  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const current = [i];
-    for (let j = 1; j <= b.length; j++) {
-      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    }
-    previous = current;
-  }
-  return previous[b.length] / a.length;
-}
-
-const { env, pipeline } = await import("@huggingface/transformers");
-env.allowRemoteModels = false;
-env.localModelPath = join(work, "models") + "/";
 
 let peak = Math.round(process.memoryUsage.rss() / 1048576);
 const sampler = setInterval(() => { peak = Math.max(peak, Math.round(process.memoryUsage.rss() / 1048576)); }, 50);
@@ -175,9 +100,13 @@ const started = performance.now();
 let run;
 let loadError;
 try {
+  if (!pinned) throw new Error(pinError ?? "Pinned model files did not match models.json.");
+  const { env, pipeline } = await import("@huggingface/transformers");
+  env.allowRemoteModels = false;
+  env.localModelPath = join(work, "models") + "/";
   run = await pipeline("automatic-speech-recognition", spec.repo, {
-    device: "cpu", dtype: spec.dtype, local_files_only: true,
-    session_options: { enableCpuMemArena: false },
+    revision: spec.revision, device: "cpu", dtype: spec.dtype, local_files_only: true,
+    session_options: { enableCpuMemArena: false, intraOpNumThreads: 4 },
   });
 } catch (error) {
   loadError = error instanceof Error ? error.message : String(error);
@@ -185,29 +114,50 @@ try {
 const loadMs = Math.round(performance.now() - started);
 
 const languages = [];
+const mnBaseline = [];
+let mnBaselineError;
 if (run) {
-  for (const [config, code, tag] of LANGUAGES) {
+  for (const policy of LANGUAGES) {
+    const { config, code, tag } = policy;
     const rows = [];
     let failure;
     try {
-      for (const sample of await samples(config)) {
+      for (const sample of await samples(policy, join(work, "fleurs"), process.env.ASR_LOCAL_FIXTURES === "1")) {
         const t = performance.now();
-        const { text } = await run(sample.audio, { language: code, task: "transcribe", max_new_tokens: 160 });
+        const { text } = await run(sample.audio, turboDecodeOptions(code));
+        const output = typeof text === "string" ? text.trim() : "";
         rows.push({
           id: sample.id,
+          index: sample.index,
+          audioSha256: sample.audioSha256,
           seconds: +(sample.audio.length / 16000).toFixed(1),
           ms: Math.round(performance.now() - t),
-          cer: +cer(sample.reference, text).toFixed(3),
+          ...score(sample.reference, output),
           reference: sample.reference,
-          output: text.trim(),
+          output,
         });
         peak = Math.max(peak, Math.round(process.memoryUsage.rss() / 1048576));
+        // Optional paired A/B on the identical Mongolian audio, with the original
+        // PR #209 greedy settings. Diagnostic only; never substitutes for the
+        // candidate result or weakens the strict gate.
+        if (code === "mn" && process.env.TURBO_COMPARE_MN_BASELINE === "1" && !mnBaselineError) {
+          try {
+            const baselineStart = performance.now();
+            const baseline = await run(sample.audio, { language: code, task: "transcribe", return_timestamps: false, max_new_tokens: 160 });
+            const baselineText = typeof baseline.text === "string" ? baseline.text.trim() : "";
+            mnBaseline.push({ ...rows.at(-1), output: baselineText, ms: Math.round(performance.now() - baselineStart), ...score(sample.reference, baselineText) });
+          } catch (error) {
+            mnBaselineError = error instanceof Error ? error.message : String(error);
+          }
+        }
       }
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
     }
     const mean = (key) => rows.length ? +(rows.reduce((sum, row) => sum + row[key], 0) / rows.length).toFixed(3) : null;
-    languages.push({ tag, code, config, failure, meanCer: mean("cer"), meanMs: mean("ms"), rows });
+    languages.push({ tag, code, config, failure, ...evaluateLanguage(policy, rows, failure), meanMs: mean("ms"), rows });
+    await writeFile(out, JSON.stringify({pinned, gatePassed:false, incomplete:true, languages}));
+    console.log(code,rows.length,languages.at(-1).meanCer);
   }
   await run.dispose();
 }
@@ -221,10 +171,17 @@ const report = {
   downloadBytes: spec.files.reduce((sum, file) => sum + file.bytes, 0),
   environment: `${os.platform()} ${os.arch()} ${os.cpus()[0]?.model} x${os.cpus().length} · Node ${process.version} · ONNX Runtime CPU`,
   pinned,
+  pinError,
   files: verified,
   loadMs,
   loadError,
   peakRssMiB: peak,
+  dataset: { name: "google/fleurs", split: "validation", offsets: OFFSETS, revision: "rows API, content pinned by scripts/asr-fixtures.json" },
+  decodeOptions: Object.fromEntries(LANGUAGES.map(({ code }) => [code, turboDecodeOptions(code)])),
+  ...(process.env.TURBO_COMPARE_MN_BASELINE === "1" ? {
+    mnBaseline: { ...evaluateLanguage(LANGUAGES.find(policy => policy.code === "mn"), mnBaseline, mnBaselineError), rows: mnBaseline },
+  } : {}),
+  gatePassed: evaluateGate(languages, pinned, loadError),
   languages,
 };
 await writeFile(out, JSON.stringify(report, null, 2));
@@ -237,4 +194,7 @@ if (loadError) {
   console.error(`Model did not load: ${loadError}`);
   process.exitCode = 1;
 }
-if (languages.some((language) => language.failure)) process.exitCode = 1;
+if (!report.gatePassed) {
+  console.error("Whisper language quality gate failed (see report reasons).");
+  process.exitCode = 1;
+}

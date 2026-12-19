@@ -1,7 +1,8 @@
 "use client";
 
 import models from "./models.json";
-import { isDegenerateTranscript } from "@/providers/stt/degenerate";
+import qualification from "./asr-qualification.json";
+import { hasTranscriptContent, isDegenerateTranscript, wrongTranscriptScript } from "@/providers/stt/degenerate";
 
 export type LocalModel = keyof typeof models;
 type Status = "unavailable" | "downloading" | "loading" | "ready";
@@ -37,7 +38,7 @@ interface Reply {
 type Pending = { receive: (reply: Reply) => void; fail: (error: Error) => void };
 
 const RUNTIME = "/offline-v2/";
-const ASSETS = ["inference.js", "source-vocab.mjs", "transformers.min.js", "ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm", "ko-check.wav"];
+const ASSETS = ["inference.js", "source-vocab.mjs", "whisper-quality.mjs", "transformers.min.js", "ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm", "ko-check.wav"];
 const SHELL_CACHE = "asad-offline-shell-v2";
 const MARKER = "/offline-v2/shell-ready";
 const empty = (): ModelState => ({ status: "unavailable", samples: [] });
@@ -65,6 +66,18 @@ export const turboLanguage = (tag: string | undefined): string | null => {
   return base && (TURBO_LANGUAGES as readonly string[]).includes(base) ? base : null;
 };
 
+// A supported tokenizer does not qualify its locale. Keep registry tags
+// through this check so that e.g. zh-TW cannot inherit a zh-CN result.
+const qualifiedTags = models.speechTurbo.revision === qualification.revision ? qualification.qualified : [];
+export const turboReleaseQualityBlocked = (tag: string | undefined): boolean => {
+  const language = turboLanguage(tag);
+  if (!language || !tag) return false;
+  const normalized = tag.trim().replaceAll("_", "-").toLowerCase();
+  return !qualifiedTags.some(value => value.toLowerCase() === normalized ||
+    (normalized === language && value.split("-")[0] === language));
+};
+export const TURBO_QUALITY_MESSAGE = "선택한 언어의 기기 내 음성 인식은 정확도 검증 중입니다. 직접 입력해 주세요.";
+
 /**
  * Why this device cannot run Turbo, or null when it can.
  *
@@ -74,6 +87,8 @@ export const turboLanguage = (tag: string | undefined): string | null => {
  * before anything is downloaded, rather than after.
  */
 export async function turboUnsupportedReason(): Promise<string | null> {
+  const memory = (globalThis.navigator as Navigator & { deviceMemory?: number })?.deviceMemory;
+  if (memory !== undefined && memory <= 2) return "기기 메모리가 부족해요. 직접 입력해 주세요.";
   const gpu = (globalThis.navigator as Navigator & { gpu?: { requestAdapter(): Promise<{ features: Set<string> } | null> } })?.gpu;
   if (!gpu) return "이 브라우저는 WebGPU를 지원하지 않아 기기 안 Whisper를 쓸 수 없어요. 최신 크롬이나 엣지에서 열어 주세요.";
   const adapter = await gpu.requestAdapter().catch(() => null);
@@ -200,9 +215,12 @@ class LocalRuntime extends InferenceWorker {
   }
 
   async run(kind: LocalModel, input: string | Float32Array, signal?: AbortSignal, options?: RunOptions) {
-    if (kind === "speechTurbo" && !options?.language) {
+    if (kind === "speechTurbo" && !TURBO_LANGUAGES.some(code => code === options?.language)) {
       // Whisper would otherwise guess, and a guess is how Mongolian becomes Russian.
       throw new Error("기기 안 Whisper에는 인식할 언어가 필요해요.");
+    }
+    if (kind === "speechTurbo" && turboReleaseQualityBlocked(options?.language)) {
+      throw new Error(TURBO_QUALITY_MESSAGE);
     }
     let reply: Reply;
     try {
@@ -217,8 +235,9 @@ class LocalRuntime extends InferenceWorker {
       }
       throw error;
     }
-    const text = reply.result?.trim() ?? "";
-    if (kind === "speechTurbo" && isDegenerateTranscript(text)) {
+    const raw = reply.result?.trim() ?? "";
+    const text = kind === "speechTurbo" && !hasTranscriptContent(raw) ? "" : raw;
+    if (kind === "speechTurbo" && (isDegenerateTranscript(text) || wrongTranscriptScript(text, options?.language))) {
       // A repetition loop is a failed turn, not a transcript. The model itself
       // is fine, so its verified status is left alone.
       throw new Error("음성을 또렷하게 알아듣지 못했어요. 다시 말해 주세요.");
@@ -237,7 +256,13 @@ class LocalRuntime extends InferenceWorker {
   prepare(kinds: LocalModel[], download: boolean): Promise<void> {
     if (this.preparation) {
       const existing = this.preparation;
-      return download ? existing.then(() => this.prepare(kinds, true)) : existing;
+      const generation = this.generation;
+      // A different model may be restoring. Recheck this request after it,
+      // but never revive a preparation invalidated by clearing the cache.
+      return existing.then(() => {
+        if (generation !== this.generation) return;
+        if (download || kinds.some(kind => this.state[kind].status !== "ready")) return this.prepare(kinds, download);
+      });
     }
     clearTimeout(this.idleTimer);
     const generation = this.generation;
@@ -259,7 +284,7 @@ class LocalRuntime extends InferenceWorker {
         }
         for (const kind of kinds) {
           if (!current()) return;
-          if (!download && !(await caches.has(modelCacheName(kind)))) continue;
+          if (!download && (this.state[kind].status === "ready" || !(await caches.has(modelCacheName(kind))))) continue;
           if (kind === "speechTurbo") {
             const reason = await turboUnsupportedReason();
             if (reason) throw new Error(reason);

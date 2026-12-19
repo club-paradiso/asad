@@ -25,7 +25,8 @@ import {
   sttLanguageSupport,
 } from "@/providers/stt/capability";
 import { sttKeyterms } from "@/counter/domain-vocabulary";
-import { localRuntime, turboLanguage } from "@/providers/offline/runtime";
+import { localRuntime, turboReleaseQualityBlocked } from "@/providers/offline/runtime";
+import { currentRoute } from "@/providers/offline/asr-router";
 import type { CounterProfileId } from "@/counter/profiles";
 import { VoiceAttemptTrace, type VoiceFailureCategory } from "./voice-diagnostics";
 
@@ -98,6 +99,9 @@ export function pcm16ToFloat32(buffer: ArrayBuffer): Float32Array {
 export interface CounterSpeechContext {
   /** Desk vocabulary. Drives recogniser keyterms, nothing else. */
   profileId?: CounterProfileId;
+  /** Pin one turn to the route shown when the microphone was requested. */
+  localOnly?: boolean;
+  remoteConsent?: boolean;
 }
 
 const DEFAULT_DEPENDENCIES: CounterSpeechDependencies = {
@@ -109,14 +113,17 @@ const DEFAULT_DEPENDENCIES: CounterSpeechDependencies = {
   cloudAudioSupported: () => MicrophoneCapture.isSupported(),
   hfFallbackSupported: () => MicrophoneCapture.isSupported(),
   transcribeHf: transcribeWithHuggingFace,
-  localWhisperReady: (language) =>
-    !!turboLanguage(language) && localRuntime.snapshot().speechTurbo.status === "ready",
+  localWhisperReady: (language) => currentRoute(language).kind === "local",
   transcribeLocal: async ({ pcm16, language }) => {
-    const code = turboLanguage(language);
-    if (!code) throw new Error("On-device Whisper does not cover this language.");
-    const { text, reply } = await localRuntime.run("speechTurbo", pcm16ToFloat32(pcm16), undefined, { language: code });
-    localRuntime.record("speechTurbo", reply);
-    return text;
+    const route = currentRoute(language);
+    if (route.kind !== "local") throw new Error("Local speech is unavailable.");
+    const release = localRuntime.retain();
+    try {
+      const { text, reply } = await localRuntime.run(route.model, pcm16ToFloat32(pcm16), undefined,
+        route.model === "speechTurbo" ? {language:route.language} : undefined);
+      localRuntime.record(route.model, reply);
+      return text;
+    } finally { release(); }
   },
   connectTimeoutMs: 4500,
   // Trailing silence before a turn is treated as finished. Raised from 1.4 s:
@@ -256,6 +263,20 @@ export class CounterSpeechController {
     // configured recogniser covers must not be answered with a microphone
     // that spins and then fails: typing is the working path, and saying so
     // immediately is the honest answer.
+    // A prepared local model is an offline choice. A known quality failure
+    // must stop BEFORE microphone/credentials, not fall through to cloud STT.
+    if (this.dependencies.localWhisperReady?.(this.language) && turboReleaseQualityBlocked(this.language)) {
+      trace.finish("unsupported-language");
+      return this.complete("", false, "unsupported-language");
+    }
+    const ready = this.dependencies.localWhisperReady?.(this.language);
+    if ((this.context.localOnly && !ready) ||
+        (ready && (!this.dependencies.transcribeLocal || !this.dependencies.cloudAudioSupported())) ||
+        (this.dependencies === DEFAULT_DEPENDENCIES && !ready &&
+          (currentRoute(this.language).kind !== "consent" || !this.context.remoteConsent))) {
+      trace.finish("unsupported-language");
+      return this.complete("", false, "unsupported-language");
+    }
     const cloudCandidates = cloudSttCandidates(this.language);
     const browserSupportsLanguage =
       sttLanguageSupport("webspeech", this.language) !== "unsupported";
@@ -270,7 +291,7 @@ export class CounterSpeechController {
     // as an error, never quietly retried through a recogniser that would send
     // the same audio to a browser vendor or Hugging Face.
     if (
-      this.dependencies.localWhisperReady?.(this.language) &&
+      ready &&
       this.dependencies.transcribeLocal &&
       this.dependencies.cloudAudioSupported()
     ) {

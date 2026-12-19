@@ -1,7 +1,7 @@
 "use client";
 
 /** React binding for the one-utterance Counter speech controller. */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useCapability } from "@/hooks/useCapability";
 import {
   counterVoiceOffered,
@@ -9,7 +9,9 @@ import {
   prefetchSttCredentials,
 } from "@/providers/stt";
 import type { CounterProfileId } from "@/counter/profiles";
-import { localRuntime, turboLanguage } from "@/providers/offline/runtime";
+import { remoteConsentCopy } from "./remote-consent";
+import { currentRoute, restoreCounterModels } from "@/providers/offline/asr-router";
+import { localRuntime, turboReleaseQualityBlocked } from "@/providers/offline/runtime";
 import {
   CounterSpeechController,
   type CounterVoiceFailure,
@@ -26,13 +28,16 @@ export function useVoiceInput(
   // Decided from the capability table, not from a failed attempt. A language
   // no recogniser covers should never be offered a microphone in the first
   // place — the visitor would tap it, watch it fail, and learn nothing.
-  const languageCanBeHeard = useMemo(() => counterVoiceOffered(lang), [lang]);
+  const local = useSyncExternalStore(localRuntime.subscribe, localRuntime.snapshot, localRuntime.serverSnapshot);
+  const qualityBlocked = local.speechTurbo.status === "ready" && turboReleaseQualityBlocked(lang);
+  const languageCanBeHeard = useMemo(() => counterVoiceOffered(lang) && !qualityBlocked, [lang, qualityBlocked]);
   const supported = deviceCanListen && languageCanBeHeard;
   const [phase, setPhase] = useState<CounterVoicePhase>("idle");
   const [partial, setPartial] = useState("");
   const [failure, setFailure] = useState<CounterVoiceFailure | null>(null);
   const [usedFallback, setUsedFallback] = useState(false);
   const controller = useRef<CounterSpeechController | null>(null);
+  const consentFor = useRef<string | null>(null);
   const preparing = useRef(false);
   const cancelledWhilePreparing = useRef(false);
   const lastPartial = useRef("");
@@ -41,10 +46,11 @@ export function useVoiceInput(
   // so the first turn does not wait for a 566 MB graph. Without a cached
   // model this returns at once and downloads nothing.
   useEffect(() => {
-    if (turboLanguage(lang)) void localRuntime.prepare(["speechTurbo"], false);
+    void restoreCounterModels(lang);
   }, [lang]);
 
   const prewarm = useCallback(() => {
+    if (consentFor.current !== lang || currentRoute(lang).kind !== "consent") return;
     if (!counterCode || !counterToken || !languageCanBeHeard) return;
     void prefetchSttCredentials(lang, { code: counterCode, token: counterToken });
   }, [counterCode, counterToken, lang, languageCanBeHeard]);
@@ -65,6 +71,21 @@ export function useVoiceInput(
     lastPartial.current = "";
 
     try {
+      await restoreCounterModels(lang);
+      if (cancelledWhilePreparing.current) { setPhase("idle"); return ""; }
+      const route = currentRoute(lang);
+      if (route.kind === "text") {
+        setFailure(route.reason === "quality" ? "unsupported-language" : "unavailable");
+        setPhase("idle");
+        return "";
+      }
+      if (route.kind === "consent" && consentFor.current !== lang) {
+        if (!window.confirm(remoteConsentCopy(lang))) {
+          setPhase("idle");
+          return "";
+        }
+        consentFor.current = lang;
+      }
       // Normally Counter setup has already completed this permission handshake.
       // Keep it here as a one-tap fallback for direct links, expired browser
       // grants, and browsers that cannot be preflighted reliably. The recording
@@ -97,7 +118,7 @@ export function useVoiceInput(
         undefined,
         counterCode,
         counterToken,
-        { profileId },
+        { profileId, localOnly: route.kind === "local", remoteConsent: route.kind === "consent" && consentFor.current === lang },
       );
       controller.current = next;
 
@@ -143,7 +164,7 @@ export function useVoiceInput(
   }, []);
 
   useEffect(() => {
-    prewarm();
+    consentFor.current = null;
     return () => {
       cancelledWhilePreparing.current = true;
       controller.current?.dispose();

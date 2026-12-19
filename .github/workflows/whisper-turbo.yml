@@ -1,7 +1,7 @@
 # Verify the pinned on-device Whisper large-v3-turbo files and measure them.
 #
-# Runs only when the model registry, the browser worker or this check changes,
-# because it downloads ~566 MB of model files and a few FLEURS test clips.
+# Runs on ASR/runtime/dependency changes: downloads ~566 MB of model files
+# and evaluates 108 public FLEURS clips. No paid inference or credentials.
 # No secrets and no paid APIs: Hugging Face downloads are anonymous.
 #
 # Results are written as check annotations (one per language plus the pin
@@ -12,7 +12,24 @@ on:
   pull_request:
     paths:
       - src/providers/offline/models.json
-      - public/offline-v2/inference.js
+      - public/offline-v2/**
+      - public/sw.js
+      - src/providers/offline/**
+      - src/providers/stt/**
+      - src/features/counter/counter-speech.ts
+      - src/features/counter/useVoiceInput.ts
+      - src/features/live/useLiveSession.ts
+      - src/features/live/StartScreen.tsx
+      - src/features/live/OfflineSettings.tsx
+      - src/app/api/stt/hf/**
+      - package.json
+      - package-lock.json
+      - scripts/asr-*
+      - scripts/run-asr-no-network.py
+      - scripts/whisper-mn-*
+      - scripts/bench-whisper-mn-ab.mjs
+      - scripts/whisper-turbo-quality*
+      - scripts/verify-offline-runtime.mjs
       - scripts/bench-whisper-turbo.mjs
       - .github/workflows/whisper-turbo.yml
   workflow_dispatch:
@@ -28,7 +45,7 @@ jobs:
   check:
     name: Pin and 8-language check
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 120
     env:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
     steps:
@@ -48,10 +65,19 @@ jobs:
           path: ${{ runner.temp }}/turbo/models
           key: whisper-turbo-${{ hashFiles('src/providers/offline/models.json') }}
 
+      - name: Quality gate unit tests
+        run: node --test scripts/whisper-turbo-quality.test.mjs scripts/whisper-mn-ctc.test.mjs scripts/asr-gate.test.mjs
+
       - name: Download, verify and transcribe
         id: bench
         continue-on-error: true
-        run: node scripts/bench-whisper-turbo.mjs "$RUNNER_TEMP/turbo" "$RUNNER_TEMP/turbo/report.json"
+        run: |
+          node scripts/bench-whisper-turbo.mjs "$RUNNER_TEMP/turbo" "$RUNNER_TEMP/turbo/report.json" --prepare-only
+          ASR_LOCAL_FIXTURES=1 python3 scripts/run-asr-no-network.py node scripts/bench-whisper-turbo.mjs "$RUNNER_TEMP/turbo" "$RUNNER_TEMP/turbo/report.json"
+
+      - name: Compare each language with the reviewed CPU baseline
+        if: always()
+        run: node scripts/asr-report.mjs "$RUNNER_TEMP/turbo/report.json" "$RUNNER_TEMP/turbo/metrics.json" scripts/asr-turbo-baseline.json
 
       - name: Annotate pin check
         if: always()
@@ -59,11 +85,11 @@ jobs:
           node -e '
             const fs = require("fs");
             const path = process.env.RUNNER_TEMP + "/turbo/report.json";
-            if (!fs.existsSync(path)) { console.log("::error title=Whisper turbo::No report was written. Check the bench step."); process.exit(0); }
+            if (!fs.existsSync(path)) { console.log("::error title=Whisper turbo::No report was written. Check the bench step."); process.exit(1); }
             const r = JSON.parse(fs.readFileSync(path, "utf8"));
-            const files = r.files.map(f => `${f.ok ? "OK" : "MISMATCH"} ${f.path} ${f.bytes} ${f.sha256}`).join("%0A");
+            const files = (r.files ?? []).map(f => `${f.ok ? "OK" : "MISMATCH"} ${f.path} ${f.bytes} ${f.sha256}`).join("%0A");
             const head = `revision ${r.revision} (pinned ${r.pinnedRevision}) pinned=${r.pinned} load=${r.loadMs}ms peakRSS=${r.peakRssMiB}MiB ${r.environment}`;
-            console.log(`::notice title=Whisper turbo pin::${head}%0A${files}${r.loadError ? "%0ALOAD ERROR " + r.loadError : ""}`);
+            console.log(`::notice title=Whisper turbo pin::${head}%0A${files}${r.loadError ? "%0ALOAD ERROR " + String(r.loadError).replace(/[\r\n%]/g, " ") : ""}`);
           '
 
       - name: Annotate languages
@@ -77,10 +103,29 @@ jobs:
             const clean = (s) => String(s).replace(/[\r\n%]/g, " ").slice(0, 300);
             for (const l of r.languages) {
               const rows = l.rows.map(x => `${x.seconds}s ${x.ms}ms CER ${x.cer}%0A  ref: ${clean(x.reference)}%0A  out: ${clean(x.output)}`).join("%0A");
-              console.log(`::notice title=Whisper turbo ${l.tag}::mean CER ${l.meanCer} mean ${l.meanMs}ms${l.failure ? " FAILURE " + clean(l.failure) : ""}%0A${rows}`);
+              console.log(`::${l.passed ? "notice" : "error"} title=Whisper turbo ${l.tag}::n=${l.count}/${l.minimum} mean CER ${l.meanCer} corpus CER ${l.corpusCer} WER ${l.wer}/${l.maxWer} worst CER ${l.worstCer} ceiling ${l.maxCer} rejected ${l.rejected} mean ${l.meanMs}ms%0A${clean(l.reasons.join("; "))}%0A${rows}`);
             }
           '
 
+      - name: Upload report (including failing languages)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: whisper-turbo-quality
+          path: |
+            ${{ runner.temp }}/turbo/report.json
+            ${{ runner.temp }}/turbo/metrics.json
+          if-no-files-found: warn
+
       - name: Fail when the bench failed
-        if: steps.bench.outcome != 'success'
-        run: exit 1
+        if: always()
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const report = process.env.RUNNER_TEMP + "/turbo/report.json";
+            if (process.env.BENCH_OUTCOME !== "success" || !fs.existsSync(report)) process.exit(1);
+            const r = JSON.parse(fs.readFileSync(report, "utf8"));
+            if (r.gatePassed !== true) process.exit(1);
+          '
+        env:
+          BENCH_OUTCOME: ${{ steps.bench.outcome }}

@@ -1,5 +1,5 @@
 import { BaseSpeechProvider } from "@/providers/stt/types";
-import { localRuntime, turboLanguage } from "./runtime";
+import { localRuntime, turboLanguage, turboReleaseQualityBlocked, TURBO_QUALITY_MESSAGE } from "./runtime";
 
 const RATE = 16_000;
 const MAXIMUM = 7 * RATE;
@@ -27,16 +27,21 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
   private lifetime: AbortController | null = null;
   private readonly model: "speech" | "speechTurbo";
   private readonly language: string | null;
+  private readonly qualityBlocked: boolean;
 
   constructor(options: LocalSpeechOptions = {}) {
     super();
     this.model = options.model ?? "speech";
+    this.qualityBlocked = this.model === "speechTurbo" && turboReleaseQualityBlocked(options.language);
     this.language = this.model === "speechTurbo" ? turboLanguage(options.language) : "ko";
   }
 
   async connect() {
     if (!this.language) {
-      throw new DOMException("기기 안 Whisper는 한국어·영어·중국어·러시아어·몽골어·베트남어·인도네시아어·힌디어만 인식해요.", "NotSupportedError");
+      throw new DOMException("선택한 언어는 기기 내 음성 인식을 지원하지 않아요.", "NotSupportedError");
+    }
+    if (this.qualityBlocked) {
+      throw new DOMException(TURBO_QUALITY_MESSAGE, "NotSupportedError");
     }
     if (localRuntime.snapshot()[this.model].status !== "ready") {
       await localRuntime.prepare([this.model], false);

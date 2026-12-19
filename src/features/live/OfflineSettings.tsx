@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { LANGUAGES } from "@/lib/languages";
 import { useOnline } from "@/hooks/useOnline";
 import { Button } from "@/components/ui/primitives";
-import { localModelInfo, localRuntime, type LocalModel } from "@/providers/offline/runtime";
+import { localModelInfo, localRuntime, turboLanguage, turboReleaseQualityBlocked, type LocalModel } from "@/providers/offline/runtime";
 import type { SessionSettings } from "@/types";
 
 const MODELS = ["translation", "speech"] as const;
@@ -71,7 +72,7 @@ export function OfflineSettings({ settings, onChange, active = false, diagnostic
             onChange={(event) => patch({ speechEngine: event.target.value as SessionSettings["speechEngine"] })}>
             <option value="auto">자동</option><option value="browser">브라우저</option>
             <option value="local" disabled={state.speech.status !== "ready"}>이 기기</option>
-            <option value="turbo" disabled={state.speechTurbo.status !== "ready"}>이 기기 · Whisper 다국어</option>
+            <option value="turbo" disabled={state.speechTurbo.status !== "ready"}>이 기기 · 다국어</option>
           </select>
         </label>
         <label className="flex min-h-11 flex-wrap items-center gap-2">
@@ -160,13 +161,13 @@ function TurboWhisper({ state, online, active, busy, diagnostics, onReady }: {
   return (
     <div className="flex flex-col gap-2 text-xs" aria-label="기기 안 Whisper">
       <p>
-        다국어 음성 인식(Whisper large-v3-turbo) {diagnostics && <>{repo} ({revision.slice(0, 8)}) · {state.device ?? "—"} </>}
+        다국어 음성 인식 {diagnostics && <>{repo} ({revision.slice(0, 8)}) · {state.device ?? "—"} </>}
         · {MB(bytes)} · {LABELS[state.status]}
         {state.status === "downloading" && ` ${Math.round((state.progress ?? 0) * 100)}%`}
       </p>
       <p className="text-[var(--fg-muted)]">
-        한국어·영어·중국어·러시아어·몽골어·베트남어·인도네시아어·힌디어를 이 기기 안에서 인식해요. 음성은 밖으로 나가지 않아요.
-        WebGPU를 지원하는 PC 브라우저(최신 크롬·엣지)가 필요해요.
+        이 기기에서 인식할 수 있는 언어는 {LANGUAGES.filter(({id}) => turboLanguage(id) && !turboReleaseQualityBlocked(id)).map(({ko}) => ko).join("·")}입니다. 음성은 밖으로 나가지 않아요.
+        최신 크롬이나 엣지에서 기기 지원 여부를 확인한 뒤 다운로드해요.
       </p>
       {state.error && <p role="alert">{state.error}</p>}
       {state.status !== "ready" && <div>
@@ -176,7 +177,7 @@ function TurboWhisper({ state, online, active, busy, diagnostics, onReady }: {
             void localRuntime.prepare(["speechTurbo"], true)
               .then(() => { if (localRuntime.snapshot().speechTurbo.status === "ready") onReady(); })
               .finally(() => setWorking(false));
-          }}>다국어 Whisper 받기 ({MB(bytes)})</Button>
+          }}>다국어 음성 파일 받기 ({MB(bytes)})</Button>
       </div>}
     </div>
   );

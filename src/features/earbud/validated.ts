@@ -20,5 +20,6 @@ export function validTranslation(text: string, translated: string, source: strin
     if (hasConversationMismatch(quantityText(text), normalizedTarget, source, target)) return false;
     return checkCandidate(text, normalizedTarget, target).ok;
   }
+  if (source === "mn-MN" && hasConversationMismatch(text, translated, source, target)) return false;
   return checkCandidate(text, translated, target).ok;
 }

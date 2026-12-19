@@ -12,7 +12,7 @@ import { counterStore } from "@/counter/store";
 import { isSensitiveCounterProfile } from "@/counter/profiles";
 import { findLanguage } from "@/counter/languages";
 import { whisperLanguage } from "@/providers/stt/language";
-import { isDegenerateTranscript } from "@/providers/stt/degenerate";
+import { hasTranscriptContent, isDegenerateTranscript, wrongTranscriptScript } from "@/providers/stt/degenerate";
 import { MAX_COUNTER_UTTERANCE_BYTES } from "@/providers/stt/audio";
 import {
   COUNTER_TOKEN_HEADER,
@@ -160,7 +160,7 @@ export async function requestHfTranscription(input: {
     });
     const json = await response.json().catch(() => null);
     const text = response.ok ? parseHfTranscription(json) : null;
-    if (text && isDegenerateTranscript(text)) {
+    if (text && (!hasTranscriptContent(text) || isDegenerateTranscript(text) || wrongTranscriptScript(text, whisper.code))) {
       return { ok: false, status: 502, message: "Voice fallback could not transcribe this turn clearly. Please try again or type your message." };
     }
     if (text) return { ok: true, text };
