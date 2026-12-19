@@ -15,7 +15,7 @@ const rowsFor = policy => Array.from({ length: policy.minimum }, (_, index) => r
 const mn = LANGUAGES.find(policy => policy.code === "mn");
 const en = LANGUAGES.find(policy => policy.code === "en");
 
-test("explicit deterministic decode policy limits repetition only for Mongolian", () => {
+test("explicit deterministic decode policy limits repetition only for Mongolian and Mandarin", () => {
   for (const { code } of LANGUAGES) {
     const options = turboDecodeOptions(code);
     assert.equal(options.language, code);
@@ -24,8 +24,8 @@ test("explicit deterministic decode policy limits repetition only for Mongolian"
     assert.equal(options.do_sample, false);
     assert.equal(options.num_beams, 1);
     assert.equal(options.max_new_tokens, code === "hi" ? 384 : 160);
-    assert.equal(options.no_repeat_ngram_size, code === "mn" ? 4 : undefined);
-    assert.equal(options.repetition_penalty, code === "mn" ? 1.1 : undefined);
+    assert.equal(options.no_repeat_ngram_size, ["mn", "zh"].includes(code) ? 4 : undefined);
+    assert.equal(options.repetition_penalty, ["mn", "zh"].includes(code) ? 1.1 : undefined);
   }
   for (const language of ["mn-MN", "xx", "", undefined]) assert.throws(() => turboDecodeOptions(language));
 });

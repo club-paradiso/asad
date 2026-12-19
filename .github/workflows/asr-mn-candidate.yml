@@ -60,3 +60,43 @@ jobs:
             ${{ runner.temp }}/asr/noise-ab-*.json
             ${{ runner.temp }}/asr/stress-metrics.json
           if-no-files-found: warn
+
+  specialized:
+    name: Mongolian specialized model and speech-only gate (diagnostic)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install and stage verified public files
+        run: |
+          npm ci
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install transformers==5.12.1 numpy==2.5.5
+          node scripts/asr-specialized.mjs "$RUNNER_TEMP/asr" prepare
+          node scripts/bench-whisper-mn-ab.mjs "$RUNNER_TEMP/asr" --prepare
+          node scripts/bench-whisper-mn-ab.mjs "$RUNNER_TEMP/asr" --prepare-24
+          node --input-type=module -e 'import {samples} from "./scripts/asr-fleurs.mjs"; import {LANGUAGES} from "./scripts/whisper-turbo-quality.mjs"; await samples(LANGUAGES.find(p => p.code === "mn"), process.env.RUNNER_TEMP + "/asr/fleurs");'
+          node scripts/asr-independent.mjs "$RUNNER_TEMP/asr" mn
+      - name: Verify VAD and specialized source model without network
+        run: |
+          node --test scripts/asr-vad.test.mjs scripts/asr-independent.test.mjs
+          status=0
+          for scope in holdout independent; do
+            python scripts/run-asr-no-network.py node scripts/asr-specialized.mjs "$RUNNER_TEMP/asr" "$scope" clean,noisy,colored || status=1
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mn-specialized-source-scores
+          path: ${{ runner.temp }}/asr/specialized-*.json
+          if-no-files-found: warn

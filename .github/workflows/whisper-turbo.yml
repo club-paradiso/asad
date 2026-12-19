@@ -66,7 +66,7 @@ jobs:
           key: whisper-turbo-${{ hashFiles('src/providers/offline/models.json') }}
 
       - name: Quality gate unit tests
-        run: node --test scripts/whisper-turbo-quality.test.mjs scripts/whisper-mn-ctc.test.mjs scripts/asr-gate.test.mjs
+        run: node --test scripts/whisper-turbo-quality.test.mjs scripts/whisper-mn-ctc.test.mjs scripts/asr-gate.test.mjs scripts/asr-independent.test.mjs
 
       - name: Download, verify and transcribe
         id: bench
@@ -78,6 +78,16 @@ jobs:
       - name: Compare each language with the reviewed CPU baseline
         if: always()
         run: node scripts/asr-report.mjs "$RUNNER_TEMP/turbo/report.json" "$RUNNER_TEMP/turbo/metrics.json" scripts/asr-turbo-baseline.json
+
+      - name: Independent Mandarin and Hindi quality gate
+        if: always()
+        run: |
+          node scripts/asr-independent.mjs "$RUNNER_TEMP/turbo" zh hi
+          status=0
+          for code in zh hi; do
+            python scripts/run-asr-no-network.py node scripts/asr-whisper-locale-ab.mjs "$RUNNER_TEMP/turbo" "$code" shared independent || status=1
+          done
+          exit "$status"
 
       - name: Annotate pin check
         if: always()
@@ -115,6 +125,7 @@ jobs:
           path: |
             ${{ runner.temp }}/turbo/report.json
             ${{ runner.temp }}/turbo/metrics.json
+            ${{ runner.temp }}/turbo/independent-*-shared.json
           if-no-files-found: warn
 
       - name: Fail when the bench failed

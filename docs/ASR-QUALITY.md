@@ -119,3 +119,44 @@ python scripts/run-asr-no-network.py node scripts/asr-whisper-locale-ab.mjs "$wo
 Local verification: 27 Node quality/DSP regression tests passed, 2,128 Vitest tests passed (2 skipped) after the transcript guard; 47 targeted Vitest tests passed after the final Hindi decoder edit. Typecheck, lint, production build and isolated offline runtime asset verification passed. Full eight-language Turbo inference was not rerun with the new Hindi option; remote CI must run it. No physical iPhone/Safari/WebGPU or field-audio validation was performed in this follow-up. Keep the PR in draft; do not merge or deploy even if unit tests are green.
 
 Additional 12-clip Hindi OmniASR diagnostic: constraining prefix-beam tokens to Devanagari/Latin letters, marks and identifiers (without transcript rewriting) lowered mean CER from greedy 25.90% to 16.55%, corpus CER from 22.43% to 16.24%, and WER from 42.05% to 36.42%. It removed the Arabic-script substitutions in the measured rows and nominally passed, but the worst row was exactly 80% CER and remained very poorly recognized. No selection change. Reproduce with `python scripts/run-asr-no-network.py node scripts/asr-noise-ab.mjs "$work" hi raw beam` after staging Hindi fixtures. This is not independent data, and no field accuracy, speed or compatibility claim follows from it.
+
+## Further follow-up: separate evaluation cohorts and a specialized Mongolian model (2026-12-19 KST)
+
+The new locked FLEURS validation cohorts add 24 mn, 12 zh and 12 hi recordings. Within each language, their sentence IDs, normalized references and WAV hashes are disjoint from the prior release (and mn paired) sets. They are not proven disjoint from model training; the FLEURS test split could not be staged. All claims below refer to actual local CPU runs with IPv4/IPv6 socket creation denied, not field or device estimates. Mean CER and corpus WER are distinct metrics.
+
+| Actual experiment | n | Mean CER | Corpus CER | WER | Result |
+| --- | ---: | ---: | ---: | ---: | --- |
+| zh, shared no-repeat candidate, new validation cohort | 12 | 4.41% | 4.06% | 6.27% | numeric pass; worst 10.71% |
+| hi, shared 384-token decoder, new validation cohort | 12 | 9.61% | 9.46% | 24.41% | numeric pass; worst 22.67% |
+| mn, Whisper-small-mn-v3 source, white-noise development | 8 | 14.15% | — | 28.57% | numeric pass |
+| mn, same source, white-noise paired holdout | 16 | 9.21% | 11.46% | 25.15% | numeric pass; worst 28.14%; raw controls fail |
+| mn, same source + Silero VAD, new white-noise validation cohort | 24 | 13.66% | 15.43% | 34.83% | numeric and control pass; worst 34.55% |
+| mn, local INT8 ONNX + VAD, white-noise development | 8 | 14.86% | 14.95% | 32.30% | numeric pass; worst 35.48% |
+
+In contrast, 8 development clips at 10 dB white-noise SNR yielded 76.94% CER/96.27% WER with Moonshine-MN; RNNoise preprocessing of Omni yielded 27.43%/77.64%; Omni dynamic INT8 with normal suppression/greedy yielded 22.17%/68.94%, FP32 21.84%/68.32%; another Omni v2 Q4 candidate yielded 28.78%/83.85% without preprocessing. None clears the unchanged 65% WER ceiling. These are diagnostic comparisons, not product candidates. No thresholds or tests were removed.
+
+The specialized model is [Blgn94/whisper-small-mn-v3](https://huggingface.co/Blgn94/whisper-small-mn-v3), Apache-2.0, revision and asset sizes/digests in `scripts/asr-specialized-models.json`. The model card discloses training on FLEURS and much poorer mic-test WER (author-reported 72.51% on ten clips); the training dataset listing returned HTTP 401. We cannot establish a training-disjoint sample or guarantee field accuracy. The source model hallucinated text on all six non-speech controls before VAD. An audio-only, fixed threshold Silero VAD (MIT; pinned 2.2 MB asset) accepted all 144 tested speech conditions (48 distinct prior clips × clean, white noise, colored noise) and rejected all six 1/4/12-second digital silence and white-noise controls. In the 24 additional noisy clips it accepted all speech and rejected all six controls again. A false negative is scored as an empty transcript; no samples are discarded.
+
+Local ONNX export used Transformers 4.57.6, Optimum 2.1.0, optimum-onnx 0.1.0, PyTorch 2.9.1, opset 17, automatic-speech-recognition-with-past, CPU, and derived `preprocessor_config.json` from the source processor's feature extractor. The exporter completed with numerical tolerance warnings (encoder max 0.000696, decoder logits max 0.0000243, requested 0.00001). ORT 1.32 dynamic INT8 per-channel quantization of MatMul/Gemm (EnableSubgraph/MatMulConstBOnly) yielded 98,490,861-byte encoder and 316,483,549-byte merged decoder: 414,974,410 bytes total weights. Exact locally generated artifact pins are recorded separately in `asr-specialized-onnx-files.json`. The conversion recipe `asr-specialized-convert.py` rejects unexpected generated hashes rather than modifying the pin; the newly packaged recipe itself has only been syntax-checked. These weights are not published or downloadable by the product. Conversion success alone is not equivalence or production qualification.
+
+The shared Mandarin decoder now uses the bounded repetition control on both release and new validation cohorts; the original five automatic routes are unchanged. The new CI jobs stage only public data/assets, perform inference with network denied, validate the new cohorts and emit failing reports; neither the native diagnostic source nor its converted browser artifact replaces the still-failing Turbo/Omni qualification. No new paid API or runtime backend is introduced.
+
+Reproduce source diagnostic (after staging the same pinned paired and release assets):
+```sh
+node scripts/asr-independent.mjs "$work" mn zh hi
+node scripts/asr-specialized.mjs "$work" prepare
+python scripts/run-asr-no-network.py node scripts/asr-specialized.mjs "$work" independent noisy
+# CI additionally runs both independent and held-out in clean, noisy and colored conditions.
+python scripts/run-asr-no-network.py node scripts/asr-whisper-locale-ab.mjs "$work" zh shared independent
+python scripts/run-asr-no-network.py node scripts/asr-whisper-locale-ab.mjs "$work" hi shared independent
+```
+The 31 quality/DSP/fixture regression tests and 36 targeted Vitest tests passed locally. Lint, typecheck, the production build in a copied worktree with actual local node_modules, and the version-matched offline runtime verification passed. The first build attempt on the scratch symlinked node_modules failed due to Turbopack root resolution; the copied worktree resolved it. The new remote CI jobs and field/iPhone/Safari/WebGPU tests are not verified. The PR must remain unmerged while any required qualification fails.
+
+Actual converted model browser result: Linux Headless Chromium 158, dedicated worker, WASM 4 threads. After staging exact verified files over loopback, the browser context was set offline and all further network requests were denied. On the same new 24 white-noise clips, the INT8 model with VAD scored 15.15% mean CER, 16.27% corpus CER, 37.91% WER, worst CER 38.18%, no rejected speech transcripts. All six silence/noise-only controls returned empty with VAD false. Zero blocked network requests were observed. Load took 6.9 s and 232.62 s of speech took 167.97 s to process in this lab (not a controlled device latency measurement). The initial browser run exposed missing processor discovery when using an absolute HTTP local-model locator; using the same relative local /models/ locator as the application resolved it. This validates the diagnostic worker, not the app integration. Reproduce after preparing the native independent noisy manifest and locally generating the exact pinned ONNX files:
+
+```sh
+python scripts/run-asr-no-network.py python scripts/asr-specialized-convert.py "$work"
+CHROMIUM_PATH=/path/to/chromium node scripts/asr-specialized-browser.mjs "$work" --all
+```
+
+The browser conversion recipe has not been repeated from scratch. Production integration requires distribution of the exact pinned ONNX weights, full clean/white/colored validation on the converted artifact, a training-disjoint and real-microphone corpus, target-device memory and latency verification, and a release routing/qualification decision. Previous candidate and Turbo qualification checks remain in place; do not merge on a diagnostic-only pass.

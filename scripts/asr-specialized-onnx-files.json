@@ -1,0 +1,37 @@
+[
+  {
+    "path": "config.json",
+    "bytes": 1201,
+    "sha256": "4d3132f943da32aef13d6a1b40d7e4509cd30c48860bd86ce26b342ae3681847"
+  },
+  {
+    "path": "generation_config.json",
+    "bytes": 2999,
+    "sha256": "3dd6b7d9f6399fa4a2ef962ccb8eb24904285f8afdf04dee59a7e2329f9d3df9"
+  },
+  {
+    "path": "preprocessor_config.json",
+    "bytes": 315,
+    "sha256": "ba2e601484abc80f4cded977f9a4fd4a53175b7d35c2f2511f0cfc3a32ad2499"
+  },
+  {
+    "path": "tokenizer.json",
+    "bytes": 3931230,
+    "sha256": "19118f1176c90dc1b2d28e4e5ec7c8fd1f4b09ca48a705061b3a060996b745f7"
+  },
+  {
+    "path": "tokenizer_config.json",
+    "bytes": 2128,
+    "sha256": "db1b99e8c93ce10fc65f5393fdb17db083b75db6c5d0bb02fdc27a9d39021d55"
+  },
+  {
+    "path": "onnx/encoder_model_quantized.onnx",
+    "bytes": 98490861,
+    "sha256": "83199d1fb027f65d2b931090e3c50ec969fa236cc9774d80f4b11c4913ddc821"
+  },
+  {
+    "path": "onnx/decoder_model_merged_quantized.onnx",
+    "bytes": 316483549,
+    "sha256": "7a1d90204e9324cc8cdd6efb5164a3581601f8906921af8eec73488765b3e8f1"
+  }
+]

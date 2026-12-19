@@ -10,9 +10,9 @@ export function turboDecodeOptions(language) {
     // pinned evaluation. Keep the higher cap limited to this locale.
     // Hindi remains unqualified for automatic use until independent validation.
     max_new_tokens: language === "hi" ? 384 : 160, do_sample: false, num_beams: 1,
-    // Candidate mitigation for Mongolian runaway token repetition. Keep other
-    // languages on their existing greedy decoder; validate before release.
-    ...(language === "mn" ? { repetition_penalty: 1.1, no_repeat_ngram_size: 4 } : {}),
+    // Mitigate runaway token repetition. Mandarin passed the original and
+    // independently pinned validation cohorts. Mongolian remains blocked.
+    ...(["mn", "zh"].includes(language) ? { repetition_penalty: 1.1, no_repeat_ngram_size: 4 } : {}),
   };
 }
 
