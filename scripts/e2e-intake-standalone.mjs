@@ -2,6 +2,7 @@
  * Tests the real standalone kiosk from file://, with NO HTTP server or network.
  * The main and mirrored visitor windows must share one in-memory flow.
  */
+import "./check-intake-exceptions.mjs";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -94,7 +95,8 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
     await staff.getByRole("heading",{name:"Report a change of phone number"}).waitFor();
     await visitor.getByRole("button",{name:"Not booked"}).click();
     if((await staff.locator("#app .choiceGrid button[aria-pressed=true]").innerText()).trim()!=="Not booked")throw Error("Visitor booking selection not mirrored to staff");
-    await staff.getByRole("button",{name:/직원에게 보여주기/}).click();
+    await staff.getByRole("button",{name:/예외 사유 확인하기/}).click();
+    await visitor.locator("[data-exception=none]").click();
     await visitor.getByRole("heading",{name:"Please show this screen to staff"}).waitFor();
     await visitor.getByText(/No phone number change is submitted here/).waitFor();
     await staff.getByText("안내 전용입니다. 실제 신고, 예약 확인 및 번호표 발급은 이루어지지 않았습니다.").waitFor();
@@ -107,7 +109,7 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
       for(const digit of digits)await page.locator(".keypad").getByRole("button",{name:digit,exact:true}).click();
     };
     await tap(visitor,"20280431");
-    const show=staff.getByRole("button",{name:/직원에게 보여주기/});
+    const show=staff.getByRole("button",{name:/예외 사유 확인하기/});
     await show.click();
     await visitor.getByText("Enter a valid booking date using eight digits.").waitFor();
     await staff.getByRole("button",{name:"Clear",exact:true}).click();
@@ -120,8 +122,55 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
     await visitor.getByRole("button",{name:"Delete last digit"}).click();
     await tap(visitor,"8");
     await show.click();
+    await visitor.locator("[data-exception=today]").click();
     await staff.getByText("예약 날짜 2028-04-30").waitFor();
     await visitor.getByText("Booking number 108",{exact:true}).waitFor();
+
+    // All language variants can complete the exception flow, with no network.
+    for(let i=0;i<15;i++){
+      await staff.getByRole("button",{name:"처음부터"}).click();
+      await visitor.locator(".langGrid .tile").nth(i).click();
+      await visitor.locator(".grid .tile").nth(0).click();
+      await visitor.locator(".bookingChoices button").nth(2).click();
+      await visitor.locator(".actions .primary").click();
+      await visitor.locator("[data-exception=today]").click();
+      await staff.locator(".exception-result").getByText("예약 예외 가능 · 직원 확인",{exact:true}).first().waitFor();
+    }
+    const start=async (index)=>{
+      await staff.getByRole("button",{name:"처음부터"}).click();
+      await visitor.getByRole("button",{name:"한국어",exact:true}).click();
+      if(index>=10){await visitor.locator(".actions .primary").click();index-=10;}
+      await visitor.locator(".grid .tile").nth(index).click();
+      await visitor.locator(".bookingChoices button").nth(2).click();
+      await visitor.locator(".actions .primary").click();
+    };
+    for(const index of [1,5]){
+      await start(index);
+      await staff.locator(".exception-result").getByText("예약 예외 가능 · 직원 확인").waitFor();
+    }
+    for(const [index,reason] of [[0,"deferred"],[2,"passport"],[7,"employment"],[3,"permitLate"],[3,"reportLate"],[19,"none"],[19,"unsure"]]){
+      await start(index);
+      await visitor.locator("[data-exception="+reason+"]").click();
+      await staff.locator(".exception-result").waitFor();
+    }
+    await start(0);
+    await visitor.locator("[data-exception=personal]").click();
+    if(await visitor.locator(".exception-list li").count()!==5)throw Error("Personal checklist incomplete");
+    await visitor.locator(".actions .primary").click();
+    await staff.locator(".exception-result").getByText("증빙서류를 직원에게 보여주세요.").waitFor();
+    if(await visitor.locator(".exception-result").getByText("중증 장애",{exact:true}).count())throw Error("Individual sensitive reason must not be shown in result");
+    await start(4);
+    await visitor.locator("[data-exception=temporary]").click();
+    await staff.locator(".exception-result").getByText("한시적 예외 적용 여부 확인").waitFor();
+    if(await visitor.locator("#temporary-settings").count())throw Error("Staff configuration exposed to visitor");
+    await staff.locator("#temporary-settings").click();
+    const tomorrow=new Date(Date.now()+33*60*60*1000).toISOString().slice(0,10);
+    await staff.locator("#temporary-until").fill(tomorrow);
+    await staff.locator("#temporary-apply").click();
+    await staff.locator(".exception-result").getByText("한시적 예외 기간 설정 중 · 직원 확인").waitFor();
+    await staff.locator("#temporary-disable").click();
+    await staff.locator(".exception-result").getByText("한시적 예외 적용 여부 확인").waitFor();
+    await staff.locator("#temporary-settings").click();
 
     // A new session resets BOTH displays without sending a network request.
     await staff.getByRole("button",{name:"처음부터"}).click();
