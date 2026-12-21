@@ -182,8 +182,73 @@ body.compact-view .site-head{padding-top:2px;padding-bottom:2px}
 body.compact-view .container{padding-top:14px}
 @supports (min-height:100dvh){body.compact-view{min-height:100dvh}}
 @media(max-width:560px){.site-head{padding:9px 4%}.site-head strong{font-size:20px}.site-head .header-controls{gap:0}.grid,.langGrid{gap:8px}.container{padding-top:18px}.hero{padding-bottom:16px}.settings-actions .mini-btn{flex:1 1 auto}}
+
+/* Easy kiosk mode (iPad / touch): bigger targets, staff tools hidden, sticky next step. */
+.langTile{flex-direction:column;gap:4px}
+.langSub{display:block;font-size:13px;font-weight:500;color:#5d6671;line-height:1.3}
+.helpRow{display:flex;justify-content:center;margin:26px 0 8px}
+.btn.help{background:#fff6dc;border:2px solid #d9a521;color:#4d3600;text-align:center;min-width:min(100%,420px)}
+.btn.help:hover{border-color:#b5850f}
+.helpHero{background:#fff6dc;border:2px solid #d9a521;border-radius:12px;padding:28px;text-align:center;margin:10px 0 18px}
+.helpHero .helpIcon{font-size:64px;line-height:1;display:block;margin-bottom:10px}
+.helpHero h1{font-size:38px;line-height:1.3;margin:0 0 12px;color:#20262e}
+.helpHero p{font-size:22px;line-height:1.55;margin:0;color:#3b4350}
+.helpStaff{background:#fff;border:1px solid #d9dde2;border-left:6px solid #536b87;border-radius:8px;padding:16px 20px;font-size:19px;line-height:1.6}
+.helpAll{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.helpAll p{margin:0;background:#fff;border:1px solid #d9dde2;border-radius:8px;padding:12px 14px;font-size:18px;line-height:1.45}
+.dateExample{margin:0;font-size:17px;color:#46515f}
+.dateExample b{font-family:Menlo,Consolas,monospace;letter-spacing:.06em;color:#20262e}
+.idleWarn{position:fixed;inset:0;z-index:100;background:rgba(20,26,34,.62);display:flex;align-items:center;justify-content:center;padding:24px}
+.idleBox{background:#fff;border-radius:16px;padding:32px;max-width:560px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.idleBox h2{font-size:32px;line-height:1.35;margin:0 0 8px}
+.idleBox .idleCount{font-size:64px;font-weight:800;color:#a2581a;margin:6px 0 18px;font-variant-numeric:tabular-nums}
+.idleBox .btn{width:100%;text-align:center;font-size:26px;min-height:84px}
+.homeBtn{display:none}
+.site-head .headActions{display:flex;flex-direction:row;gap:10px;flex-wrap:nowrap;justify-content:flex-end}
+@media(max-width:700px){.site-head .headActions{flex-wrap:wrap}body.kiosk .homeBtn{font-size:16px;min-height:52px;padding:8px 12px}}
+body.kiosk .helpBtn{background:#fff6dc;border:2px solid #d9a521;color:#4d3600}
+body.kiosk .helpBtn:active{background:#ffe9a8}
+body.kiosk .helpRow{display:none}
+body.kiosk{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.kiosk #staff-settings-toggle,body.kiosk #fullscreen,body.kiosk #staff-settings-panel,body.kiosk #staff-fullscreen-status{display:none}
+body.kiosk.kiosk-staff #staff-settings-toggle,body.kiosk.kiosk-staff #fullscreen{display:inline-flex}
+body.kiosk.kiosk-staff #staff-settings-panel:not([hidden]),body.kiosk.kiosk-staff #staff-fullscreen-status:not([hidden]){display:block}
+body.kiosk .site-head strong{font-size:24px}
+body.kiosk .homeBtn{display:inline-flex;min-height:60px;font-size:19px;padding:10px 20px;align-items:center;justify-content:center;text-align:center}
+body.kiosk .homeBtn[hidden]{display:none}
+body.kiosk .container{padding-top:22px;padding-bottom:40px}
+body.kiosk .step,body.kiosk .seq{font-size:17px}
+body.kiosk .hero h1{font-size:42px;line-height:1.3}
+body.kiosk .hero p:last-child{font-size:22px;color:#3b4350}
+body.kiosk .grid,body.kiosk .langGrid{gap:12px}
+body.kiosk .tile{min-height:112px;font-size:24px;padding:18px 20px;line-height:1.35}
+body.kiosk .langGrid .tile{font-size:26px;min-height:112px}
+body.kiosk .langSub{font-size:15px}
+body.kiosk .num{width:44px;min-width:44px;height:44px;font-size:18px}
+body.kiosk .btn{min-height:76px;font-size:23px;padding:18px 20px}
+body.kiosk .btn.primary{font-size:25px}
+body.kiosk .choiceGrid .btn{min-height:86px}
+body.kiosk .question{font-size:32px}
+body.kiosk .panel h2{font-size:32px}
+body.kiosk .muted,body.kiosk .note{font-size:19px}
+body.kiosk .exception-grid .btn{min-height:90px;font-size:23px}
+body.kiosk .exception-ko{font-size:16px}
+body.kiosk .exception-list{font-size:24px}
+body.kiosk .keypad{gap:10px}
+body.kiosk .keypad .key{min-height:72px;font-size:30px}
+body.kiosk .keypad .keyClear{font-size:19px}
+body.kiosk .resvBox input[type=text]{font-size:30px;min-height:68px}
+body.kiosk .actions.sticky{position:sticky;bottom:0;z-index:20;background:#f7f8f9;margin:16px -1px 0;padding:14px 1px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #d9dde2}
+body.kiosk .tile:active,body.kiosk .btn:active{transform:scale(.97);background:#e3e8ee;border-color:#536b87}
+body.kiosk .btn.primary:active{background:#111b26}
+body.kiosk .btn.help:active{background:#ffe9a8}
+body.kiosk .offline-helper{font-size:13px}
+body.kiosk footer{font-size:15px}
+@media(max-width:700px){body.kiosk .hero h1{font-size:32px}body.kiosk .tile{font-size:20px;min-height:96px}body.kiosk .langGrid .tile{font-size:21px}.helpHero h1{font-size:30px}}
+@media(min-width:900px){body.kiosk .langGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(orientation:landscape) and (max-height:900px){body.kiosk .site-head{padding:10px 4%}body.kiosk .homeBtn{min-height:54px}body.kiosk .container{padding-top:12px}body.kiosk .hero{padding-bottom:10px}body.kiosk .hero h1{font-size:32px;margin:4px 0 6px}body.kiosk .hero p:last-child{font-size:19px;margin-top:0}body.kiosk .panel{padding:14px 20px;margin:10px 0}body.kiosk .panel h2{font-size:27px;margin:6px 0}body.kiosk .question{font-size:27px;margin-top:14px}body.kiosk .tile{min-height:92px}body.kiosk .langGrid .tile{min-height:88px}body.kiosk .choiceGrid.bookingChoices{grid-template-columns:repeat(4,minmax(0,1fr))}body.kiosk .choiceGrid .btn{min-height:72px;font-size:20px;padding:12px}body.kiosk .keypad .key{min-height:60px}}
 </style></head>
-<body class="visitor"><header class="site-head"><div class="site-title"><strong>방문 목적 안내</strong><small>Visitor guide</small></div><div class="header-controls"><button id="staff-settings-toggle" class="icon-control" type="button" aria-label="설정" title="설정" aria-expanded="false" aria-controls="staff-settings-panel"><span class="gear-glyph" aria-hidden="true">⚙︎</span></button><button id="fullscreen" class="icon-control" type="button" aria-label="직원 화면 전체화면" title="전체화면" aria-pressed="false"><span class="fullscreen-glyph" aria-hidden="true"></span></button></div></header>
+<body class="visitor"><header class="site-head"><div class="site-title"><strong>방문 목적 안내</strong><small>Visitor guide</small></div><div class="header-controls"><div class="headActions"><button id="help-btn" class="btn homeBtn helpBtn" type="button" hidden>도움</button><button id="home-btn" class="btn homeBtn" type="button" hidden>처음으로</button></div><button id="staff-settings-toggle" class="icon-control" type="button" aria-label="설정" title="설정" aria-expanded="false" aria-controls="staff-settings-panel"><span class="gear-glyph" aria-hidden="true">⚙︎</span></button><button id="fullscreen" class="icon-control" type="button" aria-label="직원 화면 전체화면" title="전체화면" aria-pressed="false"><span class="fullscreen-glyph" aria-hidden="true"></span></button></div></header>
 <p id="staff-fullscreen-status" class="fullscreen-status" role="status" hidden></p>
 <section id="staff-settings-panel" class="staff-settings" hidden aria-label="설정"><div class="settings-actions"><button id="open-display" class="mini-btn" type="button">보조 모니터 열기</button><button id="temporary-settings" class="mini-btn" type="button" aria-expanded="false" aria-controls="temporary-panel">한시 예외 설정</button><button id="reset-all" class="mini-btn" type="button">처음부터</button></div>
 <section id="temporary-panel" class="temporary-panel" hidden aria-label="직원용 한시적 예외 기간 설정"><strong>직원용 · 외국인등록 한시적 예외</strong><label for="temporary-until">현장에서 확인한 적용 종료일 (한국 시간, 당일 포함)</label><div class="temporary-actions"><input id="temporary-until" type="date"><button id="temporary-apply" type="button" class="mini-btn">적용</button><button id="temporary-disable" type="button" class="mini-btn">해제</button></div><p id="temporary-status" role="status">미설정 · 직원 확인 필요</p><small>이 창에서만 유지되며 민원인 화면에는 설정이 표시되지 않습니다. 실제 적용 기간은 담당자가 확인하세요.</small></section></section>
@@ -332,13 +397,46 @@ var DATA=window.ASAD_OFFLINE_DATA, R=window.ASADReservation;
 var LANGS=["KO","EN","ZH-CN","ID","HI","VI","JA","TH","RU","FIL","SI","KM","MY","MN","NE"];
 var state={stage:"language",locale:"KO",page:0,service:-1,booking:"",reservation:R.newDraft(),exception:""};
 var temporaryUntil="";
+
+/* Easy-use helpers: help request, idle warning, language names. Draft translations, review before use. */
+var EASY={
+  KO:["도움이 필요해요","직원이 도와드릴게요","손을 들거나 이 화면을 직원에게 보여 주세요.","계속 이용하시나요?","계속하기"],
+  EN:["I need help","Staff will help you","Raise your hand or show this screen to a staff member.","Are you still there?","Continue"],
+  "ZH-CN":["我需要帮助","工作人员会帮助您","请举手，或向工作人员出示此页面。","您还在使用吗？","继续"],
+  ID:["Saya butuh bantuan","Petugas akan membantu Anda","Angkat tangan atau tunjukkan layar ini kepada petugas.","Apakah Anda masih di sini?","Lanjutkan"],
+  HI:["मुझे मदद चाहिए","कर्मचारी आपकी मदद करेंगे","हाथ उठाएँ या यह स्क्रीन कर्मचारी को दिखाएँ।","क्या आप अभी भी यहाँ हैं?","जारी रखें"],
+  VI:["Tôi cần giúp đỡ","Nhân viên sẽ giúp bạn","Hãy giơ tay hoặc đưa màn hình này cho nhân viên.","Bạn vẫn đang sử dụng chứ?","Tiếp tục"],
+  JA:["助けが必要です","職員がお手伝いします","手を挙げるか、この画面を職員に見せてください。","まだご利用中ですか？","続ける"],
+  TH:["ต้องการความช่วยเหลือ","เจ้าหน้าที่จะช่วยคุณ","กรุณายกมือ หรือแสดงหน้าจอนี้ให้เจ้าหน้าที่ดู","ยังใช้งานอยู่หรือไม่","ใช้งานต่อ"],
+  RU:["Мне нужна помощь","Сотрудник вам поможет","Поднимите руку или покажите этот экран сотруднику.","Вы ещё здесь?","Продолжить"],
+  FIL:["Kailangan ko ng tulong","Tutulungan ka ng kawani","Itaas ang kamay o ipakita ang screen na ito sa kawani.","Nandiyan ka pa ba?","Magpatuloy"],
+  SI:["මට උදව් අවශ්‍යයි","නිලධාරියෙක් ඔබට උදව් කරනු ඇත","අත ඔසවන්න, නැතහොත් මෙම තිරය නිලධාරියාට පෙන්වන්න.","ඔබ තවමත් මෙහි සිටිනවාද?","දිගටම කරගෙන යන්න"],
+  KM:["ខ្ញុំត្រូវការជំនួយ","បុគ្គលិកនឹងជួយអ្នក","សូមលើកដៃ ឬបង្ហាញអេក្រង់នេះដល់បុគ្គលិក។","តើអ្នកនៅទីនេះទៀតទេ?","បន្ត"],
+  MY:["အကူအညီ လိုပါတယ်","ဝန်ထမ်းက ကူညီပေးပါမယ်","လက်ထောင်ပါ သို့မဟုတ် ဤမျက်နှာပြင်ကို ဝန်ထမ်းအား ပြပါ။","ဆက်သုံးနေဆဲလား။","ဆက်လုပ်ရန်"],
+  MN:["Надад тусламж хэрэгтэй","Ажилтан танд туслах болно","Гараа өргөх эсвэл энэ дэлгэцийг ажилтанд харуулна уу.","Та одоо ч ашиглаж байна уу?","Үргэлжлүүлэх"],
+  NE:["मलाई सहयोग चाहियो","कर्मचारीले तपाईंलाई सहयोग गर्नुहुनेछ","हात उठाउनुहोस् वा यो स्क्रिन कर्मचारीलाई देखाउनुहोस्।","के तपाईं अझै यहाँ हुनुहुन्छ?","जारी राख्नुहोस्"]
+};
+var LANG_NAMES={KO:["Korean","한국어"],EN:["English","영어"],"ZH-CN":["Chinese","중국어"],ID:["Indonesian","인도네시아어"],HI:["Hindi","힌디어"],VI:["Vietnamese","베트남어"],JA:["Japanese","일본어"],TH:["Thai","태국어"],RU:["Russian","러시아어"],FIL:["Filipino","필리핀어"],SI:["Sinhala","싱할라어"],KM:["Khmer","크메르어"],MY:["Burmese","미얀마어"],MN:["Mongolian","몽골어"],NE:["Nepali","네팔어"]};
+function langSub(code){
+  if(code==="KO")return LANG_NAMES.KO[0];
+  if(code==="EN")return LANG_NAMES.EN[1];
+  return LANG_NAMES[code][0]+" · "+LANG_NAMES[code][1];
+}
+/* Touch-only devices (iPad) get the easy kiosk layout. ?kiosk=1 / #kiosk forces it, ?staff=1 / #staff turns it off. */
+var KIOSK=(function(){
+  var q=(window.location.search||"")+(window.location.hash||"");
+  if(/[?#&]staff(=1)?\b/.test(q))return false;
+  if(/[?#&]kiosk(=1)?\b/.test(q))return true;
+  try{return !!(window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches);}catch(e){return false;}
+})();
+var GUARD_MS=500, screenChangedAt=0, WARN_SECONDS=20, warnTimer=null, warnLeft=0;
 var display=null, idleTimer=null, finishedTimer=null, timeLeft=0, lastScreen="";
 var IDLE_MS=120000, RESET_SECONDS=30;
 var root=document.getElementById("app"), footer=document.getElementById("foot");
 function el(doc,tag,label,cls){var n=doc.createElement(tag);if(label!==null&&typeof label!=="undefined")n.textContent=String(label);if(cls)n.className=cls;return n;}
 function add(parent){for(var i=1;i<arguments.length;i++){if(arguments[i])parent.appendChild(arguments[i]);}return parent;}
 function clear(n){while(n.firstChild)n.removeChild(n.firstChild);return n;}
-function btn(doc,label,callback,cls){var b=el(doc,"button",label,cls||"btn");b.type="button";b.onclick=function(){touch();callback();};return b;}
+function btn(doc,label,callback,cls){var b=el(doc,"button",label,cls||"btn");b.type="button";b.onclick=function(){if(KIOSK && Date.now()-screenChangedAt<GUARD_MS)return;touch();callback();};return b;}
 function actions(doc){var n=el(doc,"div",null,"actions");for(var i=1;i<arguments.length;i++)n.appendChild(arguments[i]);return n;}
 function intro(doc,step,title,desc){return add(el(doc,"section",null,"hero"),step?el(doc,"p",step,"step"):null,el(doc,"h1",title),el(doc,"p",desc));}
 function note(doc,t,c){return el(doc,"p",t,c||"muted");}
@@ -455,13 +553,57 @@ var PHONE_NOTES={
   "MN":"Энэ дэлгэцээр утасны дугаар солих мэдэгдэл илгээхгүй. Журмыг ажилтнаас асууна уу.",
   "NE":"यस स्क्रिनबाट फोन नम्बर परिवर्तनको सूचना बुझाइँदैन। प्रक्रिया कर्मचारीलाई सोध्नुहोस्।"
 };
-function stopTimers(){if(idleTimer){clearTimeout(idleTimer);idleTimer=null;}if(finishedTimer){clearInterval(finishedTimer);finishedTimer=null;}}
+function stopTimers(){if(idleTimer){clearTimeout(idleTimer);idleTimer=null;}if(finishedTimer){clearInterval(finishedTimer);finishedTimer=null;}hideWarn();}
+function resetSeconds(){return KIOSK?60:RESET_SECONDS;}
+function warnDocs(){var list=[document];if(display && !display.closed){try{list.push(display.document);}catch(e){}}return list;}
+function hideWarn(){
+  if(warnTimer){clearInterval(warnTimer);warnTimer=null;}
+  warnDocs().forEach(function(doc){var n=doc.getElementById("idle-warn");if(n && n.parentNode){n.parentNode.removeChild(n);if(doc===document)screenChangedAt=Date.now();}});
+}
+function drawWarn(){
+  var t=EASY[state.locale]||EASY.EN;
+  warnDocs().forEach(function(doc){
+    var n=doc.getElementById("idle-warn");
+    if(!n){
+      n=el(doc,"div",null,"idleWarn");n.id="idle-warn";
+      var box=el(doc,"div",null,"idleBox");box.setAttribute("role","alertdialog");box.setAttribute("aria-modal","true");
+      var h=el(doc,"h2",t[3]);h.id="idle-warn-title";box.setAttribute("aria-labelledby",h.id);
+      var c=el(doc,"p","","idleCount");c.setAttribute("aria-live","off");
+      var go=el(doc,"button",t[4],"btn primary");go.type="button";go.onclick=function(){touch();};
+      add(box,h,c,go);n.appendChild(box);
+      if(doc.body)doc.body.appendChild(n);
+      try{go.focus();}catch(e){}
+    }
+    var count=n.querySelector(".idleCount");if(count)count.textContent=String(warnLeft);
+  });
+}
+function showWarn(){
+  idleTimer=null;warnLeft=WARN_SECONDS;drawWarn();
+  warnTimer=setInterval(function(){warnLeft--;if(warnLeft<=0){reset();return;}drawWarn();},1000);
+}
+function updateCount(){
+  var ids=["staff-count","display-count"];
+  for(var j=0;j<ids.length;j++){
+    var doc=ids[j]==="staff-count"?document:(display&&!display.closed?display.document:null);
+    if(!doc)continue;
+    var label=doc.getElementById(ids[j]);
+    if(label)label.textContent=DATA.locales[state.locale].kiosk.autoReset.replace("{s}",String(timeLeft));
+  }
+}
 function touch(){
   if(idleTimer){clearTimeout(idleTimer);idleTimer=null;}
-  if(state.stage==="services"||state.stage==="review"||state.stage==="exception"||state.stage==="personal")idleTimer=setTimeout(function(){reset();},IDLE_MS);
+  if(warnTimer)hideWarn();
+  if(state.stage==="services"||state.stage==="review"||state.stage==="exception"||state.stage==="personal"||state.stage==="help")idleTimer=setTimeout(showWarn,IDLE_MS-WARN_SECONDS*1000);
+  else if(state.stage==="summary" && finishedTimer){timeLeft=resetSeconds();updateCount();}
+}
+function askHelp(){state.helpFrom=state.stage;change("help");}
+function helpButton(doc){
+  var t=state.stage==="language"?"도움이 필요해요 / I need help":(EASY[state.locale]||EASY.EN)[0];
+  var b=btn(doc,"\uD83D\uDE4B "+t,askHelp,"btn help");b.setAttribute("aria-label",t);
+  return add(el(doc,"div",null,"helpRow"),b);
 }
 function change(next){state.stage=next;render();}
-function reset(){closeStaffSettings(false);state.stage="language";state.locale="KO";state.page=0;state.service=-1;clearBooking();render();}
+function reset(){closeStaffSettings(false);state.helpFrom="";state.stage="language";state.locale="KO";state.page=0;state.service=-1;clearBooking();render();}
 function setLanguage(code){state.locale=code;state.stage="services";state.page=0;state.service=-1;clearBooking();render();}
 function chooseService(index){state.service=index;clearBooking();change("review");}
 function clearBooking(){state.booking="";state.reservation=R.newDraft();state.exception="";}
@@ -470,6 +612,10 @@ function setBooking(value){
   clearBooking();
   state.booking=value;
   render();
+  if(KIOSK){
+    var target=document.querySelector("#app .resvBox")||document.querySelector("#app .actions.sticky");
+    if(target && target.scrollIntoView)try{target.scrollIntoView({block:"center",behavior:"smooth"});}catch(e){target.scrollIntoView();}
+  }
 }
 function continueSummary(doc){
   if(!state.booking)return;
@@ -498,11 +644,16 @@ function renderView(doc,visitor){
     app.appendChild(intro(doc,"1 / 3","언어를 선택하세요","Choose your language"));
     var lg=el(doc,"div",null,"grid langGrid");
     for(var i=0;i<LANGS.length;i++)(function(c){
-      var b=btn(doc,DATA.locales[c].name,function(){setLanguage(c);},"tile");
+      var b=btn(doc,"",function(){setLanguage(c);},"tile langTile");
+      var nm=el(doc,"span",DATA.locales[c].name);nm.lang=c.toLowerCase().split("-")[0];
+      var sub=el(doc,"small",langSub(c),"langSub");sub.setAttribute("aria-hidden","true");
+      add(b,nm,sub);
+      b.setAttribute("aria-label",DATA.locales[c].name);
       b.lang=c.toLowerCase().split("-")[0];
       lg.appendChild(b);
     })(LANGS[i]);
     app.appendChild(lg);
+    app.appendChild(helpButton(doc));
   }else if(state.stage==="services"){
     app.appendChild(intro(doc,"2 / 3",d.heading[state.page]||d.heading[0],d.instructions[state.page]||""));
     var sg=el(doc,"div",null,"grid"),first=state.page?10:0,last=state.page?20:10;
@@ -516,6 +667,8 @@ function renderView(doc,visitor){
     app.appendChild(actions(doc,
       btn(doc,state.page?k.firstServices:k.moreServices,function(){state.page=1-state.page;render();},"btn primary"),
       btn(doc,k.changeLanguage,function(){change("language");},"btn")));
+    if(KIOSK && !visitor)app.lastChild.className+=" sticky";
+    app.appendChild(helpButton(doc));
   }else if(state.stage==="review"){
     app.appendChild(intro(doc,"3 / 3",r.reviewTitle,r.reviewHelp));
     var panel=el(doc,"section",null,"panel highlight");
@@ -538,12 +691,20 @@ function renderView(doc,visitor){
         if(visitor)renderView(document,false);
         else if(display && !display.closed)renderView(display.document,true);
       }));
+      if(state.booking==="other"){
+        var today=kstToday(), ex=el(doc,"p","","dateExample");
+        add(ex,el(doc,"span","\uD83D\uDCC5 "),el(doc,"b",today.replace(/-/g,"")),el(doc,"span"," \u2192 "+today));
+        ex.setAttribute("aria-hidden","true");
+        var box=app.querySelector(".resvBox");if(box)box.insertBefore(ex,box.firstChild);
+      }
     }
     app.appendChild(note(doc,k.noPersonalInfo));
     app.appendChild(actions(doc,
       choice(doc,(state.booking==="no"||state.booking==="other")?x[23]:x[24],(state.booking==="no"||state.booking==="other")?EX.KO[23]:EX.KO[24],function(){continueSummary(doc);},visitor,true),
       btn(doc,k.changeService,function(){clearBooking();change("services");},"btn")));
     var primary=app.querySelector(".actions .primary");if(primary)primary.disabled=!state.booking;
+    if(KIOSK && !visitor && primary)primary.parentNode.className+=" sticky";
+    app.appendChild(helpButton(doc));
     app.appendChild(note(doc,"이 파일은 정보를 인터넷이나 출입국 전산으로 보내지 않습니다. / No data is transmitted.","offline-helper"));
   }else if(state.stage==="exception"){
     app.appendChild(intro(doc,"",x[0],x[1]));
@@ -559,6 +720,7 @@ function renderView(doc,visitor){
     });
     app.appendChild(reasonGrid);
     app.appendChild(actions(doc,btn(doc,x[25],function(){state.exception="";change("review");},"btn")));
+    app.appendChild(helpButton(doc));
   }else if(state.stage==="personal"){
     app.appendChild(intro(doc,"",x[11],x[19]));
     var list=el(doc,"ul",null,"exception-list");
@@ -569,6 +731,32 @@ function renderView(doc,visitor){
       choice(doc,x[9],EX.KO[9],function(){finishException("none");},visitor,false),
       choice(doc,x[10],EX.KO[10],function(){finishException("unsure");},visitor,false)));
     app.appendChild(actions(doc,btn(doc,x[25],function(){state.exception="";change("exception");},"btn")));
+    app.appendChild(helpButton(doc));
+  }else if(state.stage==="help"){
+    var from=state.helpFrom||"language";
+    if(from==="language"){
+      var hero=el(doc,"section",null,"helpHero");
+      add(hero,el(doc,"span","\uD83D\uDE4B","helpIcon"),el(doc,"h1",EASY.KO[1]+" / "+EASY.EN[1]),el(doc,"p",EASY.KO[2]+" / "+EASY.EN[2]));
+      app.appendChild(hero);
+      var all=el(doc,"div",null,"helpAll");
+      LANGS.forEach(function(c){if(c==="KO"||c==="EN")return;var p=el(doc,"p",EASY[c][1]);p.lang=c.toLowerCase().split("-")[0];all.appendChild(p);});
+      app.appendChild(all);
+      app.appendChild(actions(doc,btn(doc,"\u2190 이전 / Back",function(){change("language");},"btn primary")));
+    }else{
+      var t=EASY[state.locale];
+      var hh=el(doc,"section",null,"helpHero");
+      add(hh,el(doc,"span","\uD83D\uDE4B","helpIcon"),el(doc,"h1",t[1]),el(doc,"p",t[2]));
+      app.appendChild(hh);
+      if(state.locale!=="KO" || !visitor){
+        var st=el(doc,"section",null,"helpStaff");st.lang="ko";
+        add(st,el(doc,"strong","직원 확인 · 도움 요청"),el(doc,"p","사용 언어: "+LANG_NAMES[state.locale][1]+" ("+DATA.locales[state.locale].name+")"));
+        if(state.service>=0)st.appendChild(el(doc,"p","선택한 업무: "+koService()));
+        app.appendChild(st);
+      }
+      app.appendChild(actions(doc,
+        btn(doc,x[25],function(){change(from);},"btn primary"),
+        btn(doc,r.waitingHome||"처음으로 돌아가기",reset,"btn")));
+    }
   }else if(state.stage==="summary"){
     var showTitle={
       "KO":"직원에게 이 화면을 보여주세요",
@@ -608,7 +796,7 @@ function renderView(doc,visitor){
     if(!visitor || state.locale==="KO")app.appendChild(note(doc,"안내 전용입니다. 실제 신고, 예약 확인 및 번호표 발급은 이루어지지 않았습니다.","warning-banner"));
     app.appendChild(actions(doc,btn(doc,r.waitingHome||"처음으로 돌아가기",reset,"btn primary"),
       btn(doc,x[25],function(){state.exception="";change("review");},"btn")));
-    var count=el(doc,"p",k.autoReset.replace("{s}",String(timeLeft)),"muted countdown");
+    var count=el(doc,"p",k.autoReset.replace("{s}",String(state.stage==="summary"?resetSeconds():timeLeft)),"muted countdown");
     count.id=visitor?"display-count":"staff-count";
     count.setAttribute("aria-live","off");
     app.appendChild(count);
@@ -620,23 +808,15 @@ function render(){
   if(display && !display.closed) {
     try{renderView(display.document,true);}catch(e){display=null;}
   }
+  syncHeader();
   if(state.stage==="summary"){
-    timeLeft=RESET_SECONDS;
-    var update=function(){
-      var ids=["staff-count","display-count"];
-      for(var j=0;j<ids.length;j++){
-        var doc=ids[j]==="staff-count"?document:(display&&!display.closed?display.document:null);
-        if(!doc)continue;
-        var label=doc.getElementById(ids[j]);
-        if(label)label.textContent=DATA.locales[state.locale].kiosk.autoReset.replace("{s}",String(timeLeft));
-      }
-    };
-    update();
-    finishedTimer=setInterval(function(){timeLeft--;if(timeLeft<=0){reset();return;}update();},1000);
+    timeLeft=resetSeconds();
+    updateCount();
+    finishedTimer=setInterval(function(){timeLeft--;if(timeLeft<=0){reset();return;}updateCount();},1000);
   }else touch();
   var view=state.stage+":"+state.page;
   if(lastScreen!==view){
-    lastScreen=view;try{window.scrollTo(0,0);}catch(e){}
+    if(lastScreen)screenChangedAt=Date.now();lastScreen=view;try{window.scrollTo(0,0);}catch(e){}
     if(display&&!display.closed)try{display.scrollTo(0,0);}catch(e){}
   }
 }
@@ -756,11 +936,43 @@ document.getElementById("temporary-disable").onclick=function(){
   temporaryUntil="";temporaryField.value="";tempStatus.textContent="미설정 · 직원 확인 필요";
   if(state.stage==="summary" && state.exception==="temporary")render();
 };
+var helpBtn=document.getElementById("help-btn"), homeBtn=document.getElementById("home-btn"), headTitle=document.querySelector(".site-head .site-title");
+function syncHeader(){
+  if(!homeBtn)return;
+  if(helpBtn){
+    helpBtn.hidden=!KIOSK || state.stage==="help" || state.stage==="summary";
+    var ht=state.stage==="language"?"도움 / Help":(EASY[state.locale]||EASY.EN)[0];
+    helpBtn.textContent="\uD83D\uDE4B "+ht;helpBtn.setAttribute("aria-label",ht);
+  }
+  var show=KIOSK && state.stage!=="language";
+  homeBtn.hidden=!show;
+  if(show){
+    var label=DATA.locales[state.locale].review.waitingHome||"처음으로 돌아가기";
+    homeBtn.textContent="\u2302 "+label;homeBtn.setAttribute("aria-label",label);
+  }
+}
+if(helpBtn)helpBtn.onclick=function(){if(Date.now()-screenChangedAt<GUARD_MS)return;touch();askHelp();};
+if(homeBtn)homeBtn.onclick=function(){if(Date.now()-screenChangedAt<GUARD_MS)return;reset();};
+if(KIOSK){
+  document.body.className+=" kiosk";
+  var pressTimer=null;
+  var cancelPress=function(){if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}};
+  headTitle.addEventListener("pointerdown",function(){
+    cancelPress();
+    pressTimer=setTimeout(function(){
+      pressTimer=null;
+      var on=/\bkiosk-staff\b/.test(document.body.className);
+      document.body.className=on?document.body.className.replace(/\s*kiosk-staff\b/,""):document.body.className+" kiosk-staff";
+      try{window.scrollTo(0,0);}catch(e){}
+    },3000);
+  });
+  ["pointerup","pointercancel","pointerleave"].forEach(function(t){headTitle.addEventListener(t,cancelPress);});
+}
 bindFullscreen(document);
 document.addEventListener("pointerdown",touch,true);
 document.addEventListener("touchstart",touch,true);
 document.addEventListener("keydown",touch,true);
-if(!DATA||!DATA.locales||LANGS.some(function(code){return !DATA.locales[code]||DATA.locales[code].services.length!==20||!DATA.locales[code].kiosk||!EX[code]||EX[code].length!==28;})){
+if(!DATA||!DATA.locales||LANGS.some(function(code){return !DATA.locales[code]||DATA.locales[code].services.length!==20||!DATA.locales[code].kiosk||!EX[code]||EX[code].length!==28||!EASY[code]||EASY[code].length!==5||!LANG_NAMES[code];})){
   root.appendChild(note(document,"번역 자료에 오류가 있습니다.","error"));return;
 }
 render();

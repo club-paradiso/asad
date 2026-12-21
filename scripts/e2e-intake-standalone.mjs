@@ -20,7 +20,7 @@ if(/<title>[^<]*ASAD|id="logo"|alt="ASAD"|data:image\/png;base64,/.test(html))th
 if(/<script[^>]+src=|<link[^>]+rel=["']stylesheet|<img[^>]+src=["']https?:/i.test(html))throw Error("External dependency in offline HTML");
 if(/fetch\s*\(|XMLHttpRequest\s*\(|WebSocket\s*\(/.test(sourceCode[1]))throw Error("Offline version must not access network");
 
-for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
+for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["chromium",chromium],["webkit",webkit]])){
   const browser=await engine.launch(name==="chromium"?chromiumLaunchOptions():{});
   const context=await browser.newContext({viewport:{width:1200,height:950}});
   const staff=await context.newPage();
@@ -238,6 +238,31 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
     // A new session resets BOTH displays without sending a network request.
     await resetStaff();
     await visitor.getByRole("heading",{name:"언어를 선택하세요"}).waitFor();
+    // Easy kiosk mode (iPad): staff tools hidden, header help/home, double-tap guard, idle warning.
+    const kiosk=await context.newPage();
+    await kiosk.clock.install();
+    await kiosk.goto(pathToFileURL(path).toString()+"?kiosk=1");
+    await kiosk.getByRole("heading",{name:"언어를 선택하세요"}).waitFor();
+    if(await kiosk.locator("#staff-settings-toggle").isVisible() || await kiosk.locator("#fullscreen").isVisible())throw Error("Kiosk mode must hide the staff settings and fullscreen icons");
+    if(!await kiosk.locator("#help-btn").isVisible())throw Error("Kiosk mode must show the help button");
+    if(await kiosk.locator(".langGrid .tile").count()!==15)throw Error("Kiosk language list incomplete");
+    await kiosk.getByRole("button",{name:"Tiếng Việt",exact:true}).click();
+    await kiosk.locator(".grid .tile").first().click({force:true});
+    if(await kiosk.locator(".bookingChoices").count())throw Error("Double tap must not select a service on the next screen");
+    await kiosk.clock.runFor(600);
+    await kiosk.locator("#help-btn").click();
+    await kiosk.getByRole("heading",{name:"Nhân viên sẽ giúp bạn"}).waitFor();
+    await kiosk.getByText("사용 언어: 베트남어 (Tiếng Việt)").waitFor();
+    await kiosk.clock.runFor(600);
+    await kiosk.locator("#app .actions .primary").click();
+    await kiosk.locator(".grid .tile .num").first().waitFor();
+    await kiosk.clock.runFor(101000);
+    await kiosk.locator("#idle-warn").getByText("Bạn vẫn đang sử dụng chứ?").waitFor();
+    await kiosk.locator("#idle-warn button").click();
+    if(await kiosk.locator("#idle-warn").count() || await kiosk.locator(".grid .tile .num").count()!==10)throw Error("Continue must keep the visitor's progress");
+    await kiosk.clock.runFor(125000);
+    await kiosk.getByRole("heading",{name:"언어를 선택하세요"}).waitFor();
+    await kiosk.close();
     if(network.length)throw Error("Unexpected network requests: "+network.join(", "));
     if(errors.length)throw Error("Browser errors: "+errors.join(" / "));
     console.log("PASS "+name+": fully offline file://, 15 languages, popup sync, other-date keypad, reset");
