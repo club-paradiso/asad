@@ -101,10 +101,11 @@ for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["c
     for(const title of ["Filipino","සිංහල","ភាសាខ្មែរ","မြန်မာဘာသာ"])
       if(await staff.getByRole("button",{name:title,exact:true}).count()!==1)throw Error("Offline language missing: "+title);
     await staff.getByRole("button",{name:"English"}).click();
+    await staff.locator("[data-booking-route=yes]").click();
     if(await staff.locator(".grid .tile").count()!==10)throw Error("First service page must have 10 services");
     await staff.getByRole("button",{name:/Extend my period of stay/}).click();
     await staff.getByRole("heading",{name:"Have you booked a visit on HiKorea?"}).waitFor();
-    await staff.getByRole("button",{name:"Booked for today"}).click();
+    if(!await staff.locator(".booking-summary").getByText("Booked for today",{exact:true}).count())throw Error("Booking status missing from review");
     await staff.getByRole("button",{name:/직원에게 보여주기/}).click();
     await staff.getByRole("heading",{name:"Please show this screen to staff"}).waitFor();
     await staff.getByRole("button",{name:"BACK TO START"}).click();
@@ -151,12 +152,13 @@ for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["c
     if(await visitor.locator("#display-app .langGrid .tile").count()!==15)throw Error("Visitor window did not mirror language list");
 
     await visitor.getByRole("button",{name:"English"}).click();
+    await visitor.locator("[data-booking-route=no]").click();
+    await visitor.locator("[data-checklist-services]").click();
     await staff.getByRole("heading",{name:"How can we help you today?"}).waitFor();
     await staff.getByRole("button",{name:/More services/}).click();
     await visitor.getByRole("button",{name:/Report a change of phone number/}).click();
     await staff.getByRole("heading",{name:"Report a change of phone number"}).waitFor();
-    await visitor.getByRole("button",{name:"Not booked"}).click();
-    if((await staff.locator("#app .choiceGrid button[aria-pressed=true]").innerText()).trim()!=="Not booked")throw Error("Visitor booking selection not mirrored to staff");
+    if(!await staff.locator(".booking-summary").getByText("Not booked",{exact:true}).count())throw Error("Visitor booking selection not mirrored to staff");
     await staff.getByRole("button",{name:/예외 사유 확인하기/}).click();
     await visitor.locator("[data-exception=none]").click();
     await visitor.getByRole("heading",{name:"Please show this screen to staff"}).waitFor();
@@ -165,8 +167,11 @@ for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["c
 
     await visitor.getByRole("button",{name:"BACK TO START"}).click();
     await visitor.getByRole("button",{name:"English"}).click();
+    await visitor.locator("[data-booking-route=other]").click();
     await visitor.getByRole("button",{name:/Extend my period of stay/}).click();
-    await visitor.getByRole("button",{name:"Booked for another date"}).click();
+    await visitor.locator("[data-change-booking]").click();
+    await visitor.locator("[data-booking-route=other]").click();
+    await visitor.getByRole("button",{name:/Extend my period of stay/}).click();
     const tap=async (page,digits)=>{
       for(const digit of digits)await page.locator(".keypad").getByRole("button",{name:digit,exact:true}).click();
     };
@@ -192,18 +197,42 @@ for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["c
     for(let i=0;i<15;i++){
       await resetStaff();
       await visitor.locator(".langGrid .tile").nth(i).click();
-      await visitor.locator(".grid .tile").nth(0).click();
-      await visitor.locator(".bookingChoices button").nth(2).click();
-      await visitor.locator(".actions .primary").click();
+      await visitor.locator("[data-booking-route=no]").click();
+      if(await visitor.locator(".checklist-group").count()!==3 || await visitor.locator("[data-exception]").count()!==12 || await visitor.locator(".exception-list li").count()!==5)throw Error("Checklist incomplete in locale "+i);
+      if(await visitor.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw Error("Checklist horizontal overflow");
       await visitor.locator("[data-exception=today]").click();
       await staff.locator(".exception-result").getByText("예약 예외 가능 · 직원 확인",{exact:true}).first().waitFor();
     }
+    // All eight work reasons produce a staff-facing summary without a redundant service choice.
+    const startChecklist=async()=>{
+      await resetStaff();
+      await visitor.getByRole("button",{name:"한국어",exact:true}).click();
+      await visitor.locator("[data-booking-route=no]").click();
+    };
+    await visitor.setViewportSize({width:390,height:844});
+    for(const reason of ["deferred","today","passport","address","employment","reissue","permitLate","reportLate","personal","temporary","none","unsure"]){
+      await startChecklist();
+      if(await visitor.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw Error("Mobile checklist overflow");
+      await visitor.locator("[data-exception="+reason+"]").click();
+      await staff.locator(".exception-result").waitFor();
+      if(await visitor.locator(".panel.highlight h2").count()!==1)throw Error("Checklist must not invent a service");
+      if(reason==="personal"){
+        await staff.locator(".exception-result.needs-review").getByText("증빙서류를 직원에게 보여주세요.").waitFor();
+      }
+      if(["none","unsure","temporary"].includes(reason))await staff.locator(".exception-result.needs-review").waitFor();
+      if(reason==="today"){
+        await visitor.locator(".actions .btn").last().click();
+        await visitor.locator("[data-exception=today]").waitFor();
+      }
+    }
+    await visitor.setViewportSize({width:1200,height:950});
     const start=async (index)=>{
       await resetStaff();
       await visitor.getByRole("button",{name:"한국어",exact:true}).click();
+      await visitor.locator("[data-booking-route=no]").click();
+      await visitor.locator("[data-checklist-services]").click();
       if(index>=10){await visitor.locator(".actions .primary").click();index-=10;}
       await visitor.locator(".grid .tile").nth(index).click();
-      await visitor.locator(".bookingChoices button").nth(2).click();
       await visitor.locator(".actions .primary").click();
     };
     for(const index of [1,5]){
@@ -247,19 +276,22 @@ for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["c
     if(!await kiosk.locator("#help-btn").isVisible())throw Error("Kiosk mode must show the help button");
     if(await kiosk.locator(".langGrid .tile").count()!==15)throw Error("Kiosk language list incomplete");
     await kiosk.getByRole("button",{name:"Tiếng Việt",exact:true}).click();
-    await kiosk.locator(".grid .tile").first().click({force:true});
-    if(await kiosk.locator(".bookingChoices").count())throw Error("Double tap must not select a service on the next screen");
+    await kiosk.locator("[data-booking-route=no]").click({force:true});
+    if(await kiosk.locator("[data-exception]").count())throw Error("Double tap must not choose booking status on the next screen");
     await kiosk.clock.runFor(600);
     await kiosk.locator("#help-btn").click();
     await kiosk.getByRole("heading",{name:"Nhân viên sẽ giúp bạn"}).waitFor();
     await kiosk.getByText("사용 언어: 베트남어 (Tiếng Việt)").waitFor();
     await kiosk.clock.runFor(600);
     await kiosk.locator("#app .actions .primary").click();
-    await kiosk.locator(".grid .tile .num").first().waitFor();
+    await kiosk.locator("[data-booking-route=no]").waitFor();
+    await kiosk.clock.runFor(600);
+    await kiosk.locator("[data-booking-route=no]").click();
+    await kiosk.locator("[data-exception=deferred]").waitFor();
     await kiosk.clock.runFor(101000);
     await kiosk.locator("#idle-warn").getByText("Bạn vẫn đang sử dụng chứ?").waitFor();
     await kiosk.locator("#idle-warn button").click();
-    if(await kiosk.locator("#idle-warn").count() || await kiosk.locator(".grid .tile .num").count()!==10)throw Error("Continue must keep the visitor's progress");
+    if(await kiosk.locator("#idle-warn").count() || await kiosk.locator("[data-exception]").count()!==12)throw Error("Continue must keep the visitor's progress");
     await kiosk.clock.runFor(125000);
     await kiosk.getByRole("heading",{name:"언어를 선택하세요"}).waitFor();
     await kiosk.close();
