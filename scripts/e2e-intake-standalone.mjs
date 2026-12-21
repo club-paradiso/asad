@@ -15,7 +15,8 @@ const html=readFileSync(path,"utf8");
 const sourceCode=Array.from(html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi),m=>m[1]);
 if(sourceCode.length!==2)throw Error("Offline single-file HTML must contain exactly two inline scripts");
 for(const s of sourceCode)parse(s,{ecmaVersion:5});
-if(!html.includes("data:image/png;base64,") || !html.includes("window.ASAD_OFFLINE_DATA="))throw Error("Translation and branding must be embedded");
+if(!html.includes("window.ASAD_OFFLINE_DATA="))throw Error("Translation catalog must be embedded");
+if(/<title>[^<]*ASAD|id="logo"|alt="ASAD"|data:image\/png;base64,/.test(html))throw Error("Standalone guide must remain unbranded");
 if(/<script[^>]+src=|<link[^>]+rel=["']stylesheet|<img[^>]+src=["']https?:/i.test(html))throw Error("External dependency in offline HTML");
 if(/fetch\s*\(|XMLHttpRequest\s*\(|WebSocket\s*\(/.test(sourceCode[1]))throw Error("Offline version must not access network");
 
@@ -29,6 +30,7 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
   try{
     await staff.goto(pathToFileURL(path).toString());
     await staff.getByRole("heading",{name:"언어를 선택하세요"}).waitFor();
+    if(/ASAD/i.test(await staff.title()) || /ASAD/i.test(await staff.locator(".site-head").innerText()) || await staff.locator(".site-head img").count())throw Error("Staff view must not display ASAD branding");
     // Fullscreen is requested only from a user gesture in the actual target window.
     // Stub the browser API so both Chromium and WebKit exercise deterministic enter/exit UI.
     await staff.evaluate(() => {
@@ -65,6 +67,7 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
     await staff.getByRole("button",{name:"보조 모니터 열기"}).click();
     const visitor=await nextPage;
     await visitor.locator("#display-app").getByRole("heading",{name:"언어를 선택하세요"}).waitFor();
+    if(/ASAD/i.test(await visitor.title()) || /ASAD/i.test(await visitor.locator(".site-head").innerText()) || await visitor.locator(".site-head img").count())throw Error("Visitor view must not display ASAD branding");
     if(await visitor.getByRole("button",{name:"전체화면",exact:true}).count()!==1)
       throw Error("Visitor popup has no independent fullscreen action");
     await visitor.evaluate(() => {
