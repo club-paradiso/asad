@@ -19,6 +19,8 @@ const langs=Object.keys(context.DATA.locales);
 assert.equal(langs.length,15);
 for(const lang of langs){
   assert.equal(context.EX[lang].length,28,lang);
+  assert.equal(context.CHECKLIST_UI[lang].length,6,lang);
+  assert.ok(context.CHECKLIST_UI[lang].every(v=>typeof v==="string"&&v.trim()),lang);
   assert.ok(context.EX[lang].every(v=>typeof v==="string"&&v.trim()),lang);
   for(const reason of ["today","deferred","passport","employment","permitLate","reportLate","personal","none","unsure","temporary","address","reissue"]){
     assert.ok(context.reasonText(lang,reason),lang+":"+reason);
@@ -26,6 +28,12 @@ for(const lang of langs){
     assert.ok(context.exceptionText(lang),lang+":"+reason);
   }
 }
+assert.deepEqual(Array.from(context.CHECKLIST_WORK),["deferred","today","passport","address","employment","reissue","permitLate","reportLate"]);
+for(const [booking,target] of [["no","checklist"],["yes","services"],["other","services"],["unsure","services"]])assert.equal(context.initialBookingTarget(booking),target);
+context.state.exception="personal";
+assert.equal(context.resultTone(),"needs-review");
+context.state.exception="today";
+assert.equal(context.resultTone(),"possible");
 for(let service=0;service<20;service++){
   const reasons=Array.from(context.relevantReasons(service));
   for(const common of ["permitLate","reportLate","personal","none","unsure"])assert.ok(reasons.includes(common));
