@@ -157,6 +157,14 @@ html,html:fullscreen,html:-webkit-full-screen{background:#f7f8f9;color:#20262e}
 .code,.temporary-actions button{color:#344354}
 .temporary-panel,.temporary-actions input,.temporary-actions button,.exception-staff,footer{border-color:#d9dde2}
 .two-langs .original{color:#20262e}
+/* Compact view when the browser cannot enter native fullscreen. */
+body.compact-view .site-head{display:none}
+body.compact-view .container{padding-top:14px}
+body.compact-view .offline-bar,body.compact-view .offline-display-bar{padding-top:6px;padding-bottom:6px}
+body.compact-view .offline-bar>div:first-child{display:none}
+body.compact-view .offline-bar .offline-actions{flex:1}
+body.compact-view .offline-bar .offline-actions .offline-note{flex-basis:100%;line-height:1.45}
+@supports (min-height:100dvh){body.compact-view{min-height:100dvh}}
 @media(max-width:560px){.site-head{padding:15px 4%}.site-head strong{font-size:20px}.grid,.langGrid{gap:8px}.container{padding-top:18px}.hero{padding-bottom:16px}}
 </style></head>
 <body class="visitor"><div class="offline-bar"><div><strong>직원 도구</strong> <span class="offline-note">오프라인 · 화면 동기화</span></div><div class="offline-actions"><button id="open-display" class="mini-btn" type="button">보조 모니터 열기</button><button id="reset-all" class="mini-btn" type="button">처음부터</button><button id="temporary-settings" class="mini-btn" type="button" aria-expanded="false" aria-controls="temporary-panel">한시 예외 설정</button><button id="fullscreen" class="mini-btn" type="button">직원 화면 전체화면</button><span id="staff-fullscreen-status" class="offline-note" role="status"></span></div></div>
@@ -631,51 +639,56 @@ function openDisplay(){
 }
 function fullscreenActive(doc){return !!(doc.fullscreenElement || doc.webkitFullscreenElement);}
 function fullscreenHelp(doc){
-  var ua=(doc.defaultView && doc.defaultView.navigator.userAgent)||window.navigator.userAgent||"";
-  if(/iPad|iPhone|iPod/i.test(ua) || (/Macintosh/i.test(ua) && window.navigator.maxTouchPoints>1)){
-    return "iPad Safari에서는 로컬 HTML(file://)의 브라우저 표시줄을 숨길 수 없습니다. 온라인 키오스크를 홈 화면에 추가해 실행하세요.";
+  var nav=(doc.defaultView && doc.defaultView.navigator)||window.navigator;
+  var ua=nav.userAgent||"";
+  if(/iPad|iPhone|iPod/i.test(ua) || (/Macintosh/i.test(ua) && nav.maxTouchPoints>1)){
+    return "간편 화면 사용 중 · Safari에서 페이지 메뉴 → 도구 막대 가리기(지원되는 경우)를 선택하세요. 인터넷 연결은 필요하지 않습니다.";
   }
-  return "이 브라우저에서 전체화면을 사용할 수 없습니다. Windows에서는 해당 창에서 F11을 누르세요.";
+  if(/Macintosh|Mac OS X/i.test(ua))return "간편 화면 사용 중 · Mac에서는 윈도우의 초록색 전체화면 버튼을 이용하세요.";
+  if(/Windows|Linux/i.test(ua))return "간편 화면 사용 중 · 브라우저에서 F11을 눌러 전체화면으로 전환할 수 있습니다(지원되는 경우).";
+  return "간편 화면 사용 중 · 브라우저의 전체화면 기능을 이용하세요(지원되는 경우).";
 }
+function compactActive(doc){return doc.body.classList.contains("compact-view");}
 function fullscreenControls(doc){
   var isStaff=doc===document;
   return {button:doc.getElementById(isStaff?"fullscreen":"display-fullscreen"),
     status:doc.getElementById(isStaff?"staff-fullscreen-status":"display-fullscreen-status")};
 }
 function syncFullscreen(doc){
-  var ui=fullscreenControls(doc),active=fullscreenActive(doc);
+  var ui=fullscreenControls(doc),active=fullscreenActive(doc),compact=compactActive(doc);
   if(!ui.button)return;
-  ui.button.textContent=active?"전체화면 종료":doc===document?"직원 화면 전체화면":"전체화면";
-  ui.button.setAttribute("aria-pressed",String(active));
-  if(active && ui.status)ui.status.textContent="전체화면 사용 중 · Esc 또는 버튼으로 종료";
-  if(!active && ui.status && ui.status.getAttribute("data-error")!=="true"){
-    ui.status.textContent="이 창에서 버튼을 누르면 이 화면만 전체화면으로 표시합니다.";
+  ui.button.textContent=active?"전체화면 종료":compact?"간편 화면 종료":doc===document?"직원 화면 전체화면":"전체화면";
+  ui.button.setAttribute("aria-pressed",String(active||compact));
+  if(!ui.status)return;
+  if(active)ui.status.textContent="전체화면 사용 중 · Esc 또는 버튼으로 종료";
+  else if(compact)ui.status.textContent=fullscreenHelp(doc);
+  else ui.status.textContent="이 창에서 버튼을 누르면 이 화면만 전체화면으로 표시합니다.";
+}
+function fallbackFullscreen(doc){
+  if(fullscreenActive(doc)){
+    var ui=fullscreenControls(doc);
+    if(ui.status)ui.status.textContent="전체화면을 종료하지 못했습니다. 브라우저의 전체화면 종료 기능을 이용하세요.";
+    return;
   }
+  doc.body.classList.add("compact-view");
+  syncFullscreen(doc);
 }
 function toggleFullscreen(doc){
   var active=fullscreenActive(doc),elem=doc.documentElement,target=active?doc:elem;
+  if(!active && compactActive(doc)){
+    doc.body.classList.remove("compact-view");
+    syncFullscreen(doc);return;
+  }
   var method=active?(doc.exitFullscreen || doc.webkitExitFullscreen):
     (elem.requestFullscreen || elem.webkitRequestFullscreen);
-  var ui=fullscreenControls(doc);
-  if(ui.status)ui.status.setAttribute("data-error","false");
-  if(!method){
-    if(ui.status){ui.status.textContent=fullscreenHelp(doc);ui.status.setAttribute("data-error","true");}
-    else window.alert(fullscreenHelp(doc));
-    return;
-  }
+  if(!method){fallbackFullscreen(doc);return;}
   try{
     // The click originates in the target window (required for transient activation).
     var result=method.call(target);
     if(result && typeof result.then==="function"){
-      result.then(function(){syncFullscreen(doc);},function(){
-        if(ui.status){ui.status.textContent=fullscreenHelp(doc);ui.status.setAttribute("data-error","true");}
-        else window.alert(fullscreenHelp(doc));
-      });
+      result.then(function(){syncFullscreen(doc);},function(){fallbackFullscreen(doc);});
     }
-  }catch(e){
-    if(ui.status){ui.status.textContent=fullscreenHelp(doc);ui.status.setAttribute("data-error","true");}
-    else window.alert(fullscreenHelp(doc));
-  }
+  }catch(e){fallbackFullscreen(doc);}
 }
 function bindFullscreen(doc){
   var ui=fullscreenControls(doc);
@@ -683,6 +696,8 @@ function bindFullscreen(doc){
   ui.button.onclick=function(){toggleFullscreen(doc);};
   doc.addEventListener("fullscreenchange",function(){syncFullscreen(doc);});
   doc.addEventListener("webkitfullscreenchange",function(){syncFullscreen(doc);});
+  doc.addEventListener("fullscreenerror",function(){fallbackFullscreen(doc);});
+  doc.addEventListener("webkitfullscreenerror",function(){fallbackFullscreen(doc);});
   syncFullscreen(doc);
 }
 document.getElementById("open-display").onclick=openDisplay;
