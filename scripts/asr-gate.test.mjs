@@ -77,3 +77,17 @@ test("auto-selection is restricted to pinned language baselines below every rele
     assert.ok(result.wer<=result.maxWer && result.worstCer<=.8 && result.rejected===0);
   }
 });
+
+test("blocked Turbo languages report ceilings but stay bound by integrity and baseline regressions",async()=>{
+  const {releaseScope}=await import("./asr-report.mjs");
+  const released=["ko-KR","en-US","ru-RU","vi-VN","id-ID"];
+  const ceiling={passed:false,reasons:["Mean CER exceeds ceiling or is missing","Corpus WER exceeds ceiling or is missing"]};
+  assert.equal(releaseScope(ceiling,"mn-MN",released).passed,true);
+  assert.deepEqual(releaseScope(ceiling,"mn-MN",released).blockedReasons,ceiling.reasons);
+  assert.equal(releaseScope(ceiling,"ko-KR",released).passed,false);
+  assert.equal(releaseScope(ceiling,"mn-MN",[...released,"mn-MN"]).passed,false);
+  for(const binding of ["wer missing or regressed","Expected 24 rows, got 23","Missing or duplicate audio hash","decoder crashed"]){
+    assert.equal(releaseScope({passed:false,reasons:[...ceiling.reasons,binding]},"mn-MN",released).passed,false,binding);
+  }
+  assert.equal(releaseScope(ceiling,"mn-MN",null).passed,false);
+});

@@ -1,6 +1,6 @@
 // Re-score original transcripts after scorer changes, without inferring new speech.
 import {readFile,writeFile} from "node:fs/promises";
-import {LANGUAGES,evaluateLanguage} from "./whisper-turbo-quality.mjs";
+import {LANGUAGES,evaluateLanguage,isReleased,releasedTags} from "./whisper-turbo-quality.mjs";
 import {verifyFixture} from "./asr-fleurs.mjs";
 import {pathToFileURL} from "node:url";
 
@@ -40,9 +40,21 @@ export function checkRegression(actual, baseline){
   return reasons;
 }
 
-export function rescore(report, baseline){
+// Absolute quality ceilings. For a Turbo language the app keeps blocked these
+// are reported, not binding; baseline regressions and integrity stay binding.
+const CEILING=/^(Mean CER|Corpus CER|Worst utterance CER|Corpus WER) exceeds ceiling|empty or repetitive transcripts$|^Unexpected transcript script|^Unknown token$/;
+
+/** Keep integrity and baseline-regression reasons binding for every language. */
+export function releaseScope(evaluated, tag, released=releasedTags()){
+  if(!Array.isArray(released)||isReleased(tag,released))return {...evaluated,released:true};
+  const reasons=evaluated.reasons.filter(reason=>!CEILING.test(reason));
+  return {...evaluated,released:false,reasons,blockedReasons:evaluated.reasons.filter(reason=>CEILING.test(reason)),passed:reasons.length===0};
+}
+
+export function rescore(report, baseline, released=releasedTags()){
   const paired=report.scope==="paired";
   verifyModel(report);
+  if(!paired&&!Array.isArray(released))throw Error("Qualification revision does not match the pinned Turbo model");
   const policies=LANGUAGES.filter(p=>!paired||p.code==="mn");
   const results=policies.map(policy=>{
     const entries=report.languages.filter(l=>l.code===policy.code);
@@ -56,7 +68,7 @@ export function rescore(report, baseline){
       evaluated.reasons.push(...checkRegression(evaluated,prior));
       evaluated.passed=evaluated.reasons.length===0;
     }
-    return {...evaluated,code:policy.code};
+    return {...(paired?evaluated:releaseScope(evaluated,policy.tag,released)),code:policy.code};
   });
   if(report.languages.length!==results.length)throw Error("Incomplete model report");
   return results;
