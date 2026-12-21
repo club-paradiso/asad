@@ -32,8 +32,10 @@ jobs:
           const m=s.match(/window\.ASAD_OFFLINE_DATA=(\{.*?\});<\/script>/);
           if(!m)process.exit(1);
           const d=JSON.parse(m[1]);
-          if(Object.keys(d.locales).length!==12||Object.values(d.locales).some(x=>x.services.length!==20||x.services.some(v=>!v)||!x.kiosk))process.exit(1);
+          if(Object.keys(d.locales).length!==15||Object.values(d.locales).some(x=>x.services.length!==20||x.services.some(v=>!v)||!x.kiosk))process.exit(1);
           NODE
+      - name: Verify offline reservation exceptions
+        run: node scripts/check-intake-exceptions.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
