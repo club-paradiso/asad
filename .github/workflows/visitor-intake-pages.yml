@@ -28,7 +28,8 @@ jobs:
           node - <<'NODE'
           const fs=require("fs");
           const s=fs.readFileSync("apps/visitor-intake/index.html","utf8");
-          if(!s.includes("data:image/png;base64,")||!s.includes("window.ASAD_OFFLINE_DATA=")||/<script[^>]+src=|<link[^>]+rel=["\x27]stylesheet/.test(s))process.exit(1);
+          if(!s.includes("window.ASAD_OFFLINE_DATA=")||/<script[^>]+src=|<link[^>]+rel=["\x27]stylesheet/.test(s))process.exit(1);
+          if(/<title>[^<]*ASAD|id="logo"|alt="ASAD"|data:image\/png;base64,/.test(s))process.exit(1);
           const m=s.match(/window\.ASAD_OFFLINE_DATA=(\{.*?\});<\/script>/);
           if(!m)process.exit(1);
           const d=JSON.parse(m[1]);
