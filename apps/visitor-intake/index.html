@@ -213,6 +213,7 @@ body.kiosk{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.kiosk #staff-settings-toggle,body.kiosk #fullscreen,body.kiosk #staff-settings-panel,body.kiosk #staff-fullscreen-status{display:none}
 body.kiosk.kiosk-staff #staff-settings-toggle,body.kiosk.kiosk-staff #fullscreen{display:inline-flex}
 body.kiosk.kiosk-staff #staff-settings-panel:not([hidden]),body.kiosk.kiosk-staff #staff-fullscreen-status:not([hidden]){display:block}
+body.kiosk .site-head{position:-webkit-sticky;position:sticky;top:0;z-index:30;padding-top:max(10px,env(safe-area-inset-top))}
 body.kiosk .site-head strong{font-size:24px}
 body.kiosk .homeBtn{display:inline-flex;min-height:60px;font-size:19px;padding:10px 20px;align-items:center;justify-content:center;text-align:center}
 body.kiosk .homeBtn[hidden]{display:none}
@@ -871,7 +872,7 @@ function renderView(doc,visitor){
     if(!visitor || state.locale==="KO")app.appendChild(note(doc,"안내 전용입니다. 실제 신고, 예약 확인 및 번호표 발급은 이루어지지 않았습니다.","warning-banner"));
     app.appendChild(actions(doc,btn(doc,r.waitingHome||"처음으로 돌아가기",reset,"btn primary"),
       btn(doc,x[25],function(){state.exception="";change(state.service<0?"checklist":"review");},"btn")));
-    var count=el(doc,"p",k.autoReset.replace("{s}",String(state.stage==="summary"?resetSeconds():timeLeft)),"muted countdown");
+    var count=el(doc,"p",k.autoReset.replace("{s}",String(state.stage==="summary" && !finishedTimer?resetSeconds():timeLeft)),"muted countdown");
     count.id=visitor?"display-count":"staff-count";
     count.setAttribute("aria-live","off");
     app.appendChild(count);

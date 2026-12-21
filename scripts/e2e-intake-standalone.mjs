@@ -113,7 +113,7 @@ for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["c
     await openSettings();
     const nextPage=context.waitForEvent("page");
     await staff.getByRole("button",{name:"보조 모니터 열기"}).click();
-    const visitor=await nextPage;
+    let visitor=await nextPage;
     await panel.waitFor({state:"hidden"});
     if(await visitor.locator("#staff-settings-toggle, #staff-settings-panel").count())throw Error("Visitor must not expose staff settings");
     await visitor.locator("#display-app").getByRole("heading",{name:"언어를 선택하세요"}).waitFor();
@@ -163,6 +163,20 @@ for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["c
     await visitor.locator("[data-exception=none]").click();
     await visitor.getByRole("heading",{name:"Please show this screen to staff"}).waitFor();
     await visitor.getByText(/No phone number change is submitted here/).waitFor();
+    await staff.waitForTimeout(2200);
+    await visitor.close();
+    // Programmatic click: no pointerdown, so the countdown is not extended by the staff tap itself.
+    const reopened=context.waitForEvent("page");
+    await staff.evaluate(()=>document.getElementById("open-display").click());
+    const again=await reopened;
+    const shown=Number((await again.locator("#display-count").innerText()).match(/\d+/)[0]);
+    const staffLeft=Number((await staff.locator("#staff-count").innerText()).match(/\d+/)[0]);
+    if(shown>=30 || Math.abs(shown-staffLeft)>1)throw Error("Reopened visitor window must show the remaining countdown, got "+shown+" vs "+staffLeft);
+    await again.close();
+    const restored=context.waitForEvent("page");
+    await openSettings();
+    await staff.getByRole("button",{name:"보조 모니터 열기"}).click();
+    visitor=await restored;
     await staff.getByText("안내 전용입니다. 실제 신고, 예약 확인 및 번호표 발급은 이루어지지 않았습니다.").waitFor();
 
     await visitor.getByRole("button",{name:"BACK TO START"}).click();
@@ -279,6 +293,10 @@ for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["c
     await kiosk.locator("[data-booking-route=no]").click({force:true});
     if(await kiosk.locator("[data-exception]").count())throw Error("Double tap must not choose booking status on the next screen");
     await kiosk.clock.runFor(600);
+    await kiosk.setViewportSize({width:820,height:600});
+    await kiosk.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+    const headTop=await kiosk.locator(".site-head").evaluate(n=>n.getBoundingClientRect().top);
+    if(Math.abs(headTop)>1 || !await kiosk.locator("#help-btn").isVisible())throw Error("Kiosk header must stay on screen while scrolling");
     await kiosk.locator("#help-btn").click();
     await kiosk.getByRole("heading",{name:"Nhân viên sẽ giúp bạn"}).waitFor();
     await kiosk.getByText("사용 언어: 베트남어 (Tiếng Việt)").waitFor();
