@@ -166,9 +166,14 @@ for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["c
     await staff.waitForTimeout(2200);
     await visitor.close();
     // Programmatic click: no pointerdown, so the countdown is not extended by the staff tap itself.
-    const reopened=context.waitForEvent("page");
-    await staff.evaluate(()=>document.getElementById("open-display").click());
-    const again=await reopened;
+    // The opener can still see the old window as open for a moment after close(); retry until a new page opens.
+    let again=null;
+    for(let attempt=0;attempt<10&&!again;attempt++){
+      const reopened=context.waitForEvent("page",{timeout:1500}).catch(()=>null);
+      await staff.evaluate(()=>document.getElementById("open-display").click());
+      again=await reopened;
+    }
+    if(!again)throw Error("Visitor window did not reopen");
     const shown=Number((await again.locator("#display-count").innerText()).match(/\d+/)[0]);
     const staffLeft=Number((await staff.locator("#staff-count").innerText()).match(/\d+/)[0]);
     if(shown>=30 || Math.abs(shown-staffLeft)>1)throw Error("Reopened visitor window must show the remaining countdown, got "+shown+" vs "+staffLeft);
