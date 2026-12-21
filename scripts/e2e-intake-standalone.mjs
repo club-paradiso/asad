@@ -50,6 +50,20 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
     await staff.getByRole("button",{name:"전체화면 종료"}).waitFor();
     await staff.getByRole("button",{name:"전체화면 종료"}).click();
     await staff.getByRole("button",{name:"직원 화면 전체화면"}).waitFor();
+    // iPhone Safari rejects native fullscreen; keep the flow local and offer a reversible compact view.
+    await staff.evaluate(() => {
+      Object.defineProperty(navigator,"userAgent",{configurable:true,value:"Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 Version/27.0 Mobile/15E148 Safari/604.1"});
+      document.documentElement.requestFullscreen=()=>Promise.reject(new Error("Fullscreen unavailable"));
+    });
+    await staff.getByRole("button",{name:"직원 화면 전체화면"}).click();
+    await staff.getByRole("button",{name:"간편 화면 종료"}).waitFor();
+    if(!await staff.locator("body.compact-view").count() || await staff.locator(".site-head").isVisible())throw Error("Compact view must remove the header after fullscreen rejection");
+    const help=await staff.locator("#staff-fullscreen-status").innerText();
+    if(!help.includes("도구 막대 가리기") || !help.includes("인터넷 연결은 필요하지 않습니다") || /iPad Safari|온라인 키오스크/.test(help))throw Error("Incorrect iPhone offline fullscreen help");
+    if(!await staff.getByRole("button",{name:"보조 모니터 열기"}).isVisible())throw Error("Staff tools must remain available in compact view");
+    await staff.getByRole("button",{name:"간편 화면 종료"}).click();
+    if(await staff.locator("body.compact-view").count() || !await staff.locator(".site-head").isVisible())throw Error("Compact view exit must restore normal layout");
+    await staff.evaluate(()=>{delete navigator.userAgent;});
     if(await staff.locator(".langGrid .tile").count()!==15)throw Error("Must show 15 languages on one page");
 
     for(const title of ["Filipino","සිංහල","ភាសាខ្មែរ","မြန်မာဘာသာ"])
@@ -89,6 +103,16 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
       throw Error("Visitor fullscreen must not change staff window");
     await visitor.getByRole("button",{name:"전체화면 종료"}).click();
     await visitor.getByRole("button",{name:"전체화면",exact:true}).waitFor();
+    // Native API absent in the visitor window; compact fallback must stay independent.
+    await visitor.evaluate(()=>{
+      document.documentElement.requestFullscreen=undefined;
+      document.documentElement.webkitRequestFullscreen=undefined;
+    });
+    await visitor.getByRole("button",{name:"전체화면",exact:true}).click();
+    await visitor.getByRole("button",{name:"간편 화면 종료"}).waitFor();
+    if(!await visitor.locator("body.compact-view").count() || await staff.locator("body.compact-view").count())throw Error("Compact view must affect only the target window");
+    await visitor.getByRole("button",{name:"간편 화면 종료"}).click();
+    if(await visitor.locator("body.compact-view").count())throw Error("Visitor compact view must exit");
     if(await visitor.locator("#display-app .langGrid .tile").count()!==15)throw Error("Visitor window did not mirror language list");
 
     await visitor.getByRole("button",{name:"English"}).click();
