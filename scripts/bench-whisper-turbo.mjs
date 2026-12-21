@@ -22,7 +22,7 @@ import { Readable } from "node:stream";
 import { pipeline as streamPipeline } from "node:stream/promises";
 import os from "node:os";
 import { turboDecodeOptions } from "../public/offline-v2/whisper-quality.mjs";
-import { LANGUAGES, OFFSETS, score, evaluateLanguage, evaluateGate } from "./whisper-turbo-quality.mjs";
+import { LANGUAGES, OFFSETS, score, evaluateLanguage, evaluateGate, isReleased } from "./whisper-turbo-quality.mjs";
 
 const args = process.argv.slice(2).filter(arg => arg !== "--prepare-only");
 if (args.length > 2 || args.some(arg => arg.startsWith("--"))) throw Error("Unexpected benchmark argument");
@@ -155,7 +155,7 @@ if (run) {
       failure = error instanceof Error ? error.message : String(error);
     }
     const mean = (key) => rows.length ? +(rows.reduce((sum, row) => sum + row[key], 0) / rows.length).toFixed(3) : null;
-    languages.push({ tag, code, config, failure, ...evaluateLanguage(policy, rows, failure), meanMs: mean("ms"), rows });
+    languages.push({ tag, code, config, failure, released: isReleased(tag), ...evaluateLanguage(policy, rows, failure), meanMs: mean("ms"), rows });
     await writeFile(out, JSON.stringify({pinned, gatePassed:false, incomplete:true, languages}));
     console.log(code,rows.length,languages.at(-1).meanCer);
   }

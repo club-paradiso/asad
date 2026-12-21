@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { hasTranscriptContent, isDegenerateTranscript, wrongTranscriptScript } from "../public/offline-v2/whisper-quality.mjs";
 
 // Provisional release ceilings, not measured population guarantees.
@@ -95,11 +96,41 @@ export function evaluateLanguage(policy, rows, failure) {
   return { passed: !reasons.length, wer, maxWer, reasons, meanCer, corpusCer, worstCer, rejected, minimum: policy.minimum, maxCer: policy.maxCer, count: rows.length };
 }
 
-export function evaluateGate(languages, pinned, loadError) {
-  return pinned === true && !loadError &&
-    languages.length === LANGUAGES.length &&
+const readJson = path => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+
+/**
+ * Release qualification as the app enforces it (src/providers/offline/runtime.ts).
+ * Returns null when the qualification was recorded for a different pinned
+ * revision: the gate then fails closed instead of treating nothing as released.
+ */
+export function releasedTags() {
+  const qualification = readJson("../src/providers/offline/asr-qualification.json");
+  const models = readJson("../src/providers/offline/models.json");
+  return qualification.revision === models.speechTurbo?.revision ? qualification.qualified : null;
+}
+
+/**
+ * Release gate. Every language must be measured in full (no missing, duplicate
+ * or short reports, no run failure). Languages the app releases must pass
+ * every unchanged quality ceiling. Languages the app keeps blocked are still
+ * scored and reported, but their quality alone does not block the build,
+ * because the runtime refuses them (TURBO_QUALITY_MESSAGE). Promoting a
+ * language into asr-qualification.json makes its ceilings binding again.
+ */
+export function evaluateGate(languages, pinned, loadError, released = releasedTags()) {
+  if (pinned !== true || loadError || !Array.isArray(released)) return false;
+  const releasedSet = new Set(released.map(tag => tag.toLowerCase()));
+  return languages.length === LANGUAGES.length &&
     LANGUAGES.every(policy => {
       const matches = languages.filter(language => language.code === policy.code);
-      return matches.length === 1 && evaluateLanguage(policy, matches[0].rows, matches[0].failure).passed;
+      if (matches.length !== 1) return false;
+      const [report] = matches;
+      if (report.failure || report.rows?.length !== policy.minimum) return false;
+      if (!releasedSet.has(policy.tag.toLowerCase())) return true;
+      return evaluateLanguage(policy, report.rows, report.failure).passed;
     });
 }
+
+/** Which languages are released, for reports and annotations. */
+export const isReleased = (tag, released = releasedTags()) =>
+  Array.isArray(released) && released.some(value => value.toLowerCase() === tag.toLowerCase());

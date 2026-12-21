@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LANGUAGES, evaluateGate, evaluateLanguage, normalise, score, MAX_ROW_CER } from "./whisper-turbo-quality.mjs";
+import { LANGUAGES, evaluateGate, releasedTags, isReleased, evaluateLanguage, normalise, score, MAX_ROW_CER } from "./whisper-turbo-quality.mjs";
 import { turboDecodeOptions, isDegenerateTranscript } from "../public/offline-v2/whisper-quality.mjs";
 
 const row = (index, reference = `Би паспорт авчирсан ${index}`, output = reference) => ({
@@ -95,6 +95,35 @@ test("per-language gates cannot be masked by other languages, missing reports or
   const broken = reports.map(report => report.code === "mn" ? { ...report, rows: [] } : report);
   assert.equal(evaluateGate(broken, true), false);
   assert.equal(evaluateGate([...reports.slice(0, 7), reports[0]], true), false);
+});
+
+test("release gate binds released languages and still requires blocked ones to be measured", () => {
+  const released = ["ko-KR", "en-US", "ru-RU", "vi-VN", "id-ID"];
+  const reports = LANGUAGES.map(policy => ({ code: policy.code, rows: rowsFor(policy) }));
+  const degrade = code => reports.map(report => report.code === code
+    ? { ...report, rows: report.rows.map(r => ({ ...r, output: "zzzz" })) } : report);
+  // A blocked language failing its ceilings does not block the release.
+  assert.equal(evaluateGate(degrade("mn"), true, undefined, released), true);
+  assert.equal(evaluateGate(degrade("hi"), true, undefined, released), true);
+  // A released language failing its ceilings does.
+  assert.equal(evaluateGate(degrade("ko"), true, undefined, released), false);
+  assert.equal(evaluateGate(degrade("id"), true, undefined, released), false);
+  // Promoting a language makes its ceilings binding.
+  assert.equal(evaluateGate(degrade("mn"), true, undefined, [...released, "mn-MN"]), false);
+  // Blocked languages must still be measured in full and run without error.
+  const short = reports.map(report => report.code === "mn" ? { ...report, rows: report.rows.slice(1) } : report);
+  assert.equal(evaluateGate(short, true, undefined, released), false);
+  const crashed = reports.map(report => report.code === "hi" ? { ...report, failure: "decoder crashed" } : report);
+  assert.equal(evaluateGate(crashed, true, undefined, released), false);
+  // Qualification recorded for another revision fails closed.
+  assert.equal(evaluateGate(reports, true, undefined, null), false);
+});
+
+test("release qualification matches the app's list and pinned revision", () => {
+  const released = releasedTags();
+  assert.ok(Array.isArray(released), "asr-qualification.json revision must match models.json speechTurbo");
+  for (const tag of ["mn-MN", "hi-IN", "zh-CN"]) assert.equal(isReleased(tag), false);
+  for (const tag of released) assert.ok(LANGUAGES.some(policy => policy.tag === tag), tag);
 });
 
 test("macro and corpus CER both enforce the local ceiling, not rounded display values", () => {

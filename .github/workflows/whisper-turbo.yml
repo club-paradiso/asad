@@ -113,7 +113,9 @@ jobs:
             const clean = (s) => String(s).replace(/[\r\n%]/g, " ").slice(0, 300);
             for (const l of r.languages) {
               const rows = l.rows.map(x => `${x.seconds}s ${x.ms}ms CER ${x.cer}%0A  ref: ${clean(x.reference)}%0A  out: ${clean(x.output)}`).join("%0A");
-              console.log(`::${l.passed ? "notice" : "error"} title=Whisper turbo ${l.tag}::n=${l.count}/${l.minimum} mean CER ${l.meanCer} corpus CER ${l.corpusCer} WER ${l.wer}/${l.maxWer} worst CER ${l.worstCer} ceiling ${l.maxCer} rejected ${l.rejected} mean ${l.meanMs}ms%0A${clean(l.reasons.join("; "))}%0A${rows}`);
+              const level = l.passed ? "notice" : l.released === false ? "warning" : "error";
+              const scope = l.released === false ? " (blocked in app, not released)" : "";
+              console.log(`::${level} title=Whisper turbo ${l.tag}${scope}::n=${l.count}/${l.minimum} mean CER ${l.meanCer} corpus CER ${l.corpusCer} WER ${l.wer}/${l.maxWer} worst CER ${l.worstCer} ceiling ${l.maxCer} rejected ${l.rejected} mean ${l.meanMs}ms%0A${clean(l.reasons.join("; "))}%0A${rows}`);
             }
           '
 
