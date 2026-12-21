@@ -31,6 +31,36 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
     await staff.goto(pathToFileURL(path).toString());
     await staff.getByRole("heading",{name:"언어를 선택하세요"}).waitFor();
     if(/ASAD/i.test(await staff.title()) || /ASAD/i.test(await staff.locator(".site-head").innerText()) || await staff.locator(".site-head img").count())throw Error("Staff view must not display ASAD branding");
+    const settings=staff.getByRole("button",{name:"설정",exact:true});
+    const panel=staff.locator("#staff-settings-panel");
+    const openSettings=async()=>{
+      if(!await panel.isVisible())await settings.click();
+      await panel.waitFor({state:"visible"});
+    };
+    const resetStaff=async()=>{
+      await openSettings();
+      await staff.locator("#reset-all").click();
+      await panel.waitFor({state:"hidden"});
+      await staff.getByRole("heading",{name:"언어를 선택하세요"}).waitFor();
+    };
+    if(await panel.isVisible() || await staff.locator("#open-display").isVisible() || await staff.locator("#reset-all").isVisible() || await staff.locator("#staff-fullscreen-status").isVisible())throw Error("Staff options must be hidden by default");
+    if(!await settings.isVisible() || !await staff.locator("#fullscreen .fullscreen-glyph").isVisible())throw Error("Settings and fullscreen icon unavailable");
+    await openSettings();
+    await staff.keyboard.press("Escape");
+    await panel.waitFor({state:"hidden"});
+    if(await settings.getAttribute("aria-expanded")!=="false")throw Error("Settings ARIA state did not reset");
+    await openSettings();
+    await staff.getByRole("heading",{name:"언어를 선택하세요"}).click();
+    await panel.waitFor({state:"hidden"});
+    await staff.setViewportSize({width:390,height:844});
+    if(!await settings.isVisible() || !await staff.locator("#fullscreen").isVisible())throw Error("Mobile header controls unavailable");
+    const fits=await staff.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);
+    if(!fits)throw Error("Mobile header causes horizontal overflow");
+    await openSettings();
+    if(!await staff.locator("#temporary-settings").isVisible())throw Error("Mobile settings unavailable");
+    await settings.click();
+    await panel.waitFor({state:"hidden"});
+    await staff.setViewportSize({width:1200,height:950});
     // Fullscreen is requested only from a user gesture in the actual target window.
     // Stub the browser API so both Chromium and WebKit exercise deterministic enter/exit UI.
     await staff.evaluate(() => {
@@ -57,12 +87,14 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
     });
     await staff.getByRole("button",{name:"직원 화면 전체화면"}).click();
     await staff.getByRole("button",{name:"간편 화면 종료"}).waitFor();
-    if(!await staff.locator("body.compact-view").count() || await staff.locator(".site-head").isVisible())throw Error("Compact view must remove the header after fullscreen rejection");
+    if(!await staff.locator("body.compact-view").count() || await staff.locator(".site-title").isVisible())throw Error("Compact view must hide the title after fullscreen rejection");
     const help=await staff.locator("#staff-fullscreen-status").innerText();
     if(!help.includes("도구 막대 가리기") || !help.includes("인터넷 연결은 필요하지 않습니다") || /iPad Safari|온라인 키오스크/.test(help))throw Error("Incorrect iPhone offline fullscreen help");
+    await openSettings();
     if(!await staff.getByRole("button",{name:"보조 모니터 열기"}).isVisible())throw Error("Staff tools must remain available in compact view");
+    await settings.click();
     await staff.getByRole("button",{name:"간편 화면 종료"}).click();
-    if(await staff.locator("body.compact-view").count() || !await staff.locator(".site-head").isVisible())throw Error("Compact view exit must restore normal layout");
+    if(await staff.locator("body.compact-view").count() || !await staff.locator(".site-title").isVisible())throw Error("Compact view exit must restore normal layout");
     await staff.evaluate(()=>{delete navigator.userAgent;});
     if(await staff.locator(".langGrid .tile").count()!==15)throw Error("Must show 15 languages on one page");
 
@@ -77,9 +109,12 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
     await staff.getByRole("heading",{name:"Please show this screen to staff"}).waitFor();
     await staff.getByRole("button",{name:"BACK TO START"}).click();
 
+    await openSettings();
     const nextPage=context.waitForEvent("page");
     await staff.getByRole("button",{name:"보조 모니터 열기"}).click();
     const visitor=await nextPage;
+    await panel.waitFor({state:"hidden"});
+    if(await visitor.locator("#staff-settings-toggle, #staff-settings-panel").count())throw Error("Visitor must not expose staff settings");
     await visitor.locator("#display-app").getByRole("heading",{name:"언어를 선택하세요"}).waitFor();
     if(/ASAD/i.test(await visitor.title()) || /ASAD/i.test(await visitor.locator(".site-head").innerText()) || await visitor.locator(".site-head img").count())throw Error("Visitor view must not display ASAD branding");
     if(await visitor.getByRole("button",{name:"전체화면",exact:true}).count()!==1)
@@ -155,7 +190,7 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
 
     // All language variants can complete the exception flow, with no network.
     for(let i=0;i<15;i++){
-      await staff.getByRole("button",{name:"처음부터"}).click();
+      await resetStaff();
       await visitor.locator(".langGrid .tile").nth(i).click();
       await visitor.locator(".grid .tile").nth(0).click();
       await visitor.locator(".bookingChoices button").nth(2).click();
@@ -164,7 +199,7 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
       await staff.locator(".exception-result").getByText("예약 예외 가능 · 직원 확인",{exact:true}).first().waitFor();
     }
     const start=async (index)=>{
-      await staff.getByRole("button",{name:"처음부터"}).click();
+      await resetStaff();
       await visitor.getByRole("button",{name:"한국어",exact:true}).click();
       if(index>=10){await visitor.locator(".actions .primary").click();index-=10;}
       await visitor.locator(".grid .tile").nth(index).click();
@@ -190,6 +225,7 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
     await visitor.locator("[data-exception=temporary]").click();
     await staff.locator(".exception-result").getByText("한시적 예외 적용 여부 확인").waitFor();
     if(await visitor.locator("#temporary-settings").count())throw Error("Staff configuration exposed to visitor");
+    await openSettings();
     await staff.locator("#temporary-settings").click();
     const tomorrow=new Date(Date.now()+33*60*60*1000).toISOString().slice(0,10);
     await staff.locator("#temporary-until").fill(tomorrow);
@@ -200,7 +236,7 @@ for(const [name,engine] of [["chromium",chromium],["webkit",webkit]]){
     await staff.locator("#temporary-settings").click();
 
     // A new session resets BOTH displays without sending a network request.
-    await staff.getByRole("button",{name:"처음부터"}).click();
+    await resetStaff();
     await visitor.getByRole("heading",{name:"언어를 선택하세요"}).waitFor();
     if(network.length)throw Error("Unexpected network requests: "+network.join(", "));
     if(errors.length)throw Error("Browser errors: "+errors.join(" / "));
