@@ -1,0 +1,21 @@
+{
+  "q8": {
+    "repo": "onnx-community/whisper-large-v3-turbo",
+    "revision": "360ebcde2559d60bb474678be3c1de9ef347d01a",
+    "dtype": {"encoder_model": "q8", "decoder_model_merged": "q8"},
+    "files": [
+      {"path":"onnx/encoder_model_quantized.onnx","bytes":644822195,"sha256":"d2f853dc3254fdc0079f55dd4433ea716ac98ec5574d3b475f288f2a77cebba9"},
+      {"path":"onnx/decoder_model_merged_quantized.onnx","bytes":439936716,"sha256":"61481bd3be3a445d5a4b9070e8f8b2c6cc4fbbbbdc9f0e7ed048a132b8b84e0d"}
+    ]
+  },
+  "omni": {
+    "repo": "contala/omniasr-ctc-300m-onnx",
+    "revision": "76e08babc4940edb64c0b87f2f85392165843076",
+    "dtype": "fp32",
+    "files": [
+      {"path":"model.onnx","bytes":1302396166,"sha256":"9652644058b4094dc14ec3d538c2e29e3618501cdd55f9b519e372b22c2778cf"},
+      {"path":"vocab.json","bytes":146202,"sha256":"cb6ca301b6f7e38dc319f91d3cc1d33e096b30444bc2f0f8a074d4217b63eeaa"},
+      {"path":"SHA256SUMS","bytes":467,"sha256":"a91ec6c4e847f821ff15c3b25921a685bbb7bb37cb2c0fddee3b54e5d8439e32"}
+    ]
+  }
+}

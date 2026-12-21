@@ -1,0 +1,22 @@
+{
+  "q8": {
+    "bytes": 328163179,
+    "sha256": "406b4e5a5213af3418d15f0718d0f2c5ff78fd8c7e2e4713e07a07413fb25a04"
+  },
+  "mixed": {
+    "bytes": 252045033,
+    "sha256": "11e8e52a380c406ab1c92896ae8a49c11b90b0fd1409bb3aed9f5ad1cf1711fa"
+  },
+  "q4": {
+    "bytes": 209774550,
+    "sha256": "7bdb954c2bb0de91a44fb1d82147b315c12d1b43f1088dbd8cdc58fe2d2e2815"
+  },
+  "fp16": {
+    "bytes": 652107905,
+    "sha256": "2a8577ee08a44c04a162097202e226ffd8e85554ffd41cc873ba3e4b5fca69ec"
+  },
+  "dynamic": {
+    "bytes": 328193802,
+    "sha256": "6be05917cbce33e133cdeb01632110893dd98882d5814ac11386981e74d3cf35"
+  }
+}

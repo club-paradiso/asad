@@ -1,0 +1,108 @@
+name: Mongolian offline ASR candidate
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/asr-*
+      - scripts/whisper-mn-*
+      - scripts/whisper-turbo-quality*
+      - scripts/bench-whisper-mn-ab.mjs
+      - scripts/run-asr-no-network.py
+      - public/offline-v2/whisper-quality.*
+      - .github/workflows/asr-mn-candidate.yml
+      - package-lock.json
+permissions:
+  contents: read
+concurrency:
+  group: asr-mn-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  candidate:
+    name: Mongolian candidate pipeline and noise stress (diagnostic)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install and stage public assets
+        run: |
+          npm ci
+          python -m pip install onnx==1.24.0 numpy==2.5.5 onnxruntime==1.32.0
+          node scripts/asr-prepare-omni.mjs "$RUNNER_TEMP/asr"
+          node scripts/bench-whisper-mn-ab.mjs "$RUNNER_TEMP/asr" --prepare
+          node scripts/bench-whisper-mn-ab.mjs "$RUNNER_TEMP/asr" --prepare-24
+          node --input-type=module -e 'import {samples} from "./scripts/asr-fleurs.mjs"; import {LANGUAGES} from "./scripts/whisper-turbo-quality.mjs"; await samples(LANGUAGES.find(p => p.code === "mn"), process.env.RUNNER_TEMP + "/asr/fleurs");'
+      - name: Convert and compare locally against the FP32 reference
+        run: |
+          python scripts/run-asr-no-network.py python scripts/asr-quantize.py "$RUNNER_TEMP/asr" dynamic
+          python scripts/run-asr-no-network.py node scripts/asr-compare.mjs "$RUNNER_TEMP/asr" dynamic paired
+          node scripts/asr-report.mjs "$RUNNER_TEMP/asr/dynamic-paired.json" "$RUNNER_TEMP/asr/metrics.json" scripts/asr-mn-baseline.json
+      - name: Stress-test fixed offline denoising and prefix beam candidate
+        run: |
+          python scripts/run-asr-no-network.py node scripts/asr-noise-ab.mjs "$RUNNER_TEMP/asr" paired-holdout normal beam
+          python scripts/run-asr-no-network.py node scripts/asr-noise-ab.mjs "$RUNNER_TEMP/asr" all normal beam
+          python scripts/run-asr-no-network.py node scripts/asr-noise-ab.mjs "$RUNNER_TEMP/asr" colored normal beam
+          # The candidate is not activated in the app (Mongolian stays blocked in
+          # asr-qualification.json). Report the unchanged 65% WER stress ceiling
+          # as a warning; promoting the candidate must make this binding again.
+          if ! node scripts/asr-noise-gate.mjs "$RUNNER_TEMP/asr" "$RUNNER_TEMP/asr/stress-metrics.json"; then
+            echo "::warning title=Mongolian candidate stress::Noise stress ceiling (WER 65%) not met. Candidate stays inactive; see stress-metrics.json."
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mn-candidate-scores
+          path: |
+            ${{ runner.temp }}/asr/dynamic-paired.json
+            ${{ runner.temp }}/asr/metrics.json
+            ${{ runner.temp }}/asr/noise-ab-*.json
+            ${{ runner.temp }}/asr/stress-metrics.json
+          if-no-files-found: warn
+
+  specialized:
+    name: Mongolian specialized model and speech-only gate (diagnostic)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install and stage verified public files
+        run: |
+          npm ci
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.9.1
+          python -m pip install transformers==5.12.1 numpy==2.5.5
+          node scripts/asr-specialized.mjs "$RUNNER_TEMP/asr" prepare
+          node scripts/bench-whisper-mn-ab.mjs "$RUNNER_TEMP/asr" --prepare
+          node scripts/bench-whisper-mn-ab.mjs "$RUNNER_TEMP/asr" --prepare-24
+          node --input-type=module -e 'import {samples} from "./scripts/asr-fleurs.mjs"; import {LANGUAGES} from "./scripts/whisper-turbo-quality.mjs"; await samples(LANGUAGES.find(p => p.code === "mn"), process.env.RUNNER_TEMP + "/asr/fleurs");'
+          node scripts/asr-independent.mjs "$RUNNER_TEMP/asr" mn
+      - name: Verify VAD and specialized source model without network
+        run: |
+          node --test scripts/asr-vad.test.mjs scripts/asr-independent.test.mjs
+          status=0
+          for scope in holdout independent; do
+            python scripts/run-asr-no-network.py node scripts/asr-specialized.mjs "$RUNNER_TEMP/asr" "$scope" clean,noisy,colored || status=1
+          done
+          exit "$status"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mn-specialized-source-scores
+          path: ${{ runner.temp }}/asr/specialized-*.json
+          if-no-files-found: warn

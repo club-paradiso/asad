@@ -62,7 +62,7 @@ export function migrateSettings(stored: Record<string, unknown>): SessionSetting
     ...carried,
     translationEngine: carried.translationEngine === "cloud" || carried.translationEngine === "local"
       ? carried.translationEngine : "auto",
-    speechEngine: carried.speechEngine === "browser" || carried.speechEngine === "local"
+    speechEngine: carried.speechEngine === "browser" || carried.speechEngine === "local" || carried.speechEngine === "turbo"
       ? carried.speechEngine : "auto",
     offlineMode: carried.offlineMode === true,
     context: isContextMode(carried.context)
