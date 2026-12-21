@@ -212,7 +212,7 @@ for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["c
       await resetStaff();
       await visitor.locator(".langGrid .tile").nth(i).click();
       await visitor.locator("[data-booking-route=no]").click();
-      if(await visitor.locator(".checklist-group").count()!==3 || await visitor.locator("[data-exception]").count()!==12 || await visitor.locator(".exception-list li").count()!==5)throw Error("Checklist incomplete in locale "+i);
+      if(await visitor.locator(".checklist-group").count()!==3 || await visitor.locator("[data-exception]").count()!==11 || await visitor.locator("[data-personal-item]").count()!==5)throw Error("Checklist incomplete in locale "+i);
       if(await visitor.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw Error("Checklist horizontal overflow");
       await visitor.locator("[data-exception=today]").click();
       await staff.locator(".exception-result").getByText("예약 예외 가능 · 직원 확인",{exact:true}).first().waitFor();
@@ -227,8 +227,12 @@ for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["c
     for(const reason of ["deferred","today","passport","address","employment","reissue","permitLate","reportLate","personal","temporary","none","unsure"]){
       await startChecklist();
       if(await visitor.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw Error("Mobile checklist overflow");
-      await visitor.locator("[data-exception="+reason+"]").click();
+      if(reason==="personal")await visitor.locator("[data-personal-item=\"4\"]").click();
+      else await visitor.locator("[data-exception="+reason+"]").click();
       await staff.locator(".exception-result").waitFor();
+      const box=reason==="personal"?"2":reason==="temporary"?"3":reason==="none"||reason==="unsure"?"":"1";
+      if(box && !await staff.locator(".exception-result .result-category-"+box).count())throw Error("Result must name paper checklist box "+box+" for "+reason);
+      if(reason==="personal" && await visitor.locator(".exception-result").getByText("만 70세 이상").count())throw Error("Tapped personal item must not be shown in the result");
       if(await visitor.locator(".panel.highlight h2").count()!==1)throw Error("Checklist must not invent a service");
       if(reason==="personal"){
         await staff.locator(".exception-result.needs-review").getByText("증빙서류를 직원에게 보여주세요.").waitFor();
@@ -309,7 +313,7 @@ for(const [name,engine] of (process.env.SKIP_WEBKIT?[["chromium",chromium]]:[["c
     await kiosk.clock.runFor(101000);
     await kiosk.locator("#idle-warn").getByText("Bạn vẫn đang sử dụng chứ?").waitFor();
     await kiosk.locator("#idle-warn button").click();
-    if(await kiosk.locator("#idle-warn").count() || await kiosk.locator("[data-exception]").count()!==12)throw Error("Continue must keep the visitor's progress");
+    if(await kiosk.locator("#idle-warn").count() || await kiosk.locator("[data-exception]").count()!==11)throw Error("Continue must keep the visitor's progress");
     await kiosk.clock.runFor(125000);
     await kiosk.getByRole("heading",{name:"언어를 선택하세요"}).waitFor();
     await kiosk.close();

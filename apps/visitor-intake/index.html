@@ -266,6 +266,37 @@ body.kiosk footer{font-size:15px}
 .booking-summary strong{font-size:20px;color:#283747}
 .service-grid .tile{min-height:76px}
 @media(max-width:560px){.booking-start{gap:8px}.booking-start .btn{font-size:18px;min-height:80px;padding:10px}.checklist-group{margin:16px 0}.checklist-title{font-size:17px}.checklist-group .exception-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.checklist-group .exception-grid .btn{font-size:16px;min-height:66px;padding:10px;overflow-wrap:anywhere}.checklist-group .exception-list{font-size:16px}.checklist-other .actions{flex-direction:column}.booking-summary .question{font-size:17px}}
+
+/* Paper-checklist layout: three numbered boxes, tappable person items, one-screen fit on iPad. */
+.checklist-group{background:#fff;border:1px solid #d9dde2;border-radius:12px;padding:16px 18px;margin:14px 0}
+.checklist-group-1{border-top:5px solid #536b87}
+.checklist-group-2{border-top:5px solid #287254}
+.checklist-group-3{border-top:5px solid #ad7622}
+.checklist-title{display:flex;align-items:center;gap:10px;font-size:21px;line-height:1.35;margin:0 0 12px;color:#20262e}
+.checklist-num{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;border-radius:8px;background:#edf0f3;color:#283747;font-size:22px;font-weight:800;line-height:1}
+.checklist-group-2 .checklist-num{background:#e3f1e8;color:#1d5a40}
+.checklist-group-3 .checklist-num{background:#fbeed8;color:#7a5113}
+.checklist-sub{margin:-4px 0 10px;font-size:16px}
+.checklist-group ul.personal-items{list-style:none;margin:0;padding:0;border:0;background:transparent;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.checklist-group ul.personal-items li{padding:0}
+.checklist-group .personal-item,body.kiosk .checklist-group .personal-item{width:100%;min-height:62px;text-align:left;font-size:18px;padding:12px 14px 12px 50px;position:relative;line-height:1.35}
+.personal-item:before{content:"";position:absolute;left:14px;top:50%;width:22px;height:22px;margin-top:-11px;border:2.5px solid #46515f;border-radius:4px;background:#fff}
+.personal-item:active:before{background:#287254;border-color:#287254}
+.checklist-pair{display:block}
+.checklist-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.checklist-bar .btn{width:100%;text-align:center;min-height:64px}
+.result-category{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 6px;font-weight:750;color:#344354}
+.result-category small{font-weight:500;color:#5d6671}
+.result-category-2 .checklist-num{background:#e3f1e8;color:#1d5a40}
+.result-category-3 .checklist-num{background:#fbeed8;color:#7a5113}
+body.kiosk .checklist-title{font-size:23px}
+body.kiosk .checklist-group .exception-grid .btn{min-height:74px;font-size:20px}
+body.kiosk .checklist-group .personal-item{min-height:70px;font-size:21px}
+body.kiosk .checklist-bar .btn{min-height:72px;font-size:21px}
+@media(min-width:1000px){.checklist-work{grid-template-columns:repeat(4,minmax(0,1fr))}.checklist-pair{display:grid;grid-template-columns:3fr 1fr;gap:14px;align-items:stretch}.checklist-group ul.personal-items{grid-template-columns:repeat(3,minmax(0,1fr))}.checklist-pair .checklist-group{margin:0 0 14px}}
+@media(orientation:landscape) and (max-height:900px){body.kiosk .checklist-group{padding:12px 16px;margin:10px 0}body.kiosk .checklist-title{font-size:20px;margin-bottom:8px}body.kiosk .checklist-group .exception-grid .btn{min-height:64px;font-size:18px;padding:10px 12px}body.kiosk .checklist-group .personal-item{min-height:56px;font-size:17px;padding-top:8px;padding-bottom:8px}body.kiosk .checklist-sub{margin-bottom:6px}body.kiosk .checklist-group-3 .checklist-wide{min-height:96px}body.kiosk .checklist-bar .btn{min-height:62px}}
+@media(orientation:portrait) and (min-width:700px){body.kiosk .checklist-hero h1{font-size:36px;margin-bottom:4px}body.kiosk .checklist-hero p:last-child{font-size:19px;margin-top:0}body.kiosk .checklist-hero{padding-bottom:10px}body.kiosk .checklist-group{padding:12px 16px;margin:10px 0}body.kiosk .checklist-group .exception-grid .btn{min-height:62px;padding:10px 14px}body.kiosk .checklist-group ul.personal-items{grid-template-columns:repeat(3,minmax(0,1fr))}body.kiosk .checklist-group .personal-item{min-height:62px;font-size:18px;padding-top:8px;padding-bottom:8px}body.kiosk .checklist-group-3 .checklist-wide{min-height:64px}}
+@media(max-width:560px){.checklist-group ul.personal-items{grid-template-columns:1fr}.checklist-bar{grid-template-columns:1fr 1fr}.checklist-bar .btn:last-child{grid-column:1/-1}}
 </style></head>
 <body class="visitor"><header class="site-head"><div class="site-title"><strong>방문 목적 안내</strong><small>Visitor guide</small></div><div class="header-controls"><div class="headActions"><button id="help-btn" class="btn homeBtn helpBtn" type="button" hidden>도움</button><button id="home-btn" class="btn homeBtn" type="button" hidden>처음으로</button></div><button id="staff-settings-toggle" class="icon-control" type="button" aria-label="설정" title="설정" aria-expanded="false" aria-controls="staff-settings-panel"><span class="gear-glyph" aria-hidden="true">⚙︎</span></button><button id="fullscreen" class="icon-control" type="button" aria-label="직원 화면 전체화면" title="전체화면" aria-pressed="false"><span class="fullscreen-glyph" aria-hidden="true"></span></button></div></header>
 <p id="staff-fullscreen-status" class="fullscreen-status" role="status" hidden></p>
@@ -568,6 +599,13 @@ function resultTone(){
 }
 function renderExceptionResult(doc,visitor,locale){
   var x=EX[locale], reason=state.exception,b=el(doc,"section",null,"panel exception-result "+resultTone());
+  var cat=checklistCategory(reason);
+  if(cat){
+    var tag=el(doc,"p",null,"result-category result-category-"+cat);
+    add(tag,el(doc,"span",SECTION_NUM[cat-1],"checklist-num"),el(doc,"span",CHECKLIST_UI[locale][cat-1]));
+    if(locale!=="KO" && !visitor){var kt=el(doc,"small"," \u00b7 "+CHECKLIST_UI.KO[cat-1]);kt.lang="ko";tag.appendChild(kt);}
+    b.appendChild(tag);
+  }
   add(b,el(doc,"h2",exceptionText(locale)));
   if(reason && reason!=="none" && reason!=="unsure"){
     add(b,note(doc,reason==="personal"?x[8]:reasonText(locale,reason)));
@@ -659,8 +697,18 @@ function checklistButton(doc,reason,visitor){
   var b=choice(doc,reasonText(state.locale,reason),reasonText("KO",reason),function(){finishException(reason);},visitor,false);
   b.setAttribute("data-exception",reason);return b;
 }
-function checklistSection(doc,title){
-  var section=el(doc,"section",null,"checklist-group");section.appendChild(el(doc,"h2",title,"checklist-title"));return section;
+var SECTION_NUM=["\u2460","\u2461","\u2462"];
+function checklistSection(doc,title,n){
+  var section=el(doc,"section",null,"checklist-group checklist-group-"+n),h=el(doc,"h2",null,"checklist-title");
+  add(h,el(doc,"span",SECTION_NUM[n-1],"checklist-num"),el(doc,"span",title));
+  h.firstChild.setAttribute("aria-hidden","true");
+  section.appendChild(h);return section;
+}
+/* Which box of the paper checklist (1 no-appointment work, 2 personal exception, 3 temporary) a reason belongs to. */
+function checklistCategory(reason){
+  if(reason==="personal")return 2;
+  if(reason==="temporary")return 3;
+  return CHECKLIST_WORK.indexOf(reason)>=0?1:0;
 }
 function clearBooking(){state.booking="";state.reservation=R.newDraft();state.exception="";}
 function continueSummary(doc){
@@ -713,23 +761,31 @@ function renderView(doc,visitor){
     app.appendChild(helpButton(doc));
   }else if(state.stage==="checklist"){
     var labels=CHECKLIST_UI[state.locale];
-    app.appendChild(intro(doc,"",x[0],x[1]));
-    var work=checklistSection(doc,labels[0]),workGrid=el(doc,"div",null,"exception-grid");
+    app.appendChild(intro(doc,"",x[0],x[1]));app.lastChild.className+=" checklist-hero";
+    var work=checklistSection(doc,labels[0],1),workGrid=el(doc,"div",null,"exception-grid checklist-work");
     CHECKLIST_WORK.forEach(function(reason){workGrid.appendChild(checklistButton(doc,reason,visitor));});
     add(work,workGrid);app.appendChild(work);
-    var personal=checklistSection(doc,labels[1]),personalList=el(doc,"ul",null,"exception-list");
-    for(var pi=12;pi<=16;pi++)personalList.appendChild(el(doc,"li",x[pi]));
-    var personalButton=choice(doc,x[17],EX.KO[17],function(){finishException("personal");},visitor,true);
-    personalButton.setAttribute("data-exception","personal");personalButton.className+=" checklist-wide";
-    add(personal,personalList,note(doc,x[19]),personalButton);app.appendChild(personal);
-    var temporary=checklistSection(doc,labels[2]),temporaryButton=checklistButton(doc,"temporary",visitor);
-    temporaryButton.className+=" checklist-wide";add(temporary,temporaryButton);app.appendChild(temporary);
-    var more=el(doc,"section",null,"checklist-other");
-    var otherGrid=el(doc,"div",null,"exception-grid");
-    add(otherGrid,checklistButton(doc,"none",visitor),checklistButton(doc,"unsure",visitor));
+    var pair=el(doc,"div",null,"checklist-pair");
+    // Each person-based exception is its own button, but all map to one "personal" result: the specific
+    // age, health or disability reason is never stored, shown in the result or sent anywhere.
+    var personal=checklistSection(doc,labels[1],2),personalList=el(doc,"ul",null,"exception-list personal-items");
+    add(personal,note(doc,x[19],"checklist-sub"));
+    for(var pi=12;pi<=16;pi++)(function(n){
+      var item=el(doc,"li"),pb=btn(doc,x[n],function(){finishException("personal");},"btn personal-item");
+      pb.setAttribute("data-personal-item",String(n-11));
+      if(state.locale!=="KO" && !visitor){var ks=el(doc,"small",EX.KO[n],"exception-ko");ks.lang="ko";pb.appendChild(ks);}
+      item.appendChild(pb);personalList.appendChild(item);
+    })(pi);
+    add(personal,personalList);pair.appendChild(personal);
+    var temporary=checklistSection(doc,labels[2],3),temporaryButton=checklistButton(doc,"temporary",visitor);
+    temporaryButton.className+=" checklist-wide";add(temporary,temporaryButton);pair.appendChild(temporary);
+    app.appendChild(pair);
     var otherServices=btn(doc,labels[5],function(){state.page=0;change("services");},"btn");otherServices.setAttribute("data-checklist-services","true");
-    add(more,otherGrid,actions(doc,otherServices,btn(doc,x[25],returnToBooking,"btn")));
-    add(app,more,note(doc,x[22]));
+    add(app,note(doc,x[22]),actions(doc,otherServices));
+    var bar=el(doc,"div",null,"actions checklist-bar");
+    add(bar,checklistButton(doc,"none",visitor),checklistButton(doc,"unsure",visitor),btn(doc,x[25],returnToBooking,"btn"));
+    if(KIOSK && !visitor)bar.className+=" sticky";
+    app.appendChild(bar);
     app.appendChild(helpButton(doc));
   }else if(state.stage==="services"){
     app.appendChild(intro(doc,"",d.heading[state.page]||d.heading[0],d.instructions[state.page]||""));
