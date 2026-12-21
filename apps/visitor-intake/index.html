@@ -281,7 +281,7 @@ function btn(doc,label,callback,cls){var b=el(doc,"button",label,cls||"btn");b.t
 function actions(doc){var n=el(doc,"div",null,"actions");for(var i=1;i<arguments.length;i++)n.appendChild(arguments[i]);return n;}
 function intro(doc,step,title,desc){return add(el(doc,"section",null,"hero"),step?el(doc,"p",step,"step"):null,el(doc,"h1",title),el(doc,"p",desc));}
 function note(doc,t,c){return el(doc,"p",t,c||"muted");}
-function koService(){return DATA.locales.KO.services[state.service];}
+function koService(){return serviceText("KO",state.service);}
 /* Jeju counter pilot: self-reported reservation exceptions, not an eligibility decision.
  * The supplied local checklist is not a national rule. No reason is persisted or transmitted.
  */
@@ -305,10 +305,31 @@ var EX = {
 
 // Keep operational rules separate from the localized labels.
 // These are advisory categories from the user-supplied Jeju counter checklist.
+var REISSUE = {
+  KO:"외국인등록증·거소신고증 재발급",
+  EN:"Reissue a foreigner registration / domestic residence card",
+  "ZH-CN":"补发外国人登记证／国内居所申报证",
+  ID:"Penerbitan ulang kartu registrasi orang asing / kartu pelaporan domisili",
+  HI:"विदेशी पंजीकरण / घरेलू निवास रिपोर्ट कार्ड दोबारा जारी कराना",
+  VI:"Cấp lại thẻ đăng ký người nước ngoài / thẻ khai báo nơi cư trú trong nước",
+  JA:"外国人登録証／国内居所申告証の再発行",
+  TH:"ขอออกบัตรทะเบียนคนต่างด้าว / บัตรแจ้งถิ่นพำนักในประเทศใหม่",
+  RU:"Повторная выдача карты регистрации иностранца / карты уведомления о месте проживания",
+  FIL:"Muling pag-isyu ng foreigner registration / domestic residence card",
+  SI:"විදේශික ලියාපදිංචි / දේශීය නේවාසික දැනුම්දීමේ කාඩ්පත නැවත නිකුත් කිරීම",
+  KM:"ចេញបណ្ណចុះឈ្មោះជនបរទេស / បណ្ណរាយការណ៍ទីលំនៅក្នុងប្រទេសឡើងវិញ",
+  MY:"နိုင်ငံခြားသားမှတ်ပုံတင်ကတ် / ပြည်တွင်းနေထိုင်မှု အကြောင်းကြားကတ် ပြန်လည်ထုတ်ပေးရန်",
+  MN:"Гадаад иргэний бүртгэлийн / дотоодын оршин суугаа газрын мэдүүлгийн үнэмлэх дахин авах",
+  NE:"विदेशी दर्ता / घरेलु बसोबास सूचना कार्ड पुनः जारी"
+};
+function serviceText(locale,index){
+  if(index===5)return REISSUE[locale];
+  return DATA.locales[locale].services[index];
+}
 var REASONS={today:2,deferred:3,passport:4,employment:5,permitLate:6,reportLate:7,personal:8,none:9,unsure:10,temporary:20};
 function reasonText(locale,reason){
   if(reason==="address")return DATA.locales[locale].services[1];
-  if(reason==="reissue")return DATA.locales[locale].services[5];
+  if(reason==="reissue")return serviceText(locale,5);
   if(reason==="temporary")return DATA.locales[locale].services[4];
   return EX[locale][REASONS[reason]];
 }
@@ -411,7 +432,7 @@ function renderView(doc,visitor){
   clear(app);
   var d=DATA.locales[state.locale], k=d.kiosk, r=d.review, x=EX[state.locale];
   doc.documentElement.lang=state.stage==="language"?"ko":state.locale.toLowerCase().split("-")[0];
-  if(foot)foot.textContent=(state.stage==="language"?"직원이 안내합니다. / Staff will assist you.":k.footer)+" · 안내용, 신고·예약·발권 처리 없음";
+  if(foot)foot.textContent=(state.stage==="language"?"직원이 안내합니다. / Staff will assist you.":(k.footer||x[22]))+" · 안내용, 신고·예약·발권 처리 없음";
   if(state.stage==="language"){
     app.appendChild(intro(doc,"1 / 3","언어를 선택하세요","Choose your language"));
     var lg=el(doc,"div",null,"grid langGrid");
@@ -426,7 +447,8 @@ function renderView(doc,visitor){
     var sg=el(doc,"div",null,"grid"),first=state.page?10:0,last=state.page?20:10;
     for(var s=first;s<last;s++)(function(idx){
       var b=btn(doc,"",function(){chooseService(idx);},"tile");
-      add(b,el(doc,"span",idx<9?"0"+(idx+1):String(idx+1),"num"),el(doc,"span",d.services[idx]));
+      add(b,el(doc,"span",idx<9?"0"+(idx+1):String(idx+1),"num"),el(doc,"span",serviceText(state.locale,idx)));
+      if(idx===7)b.lastChild.appendChild(el(doc,"small",EX[state.locale][5],"exception-ko"));
       sg.appendChild(b);
     })(s);
     app.appendChild(sg);
@@ -436,7 +458,7 @@ function renderView(doc,visitor){
   }else if(state.stage==="review"){
     app.appendChild(intro(doc,"3 / 3",r.reviewTitle,r.reviewHelp));
     var panel=el(doc,"section",null,"panel highlight");
-    add(panel,el(doc,"p",r.serviceLabel,"step"),el(doc,"h2",d.services[state.service]));
+    add(panel,el(doc,"p",r.serviceLabel,"step"),el(doc,"h2",serviceText(state.locale,state.service)));
     if(state.locale!=="KO"){var ko=note(doc,koService());ko.lang="ko";panel.appendChild(ko);}
     if(state.service===19)panel.appendChild(note(doc,PHONE_NOTES[state.locale]||PHONE_NOTES.EN,"note"));
     app.appendChild(panel);
@@ -508,7 +530,7 @@ function renderView(doc,visitor){
     app.appendChild(intro(doc,"",showTitle[state.locale]||x[24],x[22]));
     var sPanel=el(doc,"section",null,"panel highlight");
     sPanel.appendChild(el(doc,"p",r.serviceLabel,"step"));
-    sPanel.appendChild(el(doc,"h2",d.services[state.service]));
+    sPanel.appendChild(el(doc,"h2",serviceText(state.locale,state.service)));
     if(state.locale!=="KO" && !visitor)sPanel.appendChild(note(doc,koService(),"korean"));
     sPanel.appendChild(el(doc,"p",r.reservationTitle,"step"));
     var booked=state.booking==="yes" || state.booking==="other";
@@ -522,7 +544,7 @@ function renderView(doc,visitor){
     if(state.service===19)sPanel.appendChild(note(doc,PHONE_NOTES[state.locale]||PHONE_NOTES.EN,"note"));
     app.appendChild(renderExceptionResult(doc,visitor,state.locale));
     app.appendChild(sPanel);
-    app.appendChild(note(doc,"안내 전용입니다. 실제 신고, 예약 확인 및 번호표 발급은 이루어지지 않았습니다.","warning-banner"));
+    if(!visitor || state.locale==="KO")app.appendChild(note(doc,"안내 전용입니다. 실제 신고, 예약 확인 및 번호표 발급은 이루어지지 않았습니다.","warning-banner"));
     app.appendChild(actions(doc,btn(doc,r.waitingHome||"처음으로 돌아가기",reset,"btn primary"),
       btn(doc,x[25],function(){state.exception="";change("review");},"btn")));
     var count=el(doc,"p",k.autoReset.replace("{s}",String(timeLeft)),"muted countdown");
