@@ -1,13 +1,27 @@
 import { AudienceError, HISTORY, send, type Caption, type Keys } from "./protocol";
 import { hasConversationMismatch } from "@/counter/integrity";
+import { knownPhrase } from "@/counter/phrase-match";
 import type { TranscriptSegment } from "@/types";
 
 export type Translate = (text: string, signal: AbortSignal) => Promise<string>;
 export type Channel = { forward: Translate; reverse: Translate; dispose(): void };
-type Work = { seq: number; original: string; revision: number; fixed?: Record<string, string> };
-export type Publication = { lines: Caption[]; pending: number; issue: string };
+type Work = {
+  seq: number;
+  original: string;
+  revision: number;
+  approved?: boolean;
+  fixed?: Record<string, string>;
+};
+export type Publication = {
+  lines: Caption[];
+  pending: number;
+  draft?: Caption & { ticket: number };
+  issue: string;
+};
 
 export async function translate(translateText: Translate, text: string, source: string, target: string) {
+  const prepared = knownPhrase(text, source, target);
+  if (prepared) return prepared;
   const stop = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -19,6 +33,15 @@ export async function translate(translateText: Translate, text: string, source: 
     });
     const result = (await Promise.race([translateText(text, stop.signal), timeout])).trim();
     if (!result || result === text || result.length > 1200) return "";
+    // OPUS sometimes translates the original of a document as its source.
+    if (
+      source === "ko-KR" &&
+      target === "en-US" &&
+      /원본/.test(text) &&
+      /\bsource\b/i.test(result) &&
+      !/\boriginal\b/i.test(result)
+    )
+      return "";
     // Withhold suspicious machine output from captions and auto-speech.
     // Operators can explicitly replace it after checking the source.
     return hasConversationMismatch(text, result, source, target) ? "" : result;
@@ -33,10 +56,12 @@ export async function translate(translateText: Translate, text: string, source: 
 // continuations nor its private cues, prep notes or audio are inputs here.
 export class Publisher {
   private queue: Work[] = [];
+  private draft?: Caption & { ticket: number };
   private lines: Caption[] = [];
   private sequence = 0;
   private count: number;
   private tracked = new Map<string, { seq: number; text: string }>();
+  private ticket = 0;
   private running = false;
   private closed = false;
   private issue = "";
@@ -49,12 +74,14 @@ export class Publisher {
     private update: (publication: Publication) => void,
     private source: string,
     private transmit = (line: Caption) => send({ ...keys, action: "publish", line }),
+    private review = false,
   ) {
     this.count = baseline;
   }
 
   private report() {
-    if (!this.closed) this.update({ lines: this.lines, pending: this.queue.length, issue: this.issue });
+    if (!this.closed)
+      this.update({ lines: this.lines, pending: this.queue.length, issue: this.issue, draft: this.draft });
   }
 
   ingest(segments: TranscriptSegment[]) {
@@ -99,17 +126,45 @@ export class Publisher {
             seq,
             revision,
             original: line.original,
+            approved: true,
             fixed: { ...line.translations, [language]: text.trim() },
           }
         : { seq, revision, original: text.trim() };
+    if (this.draft?.seq === seq) this.draft = undefined;
     if (pending) this.queue[this.queue.indexOf(pending)] = item;
     else this.queue.push(item);
     this.report();
     void this.drain();
   }
 
+  // Compare object identity as well as sequence. An old approval must not
+  // release a replacement generated after a Live correction.
+  decide(draft: Caption, translations?: Record<string, string>) {
+    if (this.closed || draft !== this.draft) return;
+    const work = this.queue[0];
+    if (translations) {
+      work.fixed = { ...translations };
+      work.approved = true;
+    } else {
+      this.queue.shift();
+      // New drafts are private and have no public sequence number yet.
+      // Discarding a correction keeps the old published line intact.
+      if (!this.lines.some((line) => line.seq === work.seq)) {
+        this.sequence--;
+        for (const pending of this.queue) if (pending.seq > work.seq) pending.seq--;
+        for (const [id, item] of this.tracked) {
+          if (item.seq === work.seq) this.tracked.delete(id);
+          else if (item.seq > work.seq) item.seq--;
+        }
+      }
+    }
+    this.draft = undefined;
+    this.report();
+    void this.drain();
+  }
+
   private async drain() {
-    if (this.running || this.closed || this.retry) return;
+    if (this.running || this.closed || this.retry || this.draft) return;
     this.running = true;
     try {
       while (!this.closed && this.queue.length) {
@@ -129,6 +184,13 @@ export class Publisher {
         if (this.closed || this.queue[0] !== work) continue;
         const { seq, revision, original } = work;
         const line = { seq, revision, original, translations: work.fixed };
+        if (this.review && !work.approved) {
+          // Repeated identical phrases can reuse an unpublished sequence
+          // after a skip. Never reuse the previous form's private edits.
+          this.draft = { ...line, ticket: ++this.ticket };
+          this.report();
+          return;
+        }
         try {
           await this.transmit(line);
         } catch (error) {
@@ -166,6 +228,7 @@ export class Publisher {
   close() {
     this.closed = true;
     clearTimeout(this.retry);
+    this.draft = undefined;
     this.queue = [];
     this.tracked.clear();
   }

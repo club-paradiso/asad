@@ -66,6 +66,7 @@ export function LiveAudience({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [active, setActive] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [count, setCount] = useState(0);
   if (!languages.some((l) => l.id === source)) return null;
   return (
@@ -79,16 +80,22 @@ export function LiveAudience({
           onOpen(true);
         }}
       >
-        {active ? "● 송출" : "청중 QR"}
+        {waiting ? "검토 대기" : active ? "● 송출" : "청중 QR"}
         {count > 0 && " · " + count}
       </button>
       <dialog ref={dialog} aria-label="청중 자막" className={s.dialog} onClose={() => onOpen(false)}>
         <div className={s.wrapper} lang="ko">
-          <header className={s.mast}>
+          <div className={s.mast}>
             <strong>ASAD / 청중 자막</strong>
             <button onClick={() => dialog.current?.close()}>콘솔로 돌아가기</button>
-          </header>
-          <Host source={source} segments={segments} onAir={setActive} onQuestions={setCount} />
+          </div>
+          <Host
+            source={source}
+            segments={segments}
+            onAir={setActive}
+            onQuestions={setCount}
+            onReview={setWaiting}
+          />
         </div>
       </dialog>
     </>
@@ -100,11 +107,13 @@ function Host({
   segments = empty,
   onAir,
   onQuestions,
+  onReview,
 }: {
   source: string;
   segments?: TranscriptSegment[];
   onAir: (on: boolean) => void;
   onQuestions?: (count: number) => void;
+  onReview?: (waiting: boolean) => void;
 }) {
   const integrated = !!onQuestions;
   const [channels] = useState(() => new Map<string, Channel>());
@@ -115,6 +124,7 @@ function Host({
   const [gate, setGate] = useState(false);
   const [access, setAccess] = useState("");
   const [keys, setKeys] = useState<Keys>();
+  const [review, setReview] = useState(false);
   const [publication, setPublication] = useState(initial);
   const [questions, setQuestions] = useState<Incoming[]>([]);
   const [message, setMessage] = useState("");
@@ -226,6 +236,7 @@ function Host({
     publisher.current = null;
     setKeys(undefined);
     setPublication(initial);
+    onReview?.(false);
     setQuestions([]);
     setLost(false);
     setCopied(false);
@@ -250,6 +261,7 @@ function Host({
         pair.dispose();
         return;
       }
+      if (usePack) setReview(true);
       channels.set(target, pair);
       setTargets([...channels.keys()]);
       setChoice(languages.find((l) => l.id !== source && !channels.has(l.id))?.id ?? "");
@@ -284,7 +296,18 @@ function Host({
         return;
       }
       active.current = result;
-      publisher.current = new Publisher(result, channels, baseline.current, setPublication, source);
+      publisher.current = new Publisher(
+        result,
+        channels,
+        baseline.current,
+        (value) => {
+          setPublication(value);
+          onReview?.(!!value.draft);
+        },
+        source,
+        undefined,
+        review,
+      );
       setKeys(result);
       onAir(true);
       setGate(false);
@@ -388,10 +411,22 @@ function Host({
           <button onClick={() => preparing.current?.abort()}>준비 취소</button>
         )}
         <div className={s.consent}>
+          <label>
+            <input
+              type="checkbox"
+              checked={review}
+              disabled={!!busy}
+              onChange={(event) => setReview(event.target.checked)}
+            />{" "}
+            송출 전 검토
+          </label>
+          <p>로컬 번역팩을 추가하면 자동으로 켜져요. 중요한 안내는 원문과 번역을 확인하고 보내세요.</p>
           <b>
-            {integrated
-              ? "공유 시작 이후 확정되는 발표 원문을 자동 전송해요."
-              : "시작 후 마이크를 켜거나 직접 입력하세요."}
+            {review
+              ? "승인하기 전에는 원문과 번역을 청중에게 보내지 않아요."
+              : integrated
+                ? "공유 시작 이후 확정되는 발표 원문을 자동 전송해요."
+                : "시작 후 마이크를 켜거나 직접 입력하세요."}
           </b>
           <p>
             링크가 있으면 누구나 최근 24개 자막과 원문을 볼 수 있어요. 질문은 진행자에게만 전달돼요. 민감한
@@ -487,10 +522,21 @@ function Host({
           onChange={(e) => setMessage(e.target.value)}
           dir="auto"
         />
-        <button disabled={!message.trim()}>전송</button>
+        <button disabled={!message.trim()}>{review ? "검토 대기열에 추가" : "전송"}</button>
       </form>
       {notice && <p role="alert">{notice}</p>}
       {publication.issue && <p role="alert">{publication.issue}</p>}
+      {publication.draft && (
+        <Review
+          key={publication.draft.ticket}
+          line={publication.draft}
+          targets={targets}
+          decide={(line, translations) => publisher.current?.decide(line, translations)}
+          revise={(line, text) => {
+            if (publication.draft === line) publisher.current?.correct(line.seq, text);
+          }}
+        />
+      )}
       <h2>청중 질문 · {questions.length}</h2>
       {questions.map((q) => (
         <article key={q.id} className={s.item}>
@@ -527,6 +573,61 @@ function Host({
           correct={(text, lang) => publisher.current?.correct(line.seq, text, lang)}
         />
       ))}
+    </section>
+  );
+}
+
+function Review({
+  line,
+  targets,
+  decide,
+  revise,
+}: {
+  line: Caption;
+  targets: string[];
+  decide: (draft: Caption, translations?: Record<string, string>) => void;
+  revise: (draft: Caption, text: string) => void;
+}) {
+  const [original, setOriginal] = useState(line.original);
+  const [translations, setTranslations] = useState(line.translations);
+  const changed = original.trim() !== line.original;
+  return (
+    <section className={s.item} aria-label="검토 대기">
+      <h2>송출 전 검토</h2>
+      <label>
+        발표 원문
+        <textarea maxLength={500} dir="auto" value={original} onChange={(e) => setOriginal(e.target.value)} />
+      </label>
+      {targets.map((lang) => (
+        <label key={lang}>
+          {languageEndonym(lang)}
+          <textarea
+            aria-label={languageEndonym(lang)}
+            maxLength={1200}
+            dir="auto"
+            value={translations[lang] ?? ""}
+            disabled={changed}
+            placeholder="번역을 확인할 수 없어요. 직접 입력하세요."
+            onChange={(e) => setTranslations({ ...translations, [lang]: e.target.value })}
+          />
+        </label>
+      ))}
+      <div className={s.row}>
+        <button onClick={() => decide(line)}>건너뛰기</button>
+        {changed ? (
+          <button disabled={!original.trim()} onClick={() => revise(line, original)}>
+            원문 수정 후 다시 검토
+          </button>
+        ) : (
+          <button
+            className={s.primary}
+            disabled={targets.some((lang) => !translations[lang]?.trim())}
+            onClick={() => decide(line, translations)}
+          >
+            승인하고 보내기
+          </button>
+        )}
+      </div>
     </section>
   );
 }

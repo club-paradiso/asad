@@ -166,6 +166,32 @@ describe("host-side fanout", () => {
     expect(await translate(async () => "Pay 15,000 won.", "150,000원을 내세요.", "ko-KR", "en-US")).toBe("");
     expect(await translate(async () => "Visa F-7", "비자 E-7", "ko-KR", "en-US")).toBe("");
   });
+  it("rejects stale approvals and never publishes excluded speech", async () => {
+    const keys = await create();
+    const push = vi.fn(async (_line: Caption) => {});
+    const updates = vi.fn();
+    const publisher = new Publisher(keys, new Map(), 0, updates, "ko-KR", push, true);
+    publisher.add("secret");
+    publisher.add("public");
+    await vi.waitFor(() => expect(updates.mock.lastCall?.[0].draft).toBeDefined());
+    const stale = updates.mock.lastCall?.[0].draft;
+    publisher.correct(1, "still secret");
+    publisher.decide(stale, {});
+    await vi.waitFor(() => expect(updates.mock.lastCall?.[0].draft?.original).toBe("still secret"));
+    publisher.decide(updates.mock.lastCall?.[0].draft);
+    await vi.waitFor(() => expect(updates.mock.lastCall?.[0].draft?.original).toBe("public"));
+    expect(push).not.toHaveBeenCalled();
+    publisher.decide(updates.mock.lastCall?.[0].draft, {});
+    await vi.waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect(push.mock.calls[0][0]).toMatchObject({ seq: 1, original: "public" });
+    publisher.close();
+  });
+  it("reuses only whole prepared phrases and withholds document mistranslations", async () => {
+    const engine = vi.fn(async () => "Prepare your passport source.");
+    expect(await translate(engine, "잠시만 기다려 주세요.", "ko-KR", "en-US")).toBe("One moment, please.");
+    expect(engine).not.toHaveBeenCalled();
+    expect(await translate(engine, "여권 원본을 준비해 주세요.", "ko-KR", "en-US")).toBe("");
+  });
   it("retries a lost response without repeating the translation", async () => {
     const keys = await create();
     vi.useFakeTimers();

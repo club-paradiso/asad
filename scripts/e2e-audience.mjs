@@ -151,6 +151,22 @@ try {
   await button(host, "공유 종료");
   await Promise.all(readers.map((p) => visible(p, "Session ended")));
   console.log(engine, "private questions, edits, reconnect, language changes, shutdown");
+  await host.getByRole("checkbox", { name: "송출 전 검토" }).check();
+  await button(host, "동의하고 자막 공유 시작");
+  await a.goto(await host.locator("a[target=_blank]").getAttribute("href"));
+  await a.getByLabel("Language").selectOption("en-US");
+  for (const text of ["보내지 않는 문장", "둘째 문장"]) {
+    await host.getByLabel("직접 보낼 문장").fill(text);
+    await button(host, "검토 대기열에 추가");
+  }
+  await button(host, "건너뛰기");
+  await host.getByRole("textbox", { name: "English", exact: true }).fill("Interpreter approved");
+  await host.waitForTimeout(1800);
+  assert.equal(await a.locator("section[aria-live=polite] small").count(), 0);
+  await button(host, "승인하고 보내기");
+  await visible(a, "Interpreter approved");
+  await button(host, "공유 종료");
+  console.log(engine, "review, private discard and presenter approval");
   const live = await page(840);
   await live.goto(base + "/live");
   await chooseRecogniser(live, "demo");

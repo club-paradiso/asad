@@ -60,13 +60,15 @@ try {
     .waitFor({ timeout: 300000 });
   const alert = page.locator("main [role=alert]");
   if (await alert.isVisible()) throw new Error(await alert.innerText());
+  assert.equal(await page.getByRole("checkbox", { name: "송출 전 검토" }).isChecked(), true);
   await page.getByText("동의하고 자막 공유 시작", { exact: true }).click();
   const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await guest.goto(await page.locator("a[target=_blank]").getAttribute("href"));
   await guest.getByLabel("Language").selectOption("en-US");
   const t = Date.now();
   await page.getByLabel("직접 보낼 문장").fill("지하철역이 어디인가요?");
-  await page.getByRole("button", { name: "전송", exact: true }).click();
+  await page.getByRole("button", { name: "검토 대기열에 추가", exact: true }).click();
+  await page.getByRole("button", { name: "승인하고 보내기" }).click();
   const caption = guest.locator("section[aria-live=polite]");
   await caption.getByText(/subway/i).waitFor();
   console.log("ko → en", Date.now() - t, "ms", await caption.innerText());
