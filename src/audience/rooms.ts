@@ -1,0 +1,231 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { z } from "zod";
+import { resolveCounterRedisConfig } from "@/counter/store";
+import { secretsMatch } from "@/lib/guard";
+import {
+  AudienceError,
+  HISTORY,
+  languages,
+  MAX_TARGETS,
+  type Caption,
+  type Question,
+  type View,
+} from "./protocol";
+
+const idle = 90_000;
+const lifetime = 4 * 3600_000;
+const token = () => randomBytes(24).toString("base64url");
+const secret = z.string().regex(/^[A-Za-z0-9_-]{32}$/);
+const language = z.string().refine((code) => languages.some((l) => l.id === code));
+const text = z.string().trim().min(1).max(1200);
+const sequence = z.int().min(1).max(1000000);
+const auth = { room: secret, host: secret };
+const command = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("create"),
+    source: language,
+    targets: z.array(language).max(MAX_TARGETS),
+  }),
+  z.strictObject({
+    action: z.literal("view"),
+    room: secret,
+    language: language.optional(),
+    version: z.int().optional(),
+  }),
+  z.strictObject({ action: z.literal("ask"), room: secret, language, text: text.max(300) }),
+  z.strictObject({ action: z.literal("inbox"), ...auth }),
+  z.strictObject({ action: z.literal("dismiss"), ...auth, id: secret }),
+  z.strictObject({
+    action: z.literal("publish"),
+    ...auth,
+    line: z.strictObject({
+      seq: sequence,
+      revision: sequence,
+      original: text.max(500),
+      translations: z.record(language, text),
+    }),
+  }),
+  z.strictObject({ action: z.literal("end"), ...auth }),
+]);
+
+type Room = {
+  host: string;
+  source: string;
+  languages: string[];
+  version: number;
+  until: number;
+  active: number;
+  lines: Caption[];
+  inbox: Question[];
+};
+type Entry = { key: string; value: Room };
+type Write = (key: string, before: Entry | undefined, after?: Room) => Promise<boolean>;
+const memory = new Map<string, Entry>();
+const expired = (room: Room, now: number) => room.until <= now || room.active + idle <= now;
+function sweep() {
+  for (const [key, entry] of memory) if (expired(entry.value, Date.now())) memory.delete(key);
+}
+const local = {
+  async read(key: string) {
+    return memory.get(key);
+  },
+  async write(key, before, after) {
+    if (memory.get(key) !== before) return false;
+    if (!after) memory.delete(key);
+    else {
+      if (!before) {
+        sweep();
+        if (memory.size >= 64) throw new AudienceError(503);
+        if (!memory.size) {
+          const timer = setInterval(() => {
+            sweep();
+            if (!memory.size) clearInterval(timer);
+          }, 15000);
+          timer.unref?.();
+        }
+      }
+      memory.set(key, { key: token(), value: after });
+    }
+    return true;
+  },
+} satisfies { read(key: string): Promise<Entry | undefined>; write: Write };
+
+// Multi-instance storage is opt-in. A local demo never touches Counter's quota.
+// Compare an opaque revision rather than serialising the room twice per write.
+const cas = `
+local current = redis.call('GET', KEYS[1])
+if current then
+  if cjson.decode(current).key ~= ARGV[1] then return 0 end
+elseif ARGV[1] ~= '' then return 0 end
+if ARGV[2] == '' then redis.call('DEL', KEYS[1])
+else redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3]) end
+return 1`;
+function storage() {
+  if (process.env.ASAD_AUDIENCE_REDIS !== "1") {
+    if (process.env.VERCEL) throw new AudienceError(503);
+    return local;
+  }
+  const config = resolveCounterRedisConfig();
+  if (!config) throw new AudienceError(503);
+  const { url, token: bearer } = config;
+  async function redis(args: (string | number)[]) {
+    const response = await fetch(url, {
+      method: "POST",
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(2500),
+      headers: { Authorization: "Bearer " + bearer, "Content-Type": "application/json" },
+      body: JSON.stringify(args),
+    });
+    if (!response.ok) throw new AudienceError(503);
+    const result = await response.json();
+    if (result.error) throw new AudienceError(503);
+    return result.result;
+  }
+  const write: Write = async (key, before, after) => {
+    const ttl = after ? Math.min(after.until, after.active + idle) - Date.now() : 1;
+    if (ttl < 1) throw new AudienceError(410);
+    return (
+      (await redis([
+        "EVAL",
+        cas,
+        1,
+        key,
+        before?.key ?? "",
+        after ? JSON.stringify({ key: token(), value: after }) : "",
+        ttl,
+      ])) === 1
+    );
+  };
+  return {
+    async read(key: string): Promise<Entry | undefined> {
+      const raw = await redis(["GET", key]);
+      return raw ? JSON.parse(raw) : undefined;
+    },
+    write,
+  };
+}
+
+export async function operate(input: unknown) {
+  const parsed = command.safeParse(input);
+  if (!parsed.success) throw new AudienceError(400);
+  const cmd = parsed.data;
+  const store = storage();
+  const room = cmd.action === "create" ? token() : cmd.room;
+  const key = "asad:audience:v1:" + room;
+  if (cmd.action === "create") {
+    const host = token();
+    const now = Date.now();
+    if (
+      !(await store.write(key, undefined, {
+        host,
+        source: cmd.source,
+        languages: [...new Set([cmd.source, ...cmd.targets])],
+        version: 0,
+        until: now + lifetime,
+        active: now,
+        lines: [],
+        inbox: [],
+      }))
+    )
+      throw new AudienceError(503);
+    return { room, host };
+  }
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const entry = await store.read(key);
+    const now = Date.now();
+    if (!entry || expired(entry.value, now)) throw new AudienceError(410);
+    const current = entry.value;
+    if ("host" in cmd && !secretsMatch(cmd.host, current.host)) throw new AudienceError(403);
+    if ("language" in cmd && cmd.language && !current.languages.includes(cmd.language))
+      throw new AudienceError(400);
+    if (cmd.action === "view") {
+      const { source, languages, version } = current;
+      const language = cmd.language ?? source;
+      const result: View = { source, languages, version };
+      if (cmd.version !== version)
+        result.lines = current.lines.map(({ seq, revision, original, translations }) => ({
+          seq,
+          revision,
+          original,
+          text: language === source ? original : (translations[language] ?? ""),
+        }));
+      return result;
+    }
+    if (cmd.action === "end") {
+      if (await store.write(key, entry)) return { ok: true };
+      continue;
+    }
+    const next = { ...current };
+    if (cmd.action === "ask") {
+      if (current.inbox.length >= 32) throw new AudienceError(429);
+      next.inbox = [...current.inbox, { id: token(), language: cmd.language, text: cmd.text }];
+    } else {
+      if (cmd.action === "inbox" && now - current.active < 15000) return { questions: current.inbox };
+      next.active = now;
+      if (cmd.action === "dismiss") next.inbox = current.inbox.filter((q) => q.id !== cmd.id);
+      if (cmd.action === "publish") {
+        const line = cmd.line;
+        if (
+          Object.keys(line.translations).some(
+            (lang) => !current.languages.includes(lang) || lang === current.source,
+          )
+        ) {
+          throw new AudienceError(400);
+        }
+        const old = current.lines.find((l) => l.seq === line.seq);
+        if (old && old.revision >= line.revision) return { ok: true };
+        if (!old && line.seq !== (current.lines.at(-1)?.seq ?? 0) + 1) throw new AudienceError(409);
+        next.lines = old
+          ? current.lines.map((l) => (l === old ? line : l))
+          : [...current.lines, line].slice(-HISTORY);
+        next.version++;
+      }
+    }
+    if (await store.write(key, entry, next)) {
+      return cmd.action === "inbox" ? { questions: next.inbox } : { ok: true };
+    }
+  }
+  throw new AudienceError(503);
+}

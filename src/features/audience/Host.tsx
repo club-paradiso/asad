@@ -1,0 +1,602 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import {
+  languages,
+  MAX_TARGETS,
+  AudienceError,
+  send,
+  type Caption,
+  type Keys,
+  type Question,
+} from "@/audience/protocol";
+import { Publisher, translate, type Publication, type Channel } from "@/audience/publisher";
+import { prepareChannel, opus } from "@/audience/channels";
+import { QrCode } from "@/features/counter/QrCode";
+import { languageEndonym } from "@/lib/languages";
+import { openSession } from "@/lib/session-client";
+import { useWakeLock } from "@/hooks/useWakeLock";
+import { WebSpeechProvider } from "@/providers/stt/webspeech";
+import type { TranscriptSegment } from "@/types";
+import s from "./audience.module.css";
+
+const initial: Publication = { lines: [], pending: 0, issue: "" };
+const empty: TranscriptSegment[] = [];
+type Incoming = Question & { result?: string };
+const end = (keys: Keys) => send({ ...keys, action: "end" }, true);
+const koreanPair = (source: string) => (source === "ko-KR" ? "en-US" : source === "en-US" ? "ko-KR" : "");
+
+export function Standalone() {
+  const [source, setSource] = useState("ko-KR");
+  const [active, setActive] = useState(false);
+  return (
+    <main className={s.page} lang="ko">
+      <div className={s.wrapper}>
+        <header className={s.mast}>
+          <Link href="/live">← ASAD Live</Link>
+          <span>진행자용</span>
+        </header>
+        <h1>청중에게 자막 보내기</h1>
+        <p>한 번의 발표를 여러 언어로 공유하세요. 청중은 QR을 찍고 읽을 언어를 고르면 돼요.</p>
+        <label className={s.row}>
+          발표 언어
+          <select value={source} disabled={active} onChange={(e) => setSource(e.target.value)}>
+            {languages.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.ko === l.endonym ? l.ko : l.ko + " · " + l.endonym}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Host key={source} source={source} onAir={setActive} />
+      </div>
+    </main>
+  );
+}
+
+export function LiveAudience({
+  source,
+  segments,
+  onOpen,
+}: {
+  source: string;
+  segments: TranscriptSegment[];
+  onOpen: (open: boolean) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [active, setActive] = useState(false);
+  const [count, setCount] = useState(0);
+  if (!languages.some((l) => l.id === source)) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className={s.launch}
+        data-on={active}
+        onClick={() => {
+          dialog.current?.showModal();
+          onOpen(true);
+        }}
+      >
+        {active ? "● 송출" : "청중 QR"}
+        {count > 0 && " · " + count}
+      </button>
+      <dialog ref={dialog} aria-label="청중 자막" className={s.dialog} onClose={() => onOpen(false)}>
+        <div className={s.wrapper} lang="ko">
+          <header className={s.mast}>
+            <strong>ASAD / 청중 자막</strong>
+            <button onClick={() => dialog.current?.close()}>콘솔로 돌아가기</button>
+          </header>
+          <Host source={source} segments={segments} onAir={setActive} onQuestions={setCount} />
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+function Host({
+  source,
+  segments = empty,
+  onAir,
+  onQuestions,
+}: {
+  source: string;
+  segments?: TranscriptSegment[];
+  onAir: (on: boolean) => void;
+  onQuestions?: (count: number) => void;
+}) {
+  const integrated = !!onQuestions;
+  const [channels] = useState(() => new Map<string, Channel>());
+  const [targets, setTargets] = useState<string[]>([]);
+  const [choice, setChoice] = useState(source === "en-US" ? "ko-KR" : "en-US");
+  const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState("");
+  const [gate, setGate] = useState(false);
+  const [access, setAccess] = useState("");
+  const [keys, setKeys] = useState<Keys>();
+  const [publication, setPublication] = useState(initial);
+  const [questions, setQuestions] = useState<Incoming[]>([]);
+  const [message, setMessage] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [showQR, setShowQR] = useState(true);
+  const [lost, setLost] = useState(false);
+  const [mic, setMic] = useState(false);
+  const [partial, setPartial] = useState("");
+  const speech = useRef<WebSpeechProvider | null>(null);
+  const publisher = useRef<Publisher | null>(null);
+  const preparing = useRef<AbortController | null>(null);
+  const baseline = useRef(segments.length);
+  const active = useRef<Keys | undefined>(undefined);
+  const join = keys ? window.location.origin + "/audience#" + keys.room : "";
+  useWakeLock(!!keys);
+
+  useEffect(() => {
+    baseline.current = segments.length;
+    publisher.current?.ingest(segments);
+  }, [segments]);
+
+  useEffect(() => {
+    const cleanup = () => {
+      preparing.current?.abort();
+      publisher.current?.close();
+      speech.current?.disconnect();
+      if (active.current) void end(active.current).catch(() => {});
+      active.current = undefined;
+      for (const channel of channels.values()) channel.dispose();
+      channels.clear();
+    };
+    const leave = (event: PageTransitionEvent) => {
+      if (!active.current && !channels.size && !preparing.current) return;
+      cleanup();
+      // A restored bfcache document must not retain a dead room or mic.
+      if (event.persisted)
+        window.addEventListener("pageshow", () => window.location.reload(), { once: true });
+    };
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      cleanup();
+    };
+  }, [channels]);
+
+  useEffect(() => {
+    if (!keys) return;
+    let done = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const answers = new Map<string, string | undefined>();
+    // A burst of questions must not exhaust an on-device worker's slots.
+    const lanes = new Map<string, Promise<void>>();
+    const poll = async () => {
+      try {
+        const { questions } = await send<{ questions: Question[] }>({ action: "inbox", ...keys });
+        if (done) return;
+        setLost(false);
+        setQuestions(questions.map((q) => ({ ...q, result: answers.get(q.id) })));
+        onQuestions?.(questions.length);
+        for (const id of answers.keys()) if (!questions.some((q) => q.id === id)) answers.delete(id);
+        for (const q of questions) {
+          if (answers.has(q.id) || q.language === source) continue;
+          const channel = channels.get(q.language);
+          answers.set(q.id, undefined);
+          const previous = lanes.get(q.language) ?? Promise.resolve();
+          lanes.set(
+            q.language,
+            previous.then(async () => {
+              if (done || !answers.has(q.id)) return;
+              const result = channel ? await translate(channel.reverse, q.text, q.language, source) : "";
+              if (done || !answers.has(q.id)) return;
+              answers.set(q.id, result);
+              setQuestions((prev) => prev.map((item) => (item.id === q.id ? { ...item, result } : item)));
+            }),
+          );
+        }
+      } catch (error) {
+        if (done) return;
+        if (error instanceof AudienceError && [403, 410].includes(error.status)) {
+          reset();
+          setNotice("공유가 만료됐어요. 새 QR을 발급하세요.");
+          return;
+        }
+        setLost(true);
+      }
+      if (!done) timer = setTimeout(poll, 1800);
+    };
+    void poll();
+    return () => {
+      done = true;
+      clearTimeout(timer);
+    };
+    // reset only reads stable refs and state setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keys, channels, source, onQuestions]);
+
+  function stopMic() {
+    const provider = speech.current;
+    speech.current = null;
+    void provider?.disconnect();
+    setMic(false);
+    setPartial("");
+  }
+
+  function reset() {
+    stopMic();
+    active.current = undefined;
+    publisher.current?.close();
+    publisher.current = null;
+    setKeys(undefined);
+    setPublication(initial);
+    setQuestions([]);
+    setLost(false);
+    setCopied(false);
+    setShowQR(true);
+    setMessage("");
+    onAir(false);
+    onQuestions?.(0);
+  }
+
+  async function prepare(target: string, usePack = false) {
+    if (channels.has(target) || busy || keys) return;
+    const controller = new AbortController();
+    preparing.current = controller;
+    setBusy("번역 준비 중…");
+    setNotice("");
+    const timer = setTimeout(() => controller.abort(), usePack ? 300000 : 90000);
+    try {
+      const pair = usePack
+        ? await opus(source, controller.signal, setBusy)
+        : await prepareChannel(source, target, controller.signal);
+      if (controller.signal.aborted) {
+        pair.dispose();
+        return;
+      }
+      channels.set(target, pair);
+      setTargets([...channels.keys()]);
+      setChoice(languages.find((l) => l.id !== source && !channels.has(l.id))?.id ?? "");
+    } catch {
+      setNotice(
+        controller.signal.aborted
+          ? "언어 준비가 중단됐어요."
+          : usePack
+            ? "번역팩 준비 실패 · 인터넷과 여유 공간을 확인하세요."
+            : "이 기기에서 양방향 번역을 준비하지 못했어요. 데스크톱 Chrome에서 지원되는 언어를 고르거나 한영 번역팩을 사용하세요.",
+      );
+    } finally {
+      clearTimeout(timer);
+      setBusy("");
+    }
+  }
+
+  async function start() {
+    if (busy || active.current) return;
+    setNotice("");
+    setBusy("QR 발급 중…");
+    const controller = new AbortController();
+    preparing.current = controller;
+    try {
+      if (gate && !(await openSession(access))) {
+        setNotice("접근 키를 확인하세요.");
+        return;
+      }
+      const result = await send<Keys>({ action: "create", source, targets });
+      if (controller.signal.aborted) {
+        void end(result).catch(() => {});
+        return;
+      }
+      active.current = result;
+      publisher.current = new Publisher(result, channels, baseline.current, setPublication, source);
+      setKeys(result);
+      onAir(true);
+      setGate(false);
+      setAccess("");
+    } catch (error) {
+      if (error instanceof AudienceError && error.status === 403) setGate(true);
+      else
+        setNotice(
+          error instanceof AudienceError && error.status === 503
+            ? "공유 저장소를 사용할 수 없어요. 단일 Node 서버에서 실행하거나 서버의 공유 저장소 설정을 확인하세요."
+            : "QR 발급 실패 · 잠시 뒤 다시 시도하세요.",
+        );
+    } finally {
+      setBusy("");
+    }
+  }
+
+  function listen() {
+    if (mic) {
+      stopMic();
+      return;
+    }
+    const provider = new WebSpeechProvider({ language: source, finalOnly: true });
+    speech.current = provider;
+    setNotice("");
+    setMic(true);
+    provider.onPartial((value) => {
+      if (speech.current === provider) setPartial(value);
+    });
+    provider.onStable((value) => {
+      if (speech.current !== provider) return;
+      setPartial("");
+      publisher.current?.add(value);
+    });
+    const failed = () => {
+      if (speech.current !== provider) return;
+      stopMic();
+      setNotice("마이크 또는 브라우저 음성 인식을 사용할 수 없어요. 권한을 확인하거나 글로 보내세요.");
+    };
+    provider.onError(failed);
+    provider.onStatus((status) => {
+      if (status === "error" || status === "closed") failed();
+    });
+    void provider.connect().catch(failed);
+  }
+
+  if (!keys)
+    return (
+      <section className={s.setup}>
+        <h2>청중 언어</h2>
+        <div className={s.tags}>
+          <span>{languageEndonym(source)} · 원문</span>
+          {targets.map((lang) => (
+            <button
+              key={lang}
+              disabled={!!busy}
+              onClick={() => {
+                channels.get(lang)?.dispose();
+                channels.delete(lang);
+                setTargets([...channels.keys()]);
+                setChoice(lang);
+              }}
+            >
+              {languageEndonym(lang)} ×
+            </button>
+          ))}
+        </div>
+        {targets.length < MAX_TARGETS && (
+          <>
+            <div className={s.row}>
+              <select
+                aria-label="추가 언어"
+                disabled={!!busy}
+                value={choice}
+                onChange={(e) => setChoice(e.target.value)}
+              >
+                {languages
+                  .filter((l) => l.id !== source && !targets.includes(l.id))
+                  .map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.ko === l.endonym ? l.ko : l.endonym + " · " + l.ko}
+                    </option>
+                  ))}
+              </select>
+              <button disabled={!!busy} onClick={() => void prepare(choice)}>
+                언어 추가
+              </button>
+            </div>
+            <p>
+              데스크톱 Chrome에서 언어를 하나씩 추가하세요. 양방향 번역이 준비된 언어를 최대 8개까지 공유할 수
+              있어요.
+            </p>
+            {koreanPair(source) && !channels.has(koreanPair(source)) && (
+              <button disabled={!!busy} onClick={() => void prepare(koreanPair(source), true)}>
+                한영·영한 로컬 번역팩 사용 (약 440 MB)
+              </button>
+            )}
+          </>
+        )}
+        {busy && busy !== "QR 발급 중…" && (
+          <button onClick={() => preparing.current?.abort()}>준비 취소</button>
+        )}
+        <div className={s.consent}>
+          <b>
+            {integrated
+              ? "공유 시작 이후 확정되는 발표 원문을 자동 전송해요."
+              : "시작 후 마이크를 켜거나 직접 입력하세요."}
+          </b>
+          <p>
+            링크가 있으면 누구나 최근 24개 자막과 원문을 볼 수 있어요. 질문은 진행자에게만 전달돼요. 민감한
+            내용은 공유하지 마세요.
+          </p>
+          <p>최대 4시간 공유해요. 종료하면 서버에서 삭제되고 진행자 연결이 끊기면 90초 뒤 만료돼요.</p>
+          {integrated && <p>기존 Live의 음성 인식과 통역 설정은 유지돼요. 창을 닫아도 공유는 계속돼요.</p>}
+          {gate && (
+            <label>
+              접근 키 <input type="password" value={access} onChange={(e) => setAccess(e.target.value)} />
+            </label>
+          )}
+          {notice && <p role="alert">{notice}</p>}
+          <button className={s.primary} onClick={() => void start()} disabled={!!busy}>
+            {busy || (targets.length ? "동의하고 자막 공유 시작" : "동의하고 원문만 공유 시작")}
+          </button>
+        </div>
+      </section>
+    );
+
+  return (
+    <section className={s.setup}>
+      <div className={s.row}>
+        <b role="status">
+          {lost ? "연결 재시도 중" : "● 공유 중"} · {targets.length + 1}개 언어
+        </b>
+        <button
+          className={s.stop}
+          onClick={async () => {
+            if (publication.pending && !window.confirm("아직 보내지 않은 문장이 있어요. 공유를 종료할까요?"))
+              return;
+            reset();
+            setNotice("");
+            try {
+              await end(keys);
+            } catch {
+              setNotice("서버 종료 확인 실패 · 진행자 연결이 끊기면 최대 90초 후 만료돼요.");
+            }
+          }}
+        >
+          공유 종료
+        </button>
+      </div>
+      <button aria-expanded={showQR} onClick={() => setShowQR(!showQR)}>
+        {showQR ? "QR 접기" : "참여 QR 다시 보기"}
+      </button>
+      <div className={s.invite} hidden={!showQR}>
+        <QrCode value={join} label="청중 참여 QR" />
+        <div>
+          <h2>QR을 스캔하세요</h2>
+          <p>Scan to read live captions</p>
+          <button
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(join);
+                setCopied(true);
+              } catch {
+                setNotice("아래 링크를 길게 눌러 복사하세요.");
+              }
+            }}
+          >
+            {copied ? "복사 완료" : "링크 복사"}
+          </button>
+          <a href={join} target="_blank" rel="noreferrer">
+            {join}
+          </a>
+        </div>
+      </div>
+      {!integrated && (
+        <>
+          <p>
+            마이크를 켜면 브라우저가 음성을 인식해요. 음성이 브라우저 제공사로 전송될 수 있어요. 확정된 문장만
+            공유해요.
+          </p>
+          <button className={s.primary} onClick={listen}>
+            {mic ? "마이크 끄기" : "마이크 켜기"}
+          </button>
+          {partial && <p dir="auto">인식 중 · {partial}</p>}
+        </>
+      )}
+      <form
+        className={s.row}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (publisher.current?.add(message)) setMessage("");
+        }}
+      >
+        <input
+          aria-label="직접 보낼 문장"
+          placeholder="직접 보낼 문장"
+          maxLength={500}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          dir="auto"
+        />
+        <button disabled={!message.trim()}>전송</button>
+      </form>
+      {notice && <p role="alert">{notice}</p>}
+      {publication.issue && <p role="alert">{publication.issue}</p>}
+      <h2>청중 질문 · {questions.length}</h2>
+      {questions.map((q) => (
+        <article key={q.id} className={s.item}>
+          <b dir="auto">{q.language === source ? q.text : (q.result ?? "번역 중…")}</b>
+          {q.language !== source && (
+            <p dir="auto">
+              {q.result === "" && "번역 실패 · "}
+              {q.text}
+            </p>
+          )}
+          <button
+            onClick={async () => {
+              try {
+                await send({ ...keys, action: "dismiss", id: q.id });
+                setQuestions((prev) => prev.filter((item) => item.id !== q.id));
+              } catch {
+                setNotice("질문 처리 실패 · 다시 시도하세요.");
+              }
+            }}
+          >
+            확인 완료
+          </button>
+        </article>
+      ))}
+      <h2>보낸 자막 {publication.pending > 0 && "· 전송 대기 " + publication.pending}</h2>
+      {!publication.lines.length && <p>첫 문장을 기다리고 있어요.</p>}
+      {publication.lines.map((line) => (
+        <Editor
+          key={line.seq + "-" + line.revision}
+          line={line}
+          source={source}
+          targets={targets}
+          disabled={publication.pending > 0}
+          correct={(text, lang) => publisher.current?.correct(line.seq, text, lang)}
+        />
+      ))}
+    </section>
+  );
+}
+
+function Editor({
+  line,
+  source,
+  targets,
+  correct,
+  disabled,
+}: {
+  line: Caption;
+  source: string;
+  targets: string[];
+  disabled: boolean;
+  correct(text: string, lang?: string): void;
+}) {
+  const [editing, setEditing] = useState("");
+  const [text, setText] = useState("");
+  return (
+    <article className={s.item}>
+      <small>
+        #{line.seq} {line.revision > 1 && "· 교정됨"}
+      </small>
+      {[source, ...targets].map((lang) => {
+        const value = lang === source ? line.original : line.translations[lang];
+        return (
+          <div key={lang} className={s.row}>
+            <div>
+              <small>{languageEndonym(lang)}</small>
+              <div dir="auto">{value || "번역 실패 또는 중요 정보 불일치 · 교정이 필요해요."}</div>
+            </div>
+            <button
+              onClick={() => {
+                setEditing(lang);
+                setText(value ?? "");
+              }}
+            >
+              교정
+            </button>
+          </div>
+        );
+      })}
+      {editing && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            correct(text, editing === source ? undefined : editing);
+            setEditing("");
+          }}
+        >
+          <label>
+            {languageEndonym(editing)} 교정
+            <textarea
+              value={text}
+              dir="auto"
+              maxLength={editing === source ? 500 : 1200}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </label>
+          <div className={s.row}>
+            <button type="button" onClick={() => setEditing("")}>
+              취소
+            </button>
+            <button disabled={!text.trim() || disabled} className={s.primary}>
+              {editing === source ? "모든 언어 다시 번역" : "교정 반영"}
+            </button>
+          </div>
+        </form>
+      )}
+    </article>
+  );
+}
