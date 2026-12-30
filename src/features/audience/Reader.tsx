@@ -183,7 +183,9 @@ function Feed({ room }: { room: string }) {
           Date.now() - failedSince > 90000
         ) {
           setEnded(true);
-          setView(undefined);
+          // Drop the transcript, but retain the source locale for readers
+          // who used the default language without opening the picker.
+          setView((prev) => (prev ? { ...prev, lines: [] } : undefined));
           return;
         }
         setLost(true);

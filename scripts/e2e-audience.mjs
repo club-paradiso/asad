@@ -155,6 +155,8 @@ try {
   await button(host, "동의하고 자막 공유 시작");
   await a.goto(await host.locator("a[target=_blank]").getAttribute("href"));
   await a.getByLabel("Language").selectOption("en-US");
+  await b.goto(await host.locator("a[target=_blank]").getAttribute("href"));
+  await visible(b, "발표를 기다리고 있어요.");
   for (const text of ["보내지 않는 문장", "둘째 문장"]) {
     await host.getByLabel("직접 보낼 문장").fill(text);
     await button(host, "검토 대기열에 추가");
@@ -165,7 +167,10 @@ try {
   assert.equal(await a.locator("section[aria-live=polite] small").count(), 0);
   await button(host, "승인하고 보내기");
   await visible(a, "Interpreter approved");
+  await visible(b, "둘째 문장");
   await button(host, "공유 종료");
+  await visible(b, "종료된 발표예요.");
+  assert.ok(!(await b.innerText("body")).includes("둘째 문장"));
   console.log(engine, "review, private discard and presenter approval");
   const live = await page(840);
   await live.goto(base + "/live");
