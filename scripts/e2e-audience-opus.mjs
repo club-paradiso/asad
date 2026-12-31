@@ -8,19 +8,33 @@ import { chromium } from "playwright";
 import { chromiumLaunchOptions } from "./browser.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
-const browser = await chromium.launch(chromiumLaunchOptions());
+const speech = process.env.ASAD_SPEECH_TEST === "1";
+const browser = await chromium.launch(
+  chromiumLaunchOptions(
+    speech
+      ? {
+          args: [
+            "--use-fake-device-for-media-stream",
+            "--use-fake-ui-for-media-stream",
+            "--disable-background-networking",
+            "--use-file-for-fake-audio-capture=" + resolve("public/offline-v2/ko-check.wav"),
+          ],
+        }
+      : {},
+  ),
+);
 let mirror;
 try {
   const context = await browser.newContext();
   const files = new Map();
   for (const path of ["src/providers/offline/models.json", "src/features/earbud/en-ko.json"]) {
     const json = JSON.parse(await readFile(path, "utf8"));
-    const model = json.translation ?? json;
-    for (const file of model.files)
-      files.set(
-        "https://huggingface.co/" + model.repo + "/resolve/" + model.revision + "/" + file.path,
-        [model.repo, model.revision, file.path].join("/"),
-      );
+    for (const model of speech && json.speech ? [json.speech, json.translation] : [json.translation ?? json])
+      for (const file of model.files)
+        files.set(
+          "https://huggingface.co/" + model.repo + "/resolve/" + model.revision + "/" + file.path,
+          [model.repo, model.revision, file.path].join("/"),
+        );
   }
   if (process.env.ASAD_MODEL_ROOT) {
     // Stream real weights. Base64-encoding an entire graph in the browser
@@ -53,18 +67,62 @@ try {
   await page.goto(base + "/audience/host");
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload();
+  const alert = page.locator("main [role=alert]");
+  const blocked = [];
+  const blockExternal = async (route) => {
+    const url = new URL(route.request().url());
+    if (["127.0.0.1", "127.0.0.2", "localhost"].includes(url.hostname)) return route.continue();
+    blocked.push(url.host);
+    return route.abort();
+  };
+  if (speech) {
+    if (!process.env.ASAD_MODEL_ROOT) throw Error("Mirror required");
+    await page.getByRole("button", { name: /한국어 기기 음성 인식 준비/ }).click();
+    await page
+      .getByRole("button", { name: /기기 음성 인식 사용 중/ })
+      .or(alert)
+      .waitFor({ timeout: 150000 });
+    if (await alert.isVisible()) throw Error(await alert.innerText());
+  }
   await page.getByRole("button", { name: /로컬 번역팩/ }).click();
   await page
     .getByText("동의하고 자막 공유 시작", { exact: true })
     .or(page.locator("main [role=alert]"))
     .waitFor({ timeout: 300000 });
-  const alert = page.locator("main [role=alert]");
   if (await alert.isVisible()) throw new Error(await alert.innerText());
   assert.equal(await page.getByRole("checkbox", { name: "송출 전 검토" }).isChecked(), true);
+  if (speech) {
+    await context.unroute("https://huggingface.co/**");
+    await context.route("**/*", blockExternal);
+    mirror.close();
+    mirror = undefined;
+  }
   await page.getByText("동의하고 자막 공유 시작", { exact: true }).click();
   const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
-  await guest.goto(await page.locator("a[target=_blank]").getAttribute("href"));
+  const link = await page.locator("a[target=_blank]").getAttribute("href");
+  if (speech) {
+    if (process.env.ASAD_LAN_ORIGIN) assert.equal(new URL(link).origin, process.env.ASAD_LAN_ORIGIN);
+    await guest.route("**/*", blockExternal);
+  }
+  await guest.goto(link);
   await guest.getByLabel("Language").selectOption("en-US");
+  if (speech) {
+    const started = Date.now();
+    await page.getByRole("button", { name: "마이크 켜기" }).click();
+    const draft = page.locator("section[aria-label='검토 대기'] textarea");
+    await draft.first().or(alert).waitFor({ timeout: 60000 });
+    if (await alert.isVisible()) throw Error(await alert.innerText());
+    await page.getByRole("button", { name: "마이크 끄기" }).click();
+    const src = await draft.first().inputValue();
+    const en = await draft.last().inputValue();
+    console.log("Whisper to OPUS draft", Date.now() - started, src, en);
+    assert.match(src, /공평|확실히/);
+    assert.ok(en);
+    await page.getByRole("button", { name: "승인하고 보내기" }).click();
+    await guest.locator("section[aria-live=polite]").getByText(en, { exact: true }).waitFor();
+    console.log("Speech to LAN reader", Date.now() - started, "ms");
+    assert.deepEqual(blocked, []);
+  }
   const t = Date.now();
   await page.getByLabel("직접 보낼 문장").fill("지하철역이 어디인가요?");
   await page.getByRole("button", { name: "검토 대기열에 추가", exact: true }).click();
@@ -82,6 +140,7 @@ try {
   assert.match(result, /버스/);
   console.log("en → ko", Date.now() - q, "ms", result);
   await page.getByRole("button", { name: "공유 종료" }).click();
+  if (speech) assert.deepEqual(blocked, []);
   console.log("Real OPUS round trip passed");
 } finally {
   mirror?.close();

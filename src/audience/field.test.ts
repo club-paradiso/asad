@@ -83,3 +83,22 @@ it("reuses only an approved whole sentence and scopes it by organization and lan
   expect(b.hints("제주가 아닙니다")).toHaveLength(1);
   expect(memoryKey("A", "ko", ["en"])).not.toEqual(memoryKey("B", "ko", ["en"]));
 });
+
+import { lanOrigin } from "./lan";
+it("limits alternate QR origins to literal private IPs", () => {
+  for (const host of ["127.0.0.2", "10.1.2.3", "172.16.1.9", "172.31.0.2", "192.168.2.80"]) {
+    const origin = "http://" + host + ":3100";
+    expect(lanOrigin(origin)).toBe(origin);
+  }
+  for (const host of [
+    "8.8.4.4",
+    "172.32.1.2",
+    "127.1",
+    "10.0.0.1.example",
+    "10.0.0.1@evil.com",
+    "10.0.0.1/?",
+    "10.1.2.3:99999",
+    "10.1.2.3#x",
+  ])
+    expect(lanOrigin("http://" + host)).toBe("");
+});

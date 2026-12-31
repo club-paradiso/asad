@@ -24,6 +24,10 @@ import { QrCode } from "@/features/counter/QrCode";
 import { languageEndonym } from "@/lib/languages";
 import { openSession } from "@/lib/session-client";
 import { useWakeLock } from "@/hooks/useWakeLock";
+import { MicrophoneCapture } from "@/providers/stt/audio";
+import type { SpeechProvider } from "@/providers/stt/types";
+import { LocalSpeechProvider } from "@/providers/offline/speech";
+import { localRuntime } from "@/providers/offline/runtime";
 import { WebSpeechProvider } from "@/providers/stt/webspeech";
 import type { TranscriptSegment } from "@/types";
 import s from "./audience.module.css";
@@ -144,12 +148,16 @@ function Host({
   const [lost, setLost] = useState(false);
   const [mic, setMic] = useState(false);
   const [partial, setPartial] = useState("");
-  const speech = useRef<WebSpeechProvider | null>(null);
+  const speech = useRef<SpeechProvider | null>(null);
+  const capture = useRef<MicrophoneCapture | null>(null);
+  const unpin = useRef<(() => void) | null>(null);
+  const [local, setLocal] = useState(false);
+  const [viewerOrigin, setOrigin] = useState("");
   const publisher = useRef<Publisher | null>(null);
   const preparing = useRef<AbortController | null>(null);
   const baseline = useRef(segments.length);
   const active = useRef<Keys | undefined>(undefined);
-  const join = keys ? window.location.origin + "/audience#" + keys.room : "";
+  const join = keys ? (viewerOrigin || window.location.origin) + "/audience#" + keys.room : "";
   useWakeLock(!!keys);
 
   useEffect(() => {
@@ -161,14 +169,20 @@ function Host({
     const cleanup = () => {
       preparing.current?.abort();
       publisher.current?.close();
-      speech.current?.disconnect();
+      const prior = speech.current;
+      speech.current = null;
+      void capture.current?.stop();
+      capture.current = null;
+      void prior?.disconnect();
+      unpin.current?.();
+      unpin.current = null;
       if (active.current) void end(active.current).catch(() => {});
       active.current = undefined;
       for (const channel of channels.values()) channel.dispose();
       channels.clear();
     };
     const leave = (event: PageTransitionEvent) => {
-      if (!active.current && !channels.size && !preparing.current) return;
+      if (!active.current && !channels.size && !preparing.current && !unpin.current) return;
       cleanup();
       // A restored bfcache document must not retain a dead room or mic.
       if (event.persisted)
@@ -242,6 +256,8 @@ function Host({
   function stopMic() {
     const provider = speech.current;
     speech.current = null;
+    void capture.current?.stop();
+    capture.current = null;
     void provider?.disconnect();
     setMic(false);
     setPartial("");
@@ -312,7 +328,12 @@ function Host({
         setNotice("접근 키를 확인하세요.");
         return;
       }
-      const result = await send<Keys>({ action: "create", source, targets });
+      const { viewerOrigin, ...result } = await send<Keys & { viewerOrigin?: string }>({
+        action: "create",
+        source,
+        targets,
+      });
+      setOrigin(viewerOrigin ?? "");
       if (controller.signal.aborted) {
         void end(result).catch(() => {});
         return;
@@ -375,12 +396,43 @@ function Host({
     }
   }
 
+  async function offlineSpeech() {
+    if (busy || keys) return;
+    if (local) {
+      unpin.current?.();
+      unpin.current = null;
+      setLocal(false);
+      return;
+    }
+    const controller = new AbortController();
+    preparing.current = controller;
+    setBusy("기기 음성 인식 준비 중…");
+    setNotice("");
+    const release = localRuntime.retain();
+    try {
+      await localRuntime.prepare(["speech"], false);
+      controller.signal.throwIfAborted();
+      if (localRuntime.snapshot().speech.status !== "ready") await localRuntime.prepare(["speech"], true);
+      controller.signal.throwIfAborted();
+      if (localRuntime.snapshot().speech.status !== "ready") throw new Error();
+      unpin.current = release;
+      setLocal(true);
+    } catch {
+      release();
+      setNotice("기기 음성 인식을 준비하지 못했어요. 설치 상태를 확인한 뒤 다시 시도하세요.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   function listen() {
     if (mic) {
       stopMic();
       return;
     }
-    const provider = new WebSpeechProvider({ language: source, finalOnly: true });
+    const provider: SpeechProvider = local
+      ? new LocalSpeechProvider({ model: "speech", language: source })
+      : new WebSpeechProvider({ language: source, finalOnly: true });
     speech.current = provider;
     setNotice("");
     setMic(true);
@@ -395,18 +447,53 @@ function Host({
     const failed = () => {
       if (speech.current !== provider) return;
       stopMic();
-      setNotice("마이크 또는 브라우저 음성 인식을 사용할 수 없어요. 권한을 확인하거나 글로 보내세요.");
+      setNotice(
+        local
+          ? "기기 내 음성 인식이 멈췄어요. 마이크와 음성팩을 확인하거나 글로 보내세요."
+          : "마이크 또는 브라우저 음성 인식을 사용할 수 없어요. 권한을 확인하거나 글로 보내세요.",
+      );
     };
     provider.onError(failed);
     provider.onStatus((status) => {
       if (status === "error" || status === "closed") failed();
     });
-    void provider.connect().catch(failed);
+    void provider
+      .connect()
+      .then(async () => {
+        if (speech.current !== provider) {
+          await provider.disconnect();
+          return;
+        }
+        if (!provider.needsAudio) return;
+        const device = new MicrophoneCapture({
+          onFrame: (frame) => provider.sendAudio(frame),
+          onError: failed,
+          onEnded: failed,
+        });
+        capture.current = device;
+        try {
+          await device.start();
+        } finally {
+          if (speech.current !== provider) await device.stop();
+        }
+      })
+      .catch(failed);
   }
 
   if (!keys)
     return (
       <section className={s.setup}>
+        {!integrated && source === "ko-KR" && (
+          <div className={s.item}>
+            <button type="button" disabled={!!busy} aria-pressed={local} onClick={() => void offlineSpeech()}>
+              {local ? "기기 음성 인식 사용 중 · 해제" : "한국어 기기 음성 인식 준비 (Whisper)"}
+            </button>
+            <p>
+              처음에는 인터넷으로 음성팩을 받습니다. 설치 후에는 마이크 소리를 이 기기에서만 처리해요. 청중과
+              같은 네트워크의 로컬 서버를 사용하면 인터넷 없이 자막을 공유할 수 있어요.
+            </p>
+          </div>
+        )}
         <h2>청중 언어</h2>
         <div className={s.tags}>
           <span>{languageEndonym(source)} · 원문</span>
@@ -626,10 +713,17 @@ function Host({
       </div>
       {!integrated && (
         <>
-          <p>
-            마이크를 켜면 브라우저가 음성을 인식해요. 음성이 브라우저 제공사로 전송될 수 있어요. 확정된 문장만
-            공유해요.
-          </p>
+          {viewerOrigin && (
+            <p>로컬 네트워크 공유 중 · HTTP에서는 암호화되지 않아요. 개인정보를 입력하지 마세요.</p>
+          )}
+          {local ? (
+            <p>기기 내 Whisper · 마이크 소리는 이 기기에서만 처리해요.</p>
+          ) : (
+            <p>
+              마이크를 켜면 브라우저가 음성을 인식해요. 음성이 브라우저 제공사로 전송될 수 있어요. 확정된
+              문장만 공유해요.
+            </p>
+          )}
           <button className={s.primary} onClick={listen}>
             {mic ? "마이크 끄기" : "마이크 켜기"}
           </button>
