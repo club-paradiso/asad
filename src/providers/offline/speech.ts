@@ -1,3 +1,8 @@
+import {
+  hasTranscriptContent,
+  hasUnknownTranscriptToken,
+  isDegenerateTranscript,
+} from "@/providers/stt/degenerate";
 import { BaseSpeechProvider } from "@/providers/stt/types";
 import { localRuntime, turboLanguage, turboReleaseQualityBlocked, TURBO_QUALITY_MESSAGE } from "./runtime";
 
@@ -33,7 +38,10 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
   private running: Promise<void> | null = null;
   private queued: Float32Array[] = [];
   private lost = 0;
-  private floor = 0.003;
+  private floor = 0.0008;
+  private levels: number[] = [];
+  private lead = new Float32Array(RATE / 4);
+  private leadCount = 0;
   private segment = 0;
   private previewed = false;
   private economical = false;
@@ -46,6 +54,9 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
   constructor(options: LocalSpeechOptions = {}) {
     super();
     this.audience = options.audience;
+    // Avoid cutting a clause mid-word purely because it outlasted seven
+    // seconds. A natural pause still closes the chunk promptly.
+    if (this.audience) this.buffer = new Float32Array(14 * RATE);
     this.model = options.model ?? "speech";
     this.qualityBlocked = this.model === "speechTurbo" && turboReleaseQualityBlocked(options.language);
     this.language = this.model === "speechTurbo" ? turboLanguage(options.language) : "ko";
@@ -83,18 +94,41 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
       power += value * value;
     }
     const rms = Math.sqrt(power / samples);
-    const voice = rms >= (this.audience ? Math.max(0.006, Math.min(0.022, 2.4 * this.floor)) : VOICE_RMS);
-    if (this.audience && !voice) this.floor = this.floor * 0.95 + rms * 0.05;
-    if (!voice && !this.count) return;
+    if (this.audience) {
+      this.levels.push(rms);
+      if (this.levels.length > 60) this.levels.shift();
+      if (this.levels.length >= 20) {
+        const sorted = [...this.levels].sort((a, b) => a - b);
+        this.floor = sorted[Math.floor(sorted.length / 10)];
+      }
+    }
+    const voice = rms >= (this.audience ? Math.max(0.0009, Math.min(0.018, 2.6 * this.floor)) : VOICE_RMS);
+    if (!voice && !this.count) {
+      if (this.audience) {
+        // Retain a short lead-in so a weak consonant preceding a voiced
+        // vowel is not discarded. No audio is retained across sessions.
+        const n = Math.min(samples, this.lead.length);
+        this.lead.copyWithin(0, n);
+        for (let i = 0; i < n; i++)
+          this.lead[this.lead.length - n + i] = pcm.getInt16((samples - n + i) * 2, true) / 32768;
+        this.leadCount = Math.min(this.lead.length, this.leadCount + n);
+      }
+      return;
+    }
+    if (voice && !this.count && this.leadCount) {
+      this.buffer.set(this.lead.subarray(this.lead.length - this.leadCount));
+      this.count = this.leadCount;
+      this.leadCount = 0;
+    }
     for (let index = 0; index < samples; index++) {
       this.buffer[this.count++] = pcm.getInt16(index * 2, true) / 32768;
       if (voice) this.voiced++;
-      if (this.count === MAXIMUM) this.seal();
+      if (this.count === this.buffer.length) this.seal();
       if (!voice && !this.count) break;
     }
     if (voice) this.silence = 0;
     else this.silence += samples;
-    if (this.silence >= (this.audience ? RATE * 0.45 : PAUSE)) this.seal();
+    if (this.silence >= (this.audience ? RATE * 0.5 : PAUSE)) this.seal();
     if (
       this.audience?.profile === "preview" &&
       !this.economical &&
@@ -143,6 +177,14 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
     const segment = this.segment;
     const start = performance.now();
     const options = this.model === "speechTurbo" ? { language: this.language ?? undefined } : undefined;
+    if (this.audience) {
+      let peak = 0;
+      for (const v of samples) peak = Math.max(peak, Math.abs(v));
+      if (peak > 0 && peak < 0.35) {
+        const gain = Math.min(16, 0.35 / peak);
+        for (let i = 0; i < samples.length; i++) samples[i] *= gain;
+      }
+    }
     const run = () => localRuntime.run(this.model, samples, lifetime.signal, options);
     this.running = run()
       .catch((error) => {
@@ -159,6 +201,13 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
         if (lifetime.signal.aborted) return;
         localRuntime.record(this.model, reply);
         if (performance.now() - start > 950) this.economical = true;
+        if (
+          this.audience &&
+          (!hasTranscriptContent(text) || hasUnknownTranscriptToken(text) || isDegenerateTranscript(text))
+        ) {
+          if (!preview) this.audience.onPressure(this.queued.length, ++this.lost);
+          return;
+        }
         if (preview) {
           if (this.segment === segment && text) this.emitPartial(text);
         } else if (text) this.emitStable(text);
@@ -187,7 +236,10 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
     this.lifetime = null;
     this.running = null;
     this.queued = [];
-    this.floor = 0.003;
+    this.floor = 0.0008;
+    this.lead.fill(0);
+    this.leadCount = 0;
+    this.levels = [];
     this.lost = 0;
     this.previewed = false;
     this.economical = false;

@@ -123,3 +123,33 @@ describe("audience local capture", () => {
     await p.disconnect();
   });
 });
+it("keeps a weak onset, normalizes quiet capture and suppresses noise and degenerate output", async () => {
+  const onPressure = vi.fn(),
+    stable = vi.fn();
+  const p = new LocalSpeechProvider({ audience: { profile: "economy", onPressure } });
+  await p.connect();
+  p.onStable(stable);
+  const feed = (v: number, count: number) => {
+    const x = frame(v);
+    for (let i = 0; i < count; i++) p.sendAudio(x);
+  };
+  const run = vi.mocked(localRuntime.run);
+  run.mockClear();
+  feed(5, 80);
+  expect(run).not.toHaveBeenCalled();
+  feed(70, 36);
+  feed(0, 30);
+  await vi.waitFor(() => expect(stable).toHaveBeenCalledOnce());
+  const input = run.mock.calls[0][1] as Float32Array;
+  expect(input[0]).toBeGreaterThan(0);
+  expect(input[4000]).toBeGreaterThan(0.02);
+  run.mockResolvedValueOnce({
+    text: "가".repeat(20),
+    reply: {} as Awaited<ReturnType<typeof localRuntime.run>>["reply"],
+  });
+  feed(90, 36);
+  feed(0, 30);
+  await vi.waitFor(() => expect(onPressure).toHaveBeenLastCalledWith(0, 1));
+  expect(stable).toHaveBeenCalledOnce();
+  await p.disconnect();
+});
