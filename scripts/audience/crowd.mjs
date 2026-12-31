@@ -111,6 +111,24 @@ try {
     }),
   );
   const counts = await waitCounts({ new: 30, old: 7, unknown: 5, seen: 8 });
+  const moved = readers.slice(-8);
+  await Promise.all(moved.map((p) => p.getByLabel("Language").selectOption("ko-KR")));
+  const waitGroup = async () => {
+    for (let i = 0; i < 80; i++) {
+      const { groups } = await post({ action: "inbox", room, host });
+      if (groups.length === 2 && groups.find((g) => g.language === "ko-KR")?.counts.seen === 8) return groups;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    throw Error("Missing language updates");
+  };
+  const groups = await waitGroup();
+  await post({ action: "remind", room, host, language: "ko-KR", round: 0, rev: 2 });
+  await Promise.all(moved.map((p) => p.locator('[data-reminder="1"]').waitFor()));
+  await Promise.all(
+    readers.slice(0, 42).map(async (p) => assert.equal(await p.locator("[data-reminder]").count(), 0)),
+  );
+  await Promise.all(moved.map((p) => p.getByRole("button", { name: /15:30.*동문/ }).click()));
+  const after = await waitCounts({ new: 38, old: 7, unknown: 5, seen: 0 });
   assert.deepEqual(errors, []);
   assert.equal(latencies.length, n * rounds);
   latencies.sort((a, b) => a - b);
@@ -120,6 +138,8 @@ try {
       contexts: n,
       rounds,
       counts,
+      groups,
+      after,
       events: latencies.length,
       medianMs: pct(0.5),
       p95Ms: pct(0.95),

@@ -4,6 +4,9 @@ import assert from "node:assert/strict";
 import { operate } from "../../src/audience/rooms.ts";
 import { HISTORY } from "../../src/audience/protocol.ts";
 assert.ok(!process.env.VERCEL && process.env.ASAD_AUDIENCE_REDIS !== "1");
+const minutes = Number(process.argv[2] ?? 120);
+assert.ok(Number.isInteger(minutes) && minutes > 0 && minutes <= 220);
+const duration = minutes * 60000;
 const clock = Date.now,
   start = clock();
 let time = 0,
@@ -15,7 +18,7 @@ Date.now = () => start + time;
 try {
   const keys = await operate({ action: "create", source: "ko-KR", targets: ["en-US"] });
   const { room } = keys;
-  for (time = 0; time <= 7200000; time += 200) {
+  for (time = 0; time <= duration; time += 200) {
     if (time % 6000 === 0) {
       seq++;
       const publish = (revision) =>
@@ -36,7 +39,7 @@ try {
         corrections++;
       }
     }
-    if (time % 1400 === 0 || time === 7200000) {
+    if (time % 1400 === 0 || time === duration) {
       await Promise.all(
         versions.map(async (version, i) => {
           const data = await operate({ action: "view", room, version, language: "en-US" });
@@ -58,7 +61,7 @@ try {
   await assert.rejects(operate({ room: orphan.room, action: "view" }), { status: 410 });
   console.log(
     JSON.stringify({
-      simulatedMinutes: 120,
+      simulatedMinutes: minutes,
       clients: versions.length,
       reads,
       seq,

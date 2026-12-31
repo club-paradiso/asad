@@ -181,7 +181,21 @@ try {
   const joined = await live.locator("dialog a[target=_blank]").getAttribute("href");
   await button(live, "콘솔로 돌아가기");
   await a.goto(joined);
-  await a.locator("section[aria-live=polite] small").waitFor({ timeout: 30000 });
+  // The demo may already be naming a pastor or citing a passage when
+  // sharing starts. Exercise the actual approval gate without auto-publishing.
+  const current = a.locator("section[aria-live=polite] small");
+  const pending = live.getByRole("button", { name: "검토 대기", exact: true });
+  await Promise.any([pending.waitFor({ timeout: 30000 }), current.waitFor({ timeout: 30000 })]);
+  if (!(await current.isVisible())) {
+    await pending.click();
+    const held = await live.getByLabel("발표 원문").inputValue();
+    assert.match(held, /목사|전서|말씀|교회|\d|않|아니/);
+    assert.ok(!(await a.innerText("body")).includes(held));
+    await button(live, "승인하고 보내기");
+    await current.waitFor({ timeout: 15000 });
+    assert.ok((await a.innerText("body")).includes(held));
+    console.log(engine, "reviewed named speaker or passage in Live");
+  }
   assert.ok((await a.locator("section[aria-live=polite]").innerText()).match(/[가-힣]/));
   assert.deepEqual(errors, []);
   console.log(engine, "Live console demo streamed to guest");

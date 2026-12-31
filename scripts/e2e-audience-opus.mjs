@@ -3,12 +3,30 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { createServer } from "node:http";
 import { createReadStream } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 import { chromiumLaunchOptions } from "./browser.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const speech = process.env.ASAD_SPEECH_TEST === "1";
+const folder = speech ? await mkdtemp(resolve(tmpdir(), "asad-speech-")) : null;
+if (folder) {
+  // Lead and trailing silence protect the fixture when browser microphone
+  // permission and worklet attachment race. Do not repeat the same utterance.
+  const src = await readFile("public/offline-v2/ko-check.wav");
+  assert.equal(src.toString("ascii", 36, 40), "data");
+  assert.equal(src.readUInt32LE(28), 32000);
+  const padded = Buffer.concat([
+    src.subarray(0, 44),
+    Buffer.alloc(32000),
+    src.subarray(44),
+    Buffer.alloc(64000),
+  ]);
+  padded.writeUInt32LE(padded.length - 8, 4);
+  padded.writeUInt32LE(padded.length - 44, 40);
+  await writeFile(resolve(folder, "one.wav"), padded);
+}
 const browser = await chromium.launch(
   chromiumLaunchOptions(
     speech
@@ -17,7 +35,7 @@ const browser = await chromium.launch(
             "--use-fake-device-for-media-stream",
             "--use-fake-ui-for-media-stream",
             "--disable-background-networking",
-            "--use-file-for-fake-audio-capture=" + resolve("public/offline-v2/ko-check.wav"),
+            "--use-file-for-fake-audio-capture=" + resolve(folder, "one.wav") + "%noloop",
           ],
         }
       : {},
@@ -59,6 +77,21 @@ try {
       }),
     );
   }
+  if (speech)
+    await context.addInitScript(() => {
+      if (!window.AudioWorkletNode) return;
+      const Capture = window.AudioWorkletNode;
+      window.AudioWorkletNode = class extends Capture {
+        constructor(...args) {
+          super(...args);
+          if (args[1] === "tong-yuck-capture")
+            this.port.addEventListener("message", ({ data }) => {
+              if (data instanceof Float32Array && data.some((n) => Math.abs(n) > 0.012))
+                window.lastVoiceAt = Date.now();
+            });
+        }
+      };
+    });
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error.message));
   page.on("console", (msg) => {
@@ -113,6 +146,9 @@ try {
     await draft.first().or(alert).waitFor({ timeout: 60000 });
     if (await alert.isVisible()) throw Error(await alert.innerText());
     await page.getByRole("button", { name: "마이크 끄기" }).click();
+    const voiceAt = await page.evaluate(() => window.lastVoiceAt);
+    assert.ok(voiceAt >= started);
+    console.log("Last voiced buffer to draft (ms)", Date.now() - voiceAt);
     const src = await draft.first().inputValue();
     const en = await draft.last().inputValue();
     console.log("Whisper to OPUS draft", Date.now() - started, src, en);
@@ -120,6 +156,7 @@ try {
     assert.ok(en);
     await page.getByRole("button", { name: "승인하고 보내기" }).click();
     await guest.locator("section[aria-live=polite]").getByText(en, { exact: true }).waitFor();
+    console.log("Last voiced buffer to reader including approval (ms)", Date.now() - voiceAt);
     console.log("Speech to LAN reader", Date.now() - started, "ms");
     assert.deepEqual(blocked, []);
   }
@@ -145,4 +182,5 @@ try {
 } finally {
   mirror?.close();
   await browser.close();
+  if (folder) await rm(folder, { recursive: true, force: true });
 }
