@@ -12,7 +12,7 @@ import {
   type Question,
 } from "@/audience/protocol";
 import { Publisher, translate, type Publication, type Channel } from "@/audience/publisher";
-import { prepareChannel, opus } from "@/audience/channels";
+import { prepareChannel, opus, desktop } from "@/audience/channels";
 import { QrCode } from "@/features/counter/QrCode";
 import { languageEndonym } from "@/lib/languages";
 import { openSession } from "@/lib/session-client";
@@ -194,7 +194,9 @@ function Host({
             q.language,
             previous.then(async () => {
               if (done || !answers.has(q.id)) return;
-              const result = channel ? await translate(channel.reverse, q.text, q.language, source) : "";
+              const result = channel
+                ? await translate(channel.reverse, q.text, q.language, source, channel.reserve?.reverse)
+                : "";
               if (done || !answers.has(q.id)) return;
               answers.set(q.id, result);
               setQuestions((prev) => prev.map((item) => (item.id === q.id ? { ...item, result } : item)));
@@ -325,6 +327,29 @@ function Host({
     }
   }
 
+  async function addDesktop(target: string) {
+    if (busy || keys) return;
+    const controller = new AbortController();
+    preparing.current = controller;
+    const timer = setTimeout(() => controller.abort(), 40000);
+    setBusy("로컬 엔진 확인 중…");
+    setNotice("");
+    try {
+      const local = await desktop(source, target, controller.signal);
+      if (controller.signal.aborted) return;
+      const primary = channels.get(target);
+      if (primary) primary.reserve = local;
+      else channels.set(target, local);
+      setTargets([...channels.keys()]);
+      setChoice(languages.find((l) => l.id !== source && !channels.has(l.id))?.id ?? "");
+    } catch {
+      setNotice("로컬 M2M-100을 사용할 수 없어요. 진행 컴퓨터의 서버 설정과 언어 지원을 확인하세요.");
+    } finally {
+      clearTimeout(timer);
+      setBusy("");
+    }
+  }
+
   function listen() {
     if (mic) {
       stopMic();
@@ -407,6 +432,27 @@ function Host({
             )}
           </>
         )}
+        <details className={s.item}>
+          <summary>이 컴퓨터의 무료 M2M-100 엔진</summary>
+          <p>
+            로컬 서버에서 직접 실행할 때만 사용하세요. 기기 번역이 누락되거나 검증에 실패한 문장을 이
+            컴퓨터에서 다시 번역할 수 있어요.
+          </p>
+          {choice && targets.length < MAX_TARGETS && (
+            <button type="button" disabled={!!busy} onClick={() => void addDesktop(choice)}>
+              {languageEndonym(choice)} 로컬 엔진 추가
+            </button>
+          )}
+          {targets.map((t) =>
+            channels.get(t)?.reserve ? (
+              <p key={t}>{languageEndonym(t)} · 보조 엔진 연결됨</p>
+            ) : (
+              <button type="button" key={t} disabled={!!busy} onClick={() => void addDesktop(t)}>
+                {languageEndonym(t)} 실패 시 재번역
+              </button>
+            ),
+          )}
+        </details>
         {busy && busy !== "QR 발급 중…" && (
           <button onClick={() => preparing.current?.abort()}>준비 취소</button>
         )}

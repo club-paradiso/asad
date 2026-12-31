@@ -4,7 +4,7 @@ import { knownPhrase } from "@/counter/phrase-match";
 import type { TranscriptSegment } from "@/types";
 
 export type Translate = (text: string, signal: AbortSignal) => Promise<string>;
-export type Channel = { forward: Translate; reverse: Translate; dispose(): void };
+export type Channel = { forward: Translate; reverse: Translate; reserve?: Channel; dispose(): void };
 type Work = {
   seq: number;
   original: string;
@@ -19,7 +19,17 @@ export type Publication = {
   issue: string;
 };
 
-export async function translate(translateText: Translate, text: string, source: string, target: string) {
+export async function translate(
+  first: Translate,
+  text: string,
+  source: string,
+  target: string,
+  reserve?: Translate,
+) {
+  const initial = await attempt(first, text, source, target);
+  return !initial && reserve ? attempt(reserve, text, source, target) : initial;
+}
+async function attempt(translateText: Translate, text: string, source: string, target: string) {
   const prepared = knownPhrase(text, source, target);
   if (prepared) return prepared;
   const stop = new AbortController();
@@ -176,7 +186,16 @@ export class Publisher {
             Array.from(
               this.channels,
               async ([lang, channel]) =>
-                [lang, await translate(channel.forward, work.original, this.source, lang)] as const,
+                [
+                  lang,
+                  await translate(
+                    channel.forward,
+                    work.original,
+                    this.source,
+                    lang,
+                    channel.reserve?.forward,
+                  ),
+                ] as const,
             ),
           );
           work.fixed = Object.fromEntries(pairs.filter(([, value]) => value));
