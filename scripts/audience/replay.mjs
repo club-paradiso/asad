@@ -33,7 +33,7 @@ for (const [id, text] of source.entries()) {
   });
   assert.equal(hybrid, single || other);
   // Single-sentence selective gate only. No prior context or human input.
-  const review = !!(warnings(text).length || discrepancies(text, hybrid, "ko-KR", "en-US").length);
+  const review = !!(!single || warnings(text).length || discrepancies(text, hybrid, "ko-KR", "en-US").length);
   cases.push({
     ...(expected === 5000 ? { review, unattended: review ? "" : hybrid } : {}),
     id,

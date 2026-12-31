@@ -65,3 +65,28 @@ it("bounds a hanging reverse engine and skips routine speech", async () => {
   abort.abort();
   expect((await x).reasons).toContain("역번역 확인 실패");
 });
+it("does not request a third translation or mistake a fallback for a second opinion", async () => {
+  const c = mk("", "여기예요");
+  c.reserve = mk("Here.", "");
+  const push = vi.fn(async () => {});
+  let status: Publication = { lines: [], pending: 0, issue: "" };
+  const p = new Publisher(
+    { host: "", room: "" },
+    new Map([["en-US", c]]),
+    0,
+    (v) => {
+      status = v;
+    },
+    "ko-KR",
+    push,
+    false,
+    true,
+  );
+  p.add("여기예요");
+  await vi.waitFor(() => expect(status.draft).toBeDefined());
+  expect(c.reserve.forward).toHaveBeenCalledOnce();
+  expect(status.comparisons?.[0].reasons.join()).toMatch("보조 엔진 사용");
+  expect(status.comparisons?.[0].alternative).toBeUndefined();
+  expect(push).not.toHaveBeenCalled();
+  p.close();
+});

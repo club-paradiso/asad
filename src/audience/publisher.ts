@@ -224,6 +224,7 @@ export class Publisher {
           work.human = assigned.size > 0;
           this.comparisons = [];
           const checked = new AbortController();
+          const fallback = new Set<string>();
           this.checking = checked;
           const pairs = await Promise.all(
             Array.from(
@@ -240,7 +241,12 @@ export class Publisher {
                           work.original,
                           this.source,
                           lang,
-                          channel.reserve?.forward,
+                          channel.reserve
+                            ? (value, signal) => {
+                                fallback.add(lang);
+                                return channel.reserve!.forward(value, signal);
+                              }
+                            : undefined,
                         )),
                 ] as const,
             ),
@@ -260,6 +266,7 @@ export class Publisher {
                       this.source,
                       lang,
                       checked.signal,
+                      fallback.has(lang),
                     ),
                   ),
               )
