@@ -6,10 +6,17 @@ import { createReadStream } from "node:fs";
 import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
+import { track, stream } from "./audience/stream.mjs";
 import { chromiumLaunchOptions } from "./browser.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:3000";
 const speech = process.env.ASAD_SPEECH_TEST === "1";
+const cpu = speech && process.env.ASAD_NATIVE_TEST === "1";
+const longTest = speech && process.env.ASAD_STREAM_AUDIO;
+if (longTest) {
+  assert.ok(["127.0.0.1", "localhost"].includes(new URL(base).hostname));
+  assert.ok(process.env.ASAD_MODEL_ROOT);
+}
 const folder = speech ? await mkdtemp(resolve(tmpdir(), "asad-speech-")) : null;
 if (folder) {
   // Lead and trailing silence protect the fixture when browser microphone
@@ -17,12 +24,9 @@ if (folder) {
   const src = await readFile("public/offline-v2/ko-check.wav");
   assert.equal(src.toString("ascii", 36, 40), "data");
   assert.equal(src.readUInt32LE(28), 32000);
-  const padded = Buffer.concat([
-    src.subarray(0, 44),
-    Buffer.alloc(32000),
-    src.subarray(44),
-    Buffer.alloc(64000),
-  ]);
+  const padded = longTest
+    ? await track(longTest, src)
+    : Buffer.concat([src.subarray(0, 44), Buffer.alloc(32000), src.subarray(44), Buffer.alloc(64000)]);
   padded.writeUInt32LE(padded.length - 8, 4);
   padded.writeUInt32LE(padded.length - 44, 40);
   await writeFile(resolve(folder, "one.wav"), padded);
@@ -86,8 +90,13 @@ try {
           super(...args);
           if (args[1] === "tong-yuck-capture")
             this.port.addEventListener("message", ({ data }) => {
-              if (data instanceof Float32Array && data.some((n) => Math.abs(n) > 0.012))
+              if (data instanceof Float32Array && data.some((n) => Math.abs(n) > 0.012)) {
                 window.lastVoiceAt = Date.now();
+                if (window.monitor) {
+                  const { start, slot, last } = window.monitor;
+                  last[Math.floor((window.lastVoiceAt - start) / slot)] = window.lastVoiceAt;
+                }
+              }
             });
         }
       };
@@ -97,7 +106,7 @@ try {
   page.on("console", (msg) => {
     if (msg.type() === "error") console.error(msg.text().slice(0, 160));
   });
-  await page.goto(base + "/audience/host");
+  await page.goto(base + "/audience/host" + (cpu ? "?cpu=1" : ""));
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload();
   const alert = page.locator("main [role=alert]");
@@ -110,9 +119,11 @@ try {
   };
   if (speech) {
     if (!process.env.ASAD_MODEL_ROOT) throw Error("Mirror required");
-    await page.getByRole("button", { name: /한국어 기기 음성 인식 준비/ }).click();
     await page
-      .getByRole("button", { name: /기기 음성 인식 사용 중/ })
+      .getByRole("button", { name: cpu ? /이 컴퓨터의 Whisper Base 연결/ : /한국어 기기 음성 인식 준비/ })
+      .click();
+    await page
+      .getByRole("button", { name: cpu ? /Whisper Base 사용 중/ : /기기 음성 인식 사용 중/ })
       .or(alert)
       .waitFor({ timeout: 150000 });
     if (await alert.isVisible()) throw Error(await alert.innerText());
@@ -139,7 +150,10 @@ try {
   }
   await guest.goto(link);
   await guest.getByLabel("Language").selectOption("en-US");
-  if (speech) {
+  if (longTest) {
+    await stream({ browser, page, guest, link, blockExternal });
+    assert.deepEqual(blocked, []);
+  } else if (speech) {
     const started = Date.now();
     await page.getByRole("button", { name: "마이크 켜기" }).click();
     const draft = page.locator("section[aria-label='검토 대기'] textarea");
