@@ -12,7 +12,9 @@ export async function track(folder, header) {
   assert.equal(digest(meta), "90155b11ef9c2acce19ef779610cb65c56edc4090831bf52977d81055a851651");
   const rows = JSON.parse(meta);
   assert.equal(rows.length, 24);
-  const result = Buffer.alloc(44 + slot * 32 * rows.length);
+  // Allow the device to keep playing silence while Playwright completes its
+  // final wait and turns the microphone off. End-of-file is not a 25th clip.
+  const result = Buffer.alloc(44 + (slot * rows.length + 12000) * 32);
   header.copy(result, 0, 0, 44);
   for (const [i, row] of rows.entries()) {
     const b = await readFile(resolve(folder, row.path));
@@ -131,6 +133,8 @@ export async function stream({ browser, page, guest, link, blockExternal }) {
     // A clip may be split at pauses. Count every delivery, but only the
     // last draft after each clip's final voiced buffer can measure tail latency.
     const last = await page.evaluate(() => window.monitor.last);
+    const windowKeys = Object.keys(last).map(Number);
+    const captured = windowKeys.filter((n) => n >= 0 && n < 24);
     const final = [...new Map(drafts.map((d) => [d.slot, d])).values()];
     const measurable = final.filter((d) => d.slot >= 0 && d.slot < 24 && d.at >= last[d.slot]);
     const delivered = events.filter((e) => measurable.includes(e.row));
@@ -149,7 +153,9 @@ export async function stream({ browser, page, guest, link, blockExternal }) {
       chromium: 45,
       webkitMobile: 5,
       drafts: drafts.length,
-      withVoice: Object.keys(last).length,
+      withVoice: captured.length,
+      outsideWindow: windowKeys.filter((n) => n < 0 || n >= 24),
+      lastBufferOffsetsMs: captured.map((n) => last[n] - start - slot * n),
       withoutPostVoiceDraft: 24 - measurable.length,
       lastDraftHeld: measurable.filter((d) => d.held).length,
       measuredFinalCaptions: delivered.length,
@@ -164,7 +170,12 @@ export async function stream({ browser, page, guest, link, blockExternal }) {
     };
     console.log(JSON.stringify(stats));
     assert.deepEqual(errors, []);
-    assert.equal(stats.withVoice, 24);
+    // Require every intended clip window, not merely 24 distinct keys.
+    assert.deepEqual(
+      captured,
+      Array.from({ length: 24 }, (_, i) => i),
+    );
+    assert.ok(drafts.every((d) => d.slot >= 0 && d.slot < 24));
     assert.ok(stats.readerMs.n > 0);
     assert.ok(stats.readerMs.n === 50 * stats.measuredFinalCaptions);
     assert.equal(stats.approvalToScreenMs.n, 50 * stats.approved);
