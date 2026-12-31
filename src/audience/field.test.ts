@@ -74,3 +74,12 @@ it("deduplicates anonymous check-ins, resets them and keeps invitations out of p
   await expect(operate(reply)).rejects.toMatchObject({ status: 409 });
   expect(await operate({ ...keys, action: "inbox" })).toMatchObject({ counts: { old: 0, new: 0 } });
 });
+import { Booth, remember, memoryKey } from "./memory";
+it("reuses only an approved whole sentence and scopes it by organization and languages", () => {
+  const b = new Booth();
+  b.entries = remember([], { original: "제주", translations: { "en-US": "Jeju" } });
+  expect(b.exact("제주", "en-US")).toBe("Jeju");
+  expect(b.exact("제주가 아닙니다", "en-US")).toBeUndefined();
+  expect(b.hints("제주가 아닙니다")).toHaveLength(1);
+  expect(memoryKey("A", "ko", ["en"])).not.toEqual(memoryKey("B", "ko", ["en"]));
+});

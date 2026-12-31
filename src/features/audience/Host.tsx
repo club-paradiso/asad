@@ -5,6 +5,8 @@ import { Script } from "./Script";
 import type { ScriptRow } from "@/audience/script";
 import { Invite } from "./Check";
 import type { Counts } from "@/audience/check";
+import { Booth } from "@/audience/memory";
+import { Studio } from "./Studio";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -121,6 +123,7 @@ function Host({
   onReview?: (waiting: boolean) => void;
 }) {
   const integrated = !!onQuestions;
+  const [booth] = useState(() => new Booth());
   const [channels] = useState(() => new Map<string, Channel>());
   const [targets, setTargets] = useState<string[]>([]);
   const [choice, setChoice] = useState(source === "en-US" ? "ko-KR" : "en-US");
@@ -281,6 +284,7 @@ function Host({
       if (usePack) setReview(true);
       channels.set(target, pair);
       saveScript([]);
+      booth.activate();
       setTargets([...channels.keys()]);
       setChoice(languages.find((l) => l.id !== source && !channels.has(l.id))?.id ?? "");
     } catch {
@@ -327,6 +331,7 @@ function Host({
         review,
         selective,
         script,
+        booth,
       );
       setKeys(result);
       onAir(true);
@@ -359,6 +364,7 @@ function Host({
       if (primary) primary.reserve = local;
       else channels.set(target, local);
       saveScript([]);
+      booth.activate();
       setTargets([...channels.keys()]);
       setChoice(languages.find((l) => l.id !== source && !channels.has(l.id))?.id ?? "");
     } catch {
@@ -411,6 +417,8 @@ function Host({
               onClick={() => {
                 channels.get(lang)?.dispose();
                 channels.delete(lang);
+                booth.activate();
+                booth.human.delete(lang);
                 saveScript([]);
                 setTargets([...channels.keys()]);
                 setChoice(lang);
@@ -445,6 +453,24 @@ function Host({
               데스크톱 Chrome에서 언어를 하나씩 추가하세요. 양방향 번역이 준비된 언어를 최대 8개까지 공유할 수
               있어요.
             </p>
+            <button
+              disabled={!!busy || !choice}
+              onClick={() => {
+                channels.set(choice, {
+                  manual: true,
+                  forward: async () => "",
+                  reverse: async () => "",
+                  dispose() {},
+                });
+                booth.human.add(choice);
+                booth.activate();
+                saveScript([]);
+                setTargets([...channels.keys()]);
+                setChoice(languages.find((l) => l.id !== source && !channels.has(l.id))?.id ?? "");
+              }}
+            >
+              통역사 직접 입력으로 추가
+            </button>
             {koreanPair(source) && !channels.has(koreanPair(source)) && (
               <button disabled={!!busy} onClick={() => void prepare(koreanPair(source), true)}>
                 한영·영한 로컬 번역팩 사용 (약 440 MB)
@@ -475,6 +501,15 @@ function Host({
         </details>
         {busy && busy !== "QR 발급 중…" && (
           <button onClick={() => preparing.current?.abort()}>준비 취소</button>
+        )}
+        {!!targets.length && (
+          <Studio
+            key={"studio" + targets.join()}
+            booth={booth}
+            channels={channels}
+            source={source}
+            targets={targets}
+          />
         )}
         <Script
           key={targets.join(",")}
@@ -620,6 +655,12 @@ function Host({
       </form>
       {notice && <p role="alert">{notice}</p>}
       {publication.issue && <p role="alert">{publication.issue}</p>}
+      {publication.draft &&
+        booth.hints(publication.draft.original).map((hint) => (
+          <p key={hint.original}>
+            {hint.original} → {targets.map((lang) => hint.translations[lang]).join(" · ")}
+          </p>
+        ))}
       {publication.draft && (
         <Review
           key={publication.draft.ticket}
@@ -629,6 +670,15 @@ function Host({
           revise={(line, text) => {
             if (publication.draft === line) publisher.current?.correct(line.seq, text);
           }}
+        />
+      )}
+      {!!targets.length && (
+        <Studio
+          booth={booth}
+          channels={channels}
+          source={source}
+          targets={targets}
+          recent={publication.lines}
         />
       )}
       <BoardEditor stats={stats} keys={keys} line={publication.lines[0]} />

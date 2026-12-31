@@ -16,11 +16,56 @@ import s from "./audience.module.css";
 
 export function Board({ notice, language }: { notice: Notice; language: string }) {
   const l = labels(language);
+  const d = notice.details;
+  const [h, m] = d.time.split(":").map(Number);
+  const angle = ({ east: 90, west: 270, north: 0, south: 180 } as Record<string, number>)[d.spot];
   return (
     <aside className={s.board} role="status">
       <small>
         {notice.revision > 1 ? l[9] : l[8]} · {notice.revision}
       </small>
+      <div aria-hidden="true" className={s.diagrams}>
+        {d.date && <span>▦ {d.date}</span>}
+        {d.time && (
+          <span>
+            <svg viewBox="0 0 42 42" width="42">
+              <circle cx="21" cy="21" r="19" fill="white" stroke="currentColor" strokeWidth="2" />
+              {[0, 90, 180, 270].map((n) => (
+                <path
+                  key={n}
+                  d="M21 4v3"
+                  transform={"rotate(" + n + " 21 21)"}
+                  stroke="currentColor"
+                  strokeWidth="2"
+                />
+              ))}
+              <path
+                d="M21 21V10"
+                strokeWidth="3"
+                stroke="currentColor"
+                transform={"rotate(" + (h * 30 + m / 2) + " 21 21)"}
+              />
+              <path
+                d="M21 21V6"
+                strokeWidth="2"
+                stroke="currentColor"
+                transform={"rotate(" + m * 6 + " 21 21)"}
+              />
+            </svg>
+            {d.time}
+          </span>
+        )}
+        {d.spot && (
+          <span>
+            {angle !== undefined && <b style={{ transform: "rotate(" + angle + "deg)" }}>↑</b>}
+            {spotName(d.spot, language)}
+          </span>
+        )}
+        {d.floor && <span>↕ {d.floor}F</span>}
+        {d.desk && <span>№ {d.desk}</span>}
+        {d.won && <span>₩ {Number(d.won).toLocaleString("en-US")}</span>}
+        {d.noPhoto && <span>📷 ⃠ {l[10]}</span>}
+      </div>
       <strong dir="auto">{describe(notice.details, language)}</strong>
       {notice.previous && (
         <p>

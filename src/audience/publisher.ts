@@ -1,3 +1,4 @@
+import { Booth } from "./memory";
 import { follow, prepared, type Position, type ScriptRow } from "./script";
 import { AudienceError, HISTORY, send, type Caption, type Keys } from "./protocol";
 import { hasConversationMismatch } from "@/counter/integrity";
@@ -6,12 +7,19 @@ import { knownPhrase } from "@/counter/phrase-match";
 import type { TranscriptSegment } from "@/types";
 
 export type Translate = (text: string, signal: AbortSignal) => Promise<string>;
-export type Channel = { forward: Translate; reverse: Translate; reserve?: Channel; dispose(): void };
+export type Channel = {
+  manual?: boolean;
+  forward: Translate;
+  reverse: Translate;
+  reserve?: Channel;
+  dispose(): void;
+};
 type Work = {
   seq: number;
   original: string;
   revision: number;
   approved?: boolean;
+  human?: boolean;
   fixed?: Record<string, string>;
 };
 export type Publication = {
@@ -91,6 +99,7 @@ export class Publisher {
     private review = false,
     private selective = false,
     private rows: ScriptRow[] = [],
+    private booth = new Booth(),
   ) {
     this.count = baseline;
   }
@@ -197,6 +206,8 @@ export class Publisher {
           if (this.rows.length && work.revision === 1) this.position = spot;
           // A single job per language, independent of audience size. Retain
           // the result across transport retries. A failed language stays blank.
+          const assigned = new Set(this.booth.human);
+          work.human = assigned.size > 0;
           const pairs = await Promise.all(
             Array.from(
               this.channels,
@@ -204,13 +215,16 @@ export class Publisher {
                 [
                   lang,
                   prepared(this.rows, spot, lang) ||
-                    (await translate(
-                      channel.forward,
-                      work.original,
-                      this.source,
-                      lang,
-                      channel.reserve?.forward,
-                    )),
+                    this.booth.exact(work.original, lang) ||
+                    (assigned.has(lang)
+                      ? ""
+                      : await translate(
+                          channel.forward,
+                          work.original,
+                          this.source,
+                          lang,
+                          channel.reserve?.forward,
+                        )),
                 ] as const,
             ),
           );
@@ -220,7 +234,9 @@ export class Publisher {
         const { seq, revision, original } = work;
         const line = { seq, revision, original, translations: work.fixed };
         if (
-          (this.review ||
+          (work.human ||
+            this.review ||
+            this.booth.hints(original).length > 0 ||
             (this.selective &&
               (needsCheck(original) || Object.keys(work.fixed).length < this.channels.size))) &&
           !work.approved

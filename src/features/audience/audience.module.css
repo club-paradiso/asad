@@ -254,3 +254,6 @@
 .fields input[type=checkbox]{display:inline}
 .item summary{color:var(--blue);line-height:1.55}
 .link{color:var(--blue);font-weight:700;text-decoration:underline}
+.diagrams{display:flex;flex-wrap:wrap;gap:6px;margin-block:10px}
+.diagrams span{background:white;display:flex;gap:6px;align-items:center;padding:6px 9px;border-radius:5px;font-size:1.05rem;font-weight:800;font-variant-numeric:tabular-nums}
+.diagrams b{font-size:1.5rem}
