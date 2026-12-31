@@ -27,7 +27,7 @@ import { openSession } from "@/lib/session-client";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { MicrophoneCapture } from "@/providers/stt/audio";
 import type { SpeechProvider } from "@/providers/stt/types";
-import { LocalSpeechProvider } from "@/providers/offline/speech";
+import { LocalSpeechProvider, speechProfile } from "@/providers/offline/speech";
 import { localRuntime } from "@/providers/offline/runtime";
 import { WebSpeechProvider } from "@/providers/stt/webspeech";
 import type { TranscriptSegment } from "@/types";
@@ -147,6 +147,9 @@ function Host({
   const [copied, setCopied] = useState(false);
   const [showQR, setShowQR] = useState(true);
   const [lost, setLost] = useState(false);
+  const [pressure, setPressure] = useState({ pending: 0, lost: 0 });
+  const [profile, setProfile] = useState("");
+  const [ambient, setAmbient] = useState(false);
   const [mic, setMic] = useState(false);
   const [partial, setPartial] = useState("");
   const speech = useRef<SpeechProvider | null>(null);
@@ -261,6 +264,7 @@ function Host({
     capture.current = null;
     void provider?.disconnect();
     setMic(false);
+    setPressure({ pending: 0, lost: 0 });
     setPartial("");
   }
 
@@ -431,8 +435,22 @@ function Host({
       stopMic();
       return;
     }
+    const selected = speechProfile(
+      navigator.hardwareConcurrency,
+      (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+    );
+    setProfile(selected === "economy" ? "절전 · 확정 우선" : "자동 · 긴 발화 미리보기");
     const provider: SpeechProvider = local
-      ? new LocalSpeechProvider({ model: "speech", language: source })
+      ? new LocalSpeechProvider({
+          model: "speech",
+          language: source,
+          audience: {
+            profile: selected,
+            onPressure(pending, lost) {
+              if (speech.current === provider) setPressure({ pending, lost });
+            },
+          },
+        })
       : new WebSpeechProvider({ language: source, finalOnly: true });
     speech.current = provider;
     setNotice("");
@@ -467,6 +485,8 @@ function Host({
         }
         if (!provider.needsAudio) return;
         const device = new MicrophoneCapture({
+          noiseSuppression: ambient,
+          echoCancellation: ambient,
           onFrame: (frame) => provider.sendAudio(frame),
           onError: failed,
           onEnded: failed,
@@ -724,6 +744,25 @@ function Host({
               마이크를 켜면 브라우저가 음성을 인식해요. 음성이 브라우저 제공사로 전송될 수 있어요. 확정된
               문장만 공유해요.
             </p>
+          )}
+          {local && (
+            <label>
+              <input
+                type="checkbox"
+                checked={ambient}
+                disabled={mic}
+                onChange={(e) => setAmbient(e.target.checked)}
+              />{" "}
+              주변 소음·스피커 울림 억제 요청 (믹서 입력은 끄기)
+            </label>
+          )}
+          {local && mic && (
+            <p role="status">
+              {profile} · 음성 대기 {pressure.pending}개
+            </p>
+          )}
+          {pressure.lost > 0 && (
+            <p role="alert">인식 누락 {pressure.lost}구간 · 원문을 확인해 직접 보내세요.</p>
           )}
           <button className={s.primary} onClick={listen}>
             {mic ? "마이크 끄기" : "마이크 켜기"}

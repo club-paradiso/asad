@@ -46,7 +46,12 @@ describe("chunked local speech", () => {
     for (let i = 0; i < 25; i++) provider.sendAudio(frame(3200));
     for (let i = 0; i < 28; i++) provider.sendAudio(frame(0));
     await vi.waitFor(() => expect(stable).toHaveBeenCalledOnce());
-    expect(localRuntime.run).toHaveBeenCalledWith("speechTurbo", expect.any(Float32Array), expect.any(AbortSignal), { language: "ru" });
+    expect(localRuntime.run).toHaveBeenCalledWith(
+      "speechTurbo",
+      expect.any(Float32Array),
+      expect.any(AbortSignal),
+      { language: "ru" },
+    );
     await provider.disconnect();
   });
 
@@ -63,5 +68,58 @@ describe("chunked local speech", () => {
   it("refuses a language outside Turbo's eight instead of guessing", async () => {
     const provider = new LocalSpeechProvider({ model: "speechTurbo", language: "th-TH" });
     await expect(provider.connect()).rejects.toThrow(/지원하지 않아요/);
+  });
+});
+
+describe("audience local capture", () => {
+  const push = (p: LocalSpeechProvider, value: number, n: number) => {
+    const f = frame(value);
+    for (let i = 0; i < n; i++) p.sendAudio(f);
+  };
+  const say = (p: LocalSpeechProvider) => {
+    push(p, 300, 25);
+    push(p, 0, 25);
+  };
+  it("previews only on demand and never promotes an interim result", async () => {
+    const provider = new LocalSpeechProvider({ audience: { profile: "preview", onPressure: vi.fn() } });
+    const partial = vi.fn(),
+      stable = vi.fn();
+    provider.onPartial(partial);
+    provider.onStable(stable);
+    await provider.connect();
+    push(provider, 3200, 104);
+    await vi.waitFor(() => expect(partial).toHaveBeenCalledOnce());
+    expect(stable).not.toHaveBeenCalled();
+    push(provider, 0, 25);
+    await vi.waitFor(() => expect(stable).toHaveBeenCalledOnce());
+    await provider.disconnect();
+  });
+  it("retains quiet speech in order under pressure, reports bounded loss and recovers", async () => {
+    const onPressure = vi.fn(),
+      stable = vi.fn();
+    const p = new LocalSpeechProvider({ audience: { profile: "economy", onPressure } });
+    await p.connect();
+    p.onStable(stable);
+    vi.mocked(localRuntime.run).mockRejectedValueOnce(new Error("transient"));
+    for (let i = 0; i < 16; i++) say(p);
+    expect(onPressure).toHaveBeenLastCalledWith(12, 3);
+    await vi.waitFor(() => expect(stable).toHaveBeenCalledTimes(13));
+    expect(onPressure).toHaveBeenLastCalledWith(0, 3);
+    say(p);
+    await vi.waitFor(() => expect(stable).toHaveBeenCalledTimes(14));
+    await p.disconnect();
+  });
+  it("clears queued audio and late results on disconnect", async () => {
+    const p = new LocalSpeechProvider({ audience: { profile: "economy", onPressure: vi.fn() } });
+    const stable = vi.fn();
+    p.onStable(stable);
+    await p.connect();
+    say(p);
+    say(p);
+    await p.disconnect();
+    await p.connect();
+    await Promise.resolve();
+    expect(stable).not.toHaveBeenCalled();
+    await p.disconnect();
   });
 });
