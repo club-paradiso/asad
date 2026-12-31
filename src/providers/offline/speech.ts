@@ -21,6 +21,8 @@ export interface LocalSpeechOptions {
   audience?: {
     profile: ReturnType<typeof speechProfile>;
     echoGuard?: boolean;
+    /** Optional explicitly selected Korean decoder on this computer. */
+    recognize?: (samples: Float32Array, signal: AbortSignal) => Promise<string>;
     onPressure: (pending: number, lost: number) => void;
   };
   /** `speech` is Korean Whisper tiny (WASM); `speechTurbo` is multilingual large-v3-turbo (WebGPU). */
@@ -56,6 +58,8 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
   constructor(options: LocalSpeechOptions = {}) {
     super();
     this.audience = options.audience;
+    if (this.audience?.recognize && options.language && options.language.split("-")[0] !== "ko")
+      throw new DOMException("Korean speech only", "NotSupportedError");
     // Avoid cutting a clause mid-word purely because it outlasted seven
     // seconds. A natural pause still closes the chunk promptly.
     if (this.audience) this.buffer = new Float32Array(14 * RATE);
@@ -70,6 +74,13 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
     }
     if (this.qualityBlocked) {
       throw new DOMException(TURBO_QUALITY_MESSAGE, "NotSupportedError");
+    }
+    if (this.audience?.recognize) {
+      if (this.model !== "speech" || this.language !== "ko")
+        throw new DOMException("Korean speech only", "NotSupportedError");
+      this.lifetime = new AbortController();
+      this.emitStatus("listening");
+      return;
     }
     if (localRuntime.snapshot()[this.model].status !== "ready") {
       await localRuntime.prepare([this.model], false);
@@ -133,6 +144,7 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
     if (this.silence >= (this.audience ? RATE * 0.5 : PAUSE)) this.seal();
     if (
       this.audience?.profile === "preview" &&
+      !this.audience.recognize &&
       !this.economical &&
       !this.previewed &&
       !this.running &&
@@ -188,10 +200,15 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
         for (let i = 0; i < samples.length; i++) samples[i] *= gain;
       }
     }
-    const run = () => localRuntime.run(this.model, samples, lifetime.signal, options);
+    const recognize = this.audience?.recognize;
+    const run = async () =>
+      recognize
+        ? { text: await recognize(samples, lifetime.signal), reply: undefined }
+        : localRuntime.run(this.model, samples, lifetime.signal, options);
     this.running = run()
       .catch((error) => {
         if (
+          recognize ||
           !this.audience ||
           preview ||
           lifetime.signal.aborted ||
@@ -202,7 +219,7 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
       })
       .then(({ text, reply }) => {
         if (lifetime.signal.aborted) return;
-        localRuntime.record(this.model, reply);
+        if (reply !== undefined) localRuntime.record(this.model, reply);
         if (performance.now() - start > 950) this.economical = true;
         if (
           this.audience &&
@@ -218,6 +235,11 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
       .catch((error) => {
         if (lifetime.signal.aborted) return;
         this.economical = true;
+        if (recognize) {
+          this.audience?.onPressure(this.queued.length, ++this.lost);
+          this.emitError(error);
+          return;
+        }
         if (this.audience && localRuntime.snapshot()[this.model].status === "ready") {
           if (!preview) this.audience.onPressure(this.queued.length, ++this.lost);
           return;

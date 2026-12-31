@@ -10,7 +10,7 @@ import type { ResponseStats } from "@/audience/check";
 import { Booth } from "@/audience/memory";
 import { Studio } from "./Studio";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   languages,
   MAX_TARGETS,
@@ -27,6 +27,7 @@ import { languageEndonym } from "@/lib/languages";
 import { openSession } from "@/lib/session-client";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { MicrophoneCapture } from "@/providers/stt/audio";
+import { enabledHere, recognizeHere } from "@/audience/local-speech";
 import type { SpeechProvider } from "@/providers/stt/types";
 import { LocalSpeechProvider, speechProfile } from "@/providers/offline/speech";
 import { localRuntime } from "@/providers/offline/runtime";
@@ -34,6 +35,7 @@ import { WebSpeechProvider } from "@/providers/stt/webspeech";
 import type { TranscriptSegment } from "@/types";
 import s from "./audience.module.css";
 
+const noEvents = () => () => {};
 const initial: Publication = { lines: [], pending: 0, issue: "" };
 const empty: TranscriptSegment[] = [];
 type Incoming = Question & { result?: string };
@@ -158,7 +160,9 @@ function Host({
   const speech = useRef<SpeechProvider | null>(null);
   const capture = useRef<MicrophoneCapture | null>(null);
   const unpin = useRef<(() => void) | null>(null);
+  const [cpu, setCpu] = useState(false);
   const [local, setLocal] = useState(false);
+  const available = useSyncExternalStore(noEvents, enabledHere, () => false);
   const [viewerOrigin, setOrigin] = useState("");
   const publisher = useRef<Publisher | null>(null);
   const preparing = useRef<AbortController | null>(null);
@@ -405,6 +409,29 @@ function Host({
     }
   }
 
+  async function cpuSpeech() {
+    if (busy || keys || !enabledHere() || (local && !cpu)) return;
+    if(cpu) {
+      setCpu(false);
+      setLocal(false);
+      return;
+    }
+    const controller = new AbortController();
+    preparing.current = controller;
+    setBusy("이 컴퓨터의 음성 인식 서버 확인 중…");
+    setNotice("");
+    try {
+      await recognizeHere(new Float32Array(), controller.signal);
+      controller.signal.throwIfAborted();
+      setCpu(true);
+      setLocal(true);
+    } catch {
+      if(!controller.signal.aborted) setNotice("이 컴퓨터의 Whisper Base를 확인할 수 없어요. 로컬 서버와 접근 설정을 확인하세요.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   async function offlineSpeech() {
     if (busy || keys) return;
     if (local) {
@@ -443,14 +470,15 @@ function Host({
       navigator.hardwareConcurrency,
       (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
     );
-    setProfile(selected === "economy" ? "절전 · 확정 우선" : "자동 · 긴 발화 미리보기");
+    setProfile(cpu ? "이 컴퓨터의 Whisper Base" : selected === "economy" ? "절전 · 확정 우선" : "자동 · 긴 발화 미리보기");
     const provider: SpeechProvider = local
       ? new LocalSpeechProvider({
           model: "speech",
           language: source,
           audience: {
             profile: selected,
-            echoGuard:ambient,
+            echoGuard: ambient,
+            recognize: cpu ? recognizeHere : undefined,
             onPressure(pending, lost) {
               if (speech.current === provider) setPressure({ pending, lost });
             },
@@ -511,13 +539,19 @@ function Host({
       <section className={s.setup}>
         {!integrated && source === "ko-KR" && (
           <div className={s.item}>
-            <button type="button" disabled={!!busy} aria-pressed={local} onClick={() => void offlineSpeech()}>
-              {local ? "기기 음성 인식 사용 중 · 해제" : "한국어 기기 음성 인식 준비 (Whisper)"}
+            <button type="button" disabled={!!busy || cpu} aria-pressed={local && !cpu} onClick={() => void offlineSpeech()}>
+              {local && !cpu ? "기기 음성 인식 사용 중 · 해제" : "한국어 기기 음성 인식 준비 (Whisper)"}
             </button>
             <p>
               처음에는 인터넷으로 음성팩을 받습니다. 설치 후에는 마이크 소리를 이 기기에서만 처리해요. 청중과
               같은 네트워크의 로컬 서버를 사용하면 인터넷 없이 자막을 공유할 수 있어요.
             </p>
+            {available && <>
+              <p>Whisper Base를 켜면 마이크 소리를 이 컴퓨터에서 실행한 ASAD 음성 인식 서버로 보냅니다. 음성 파일은 저장하지 않아요. 마이크는 공유를 시작한 뒤 따로 켭니다.</p>
+              <button type="button" disabled={!!busy || (local && !cpu)} aria-pressed={cpu} onClick={()=>void cpuSpeech()}>
+                {cpu ? "Whisper Base 사용 중 · 해제" : "이 컴퓨터의 Whisper Base 연결"}
+              </button>
+            </>}
           </div>
         )}
         <div className={s.item}>
@@ -770,7 +804,7 @@ function Host({
             <p>로컬 네트워크 공유 중 · HTTP에서는 암호화되지 않아요. 개인정보를 입력하지 마세요.</p>
           )}
           {local ? (
-            <p>기기 내 Whisper · 마이크 소리는 이 기기에서만 처리해요.</p>
+            <p>{cpu ? "Whisper Base · 마이크 소리는 이 컴퓨터의 로컬 서버에서만 인식해요." : "기기 내 Whisper · 마이크 소리는 이 기기에서만 처리해요."}</p>
           ) : (
             <p>
               마이크를 켜면 브라우저가 음성을 인식해요. 음성이 브라우저 제공사로 전송될 수 있어요. 확정된

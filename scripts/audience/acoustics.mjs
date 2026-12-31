@@ -20,16 +20,20 @@ assert.equal(
     : "ef0d1aacf545b527dc4ad07379938182f184a993f6d630c1f4380d38a6aecf9b",
 );
 const rows = JSON.parse(meta);
+const native = process.argv.includes("--native");
 const { speech } = JSON.parse(await readFile("src/providers/offline/models.json", "utf8"));
 const weights = resolve(root, speech.repo, speech.revision);
-for (const f of speech.files) assert.equal(hash(await readFile(resolve(weights, f.path))), f.sha256);
+if (!native)
+  for (const f of speech.files) assert.equal(hash(await readFile(resolve(weights, f.path))), f.sha256);
 env.allowRemoteModels = false;
-const run = await pipeline("automatic-speech-recognition", weights, {
-  local_files_only: true,
-  device: "cpu",
-  dtype: "q8",
-  session_options: { intraOpNumThreads: 1, interOpNumThreads: 1 },
-});
+const run = native
+  ? null
+  : await pipeline("automatic-speech-recognition", weights, {
+      local_files_only: true,
+      device: "cpu",
+      dtype: "q8",
+      session_options: { intraOpNumThreads: 1, interOpNumThreads: 1 },
+    });
 const conditions = {
   clean: (x) => x,
   quiet: (x) => x.map((y) => y * 0.25),
@@ -61,6 +65,22 @@ try {
       const host = new LocalSpeechProvider({
         audience: {
           profile: "economy",
+          recognize: native
+            ? async (samples, signal) => {
+                const response = await fetch("http://127.0.0.1:18732/speech", {
+                  method: "POST",
+                  redirect: "error",
+                  signal,
+                  headers: {
+                    "Content-Type": "application/octet-stream",
+                    Authorization: "Bearer " + process.env.ASAD_FIELD_TOKEN,
+                  },
+                  body: samples,
+                });
+                assert.equal(response.status, 200);
+                return (await response.json()).text;
+              }
+            : undefined,
           echoGuard: process.argv.includes("--reduce-echo"),
           onPressure: (_, n) => {
             drops = n;
@@ -69,6 +89,10 @@ try {
       });
       await host.connect();
       const text = [];
+      let failed;
+      host.onError((error) => {
+        failed = error;
+      });
       host.onStable((t) => text.push(t));
       const start = performance.now();
       for (let j = 0; j < audio.length + 16000; j += 800) {
@@ -80,6 +104,7 @@ try {
       // The single-flight queue can start another run as one settles.
       while (host.running) await host.running;
       await host.disconnect();
+      if (failed) throw failed;
       lost += drops;
       times.push(Math.round(performance.now() - start));
       const s = score(row.reference, text.join(" "));
@@ -104,5 +129,5 @@ try {
   }
   console.log(JSON.stringify(results, null, 2));
 } finally {
-  await run.dispose();
+  await run?.dispose();
 }

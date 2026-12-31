@@ -153,3 +153,42 @@ it("keeps a weak onset, normalizes quiet capture and suppresses noise and degene
   expect(stable).toHaveBeenCalledOnce();
   await p.disconnect();
 });
+
+it("uses only the explicitly selected decoder and aborts it on disconnect", async () => {
+  const stable = vi.fn(),
+    onPressure = vi.fn();
+  const browser = vi.mocked(localRuntime.run);
+  browser.mockClear();
+  let cancel: AbortSignal | undefined;
+  const recognize = vi.fn(async (_: Float32Array, signal: AbortSignal) => {
+    cancel = signal;
+    return "공개 전 확인합니다.";
+  });
+  const p = new LocalSpeechProvider({ audience: { profile: "preview", onPressure, recognize } });
+  p.onStable(stable);
+  await p.connect();
+  for (let i = 0; i < 125; i++) p.sendAudio(frame(1200));
+  expect(recognize).not.toHaveBeenCalled();
+  for (let i = 0; i < 30; i++) p.sendAudio(frame(0));
+  await vi.waitFor(() => expect(stable).toHaveBeenCalledOnce());
+  expect(browser).not.toHaveBeenCalled();
+  await p.disconnect();
+  expect(cancel?.aborted).toBe(true);
+});
+it("stops on a failed CPU decoder without forwarding audio to any other engine", async () => {
+  const fail = vi.fn();
+  const browser = vi.mocked(localRuntime.run);
+  browser.mockClear();
+  const recognize = vi.fn(async () => {
+    throw new Error("offline");
+  });
+  const p = new LocalSpeechProvider({ audience: { profile: "economy", onPressure: vi.fn(), recognize } });
+  p.onError(fail);
+  await p.connect();
+  for (let i = 0; i < 32; i++) p.sendAudio(frame(1500));
+  for (let i = 0; i < 30; i++) p.sendAudio(frame(0));
+  await vi.waitFor(() => expect(fail).toHaveBeenCalledOnce());
+  expect(recognize).toHaveBeenCalledOnce();
+  expect(browser).not.toHaveBeenCalled();
+  await p.disconnect();
+});
