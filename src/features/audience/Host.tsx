@@ -3,6 +3,8 @@
 import { BoardEditor } from "./Board";
 import { Script } from "./Script";
 import type { ScriptRow } from "@/audience/script";
+import { Invite } from "./Check";
+import type { Counts } from "@/audience/check";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -131,6 +133,7 @@ function Host({
   const [script, saveScript] = useState<ScriptRow[]>([]);
   const [review, setReview] = useState(false);
   const [publication, setPublication] = useState(initial);
+  const [stats, setStats] = useState<{ counts: Counts; revision: number }>();
   const [questions, setQuestions] = useState<Incoming[]>([]);
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
@@ -184,9 +187,14 @@ function Host({
     const lanes = new Map<string, Promise<void>>();
     const poll = async () => {
       try {
-        const { questions } = await send<{ questions: Question[] }>({ action: "inbox", ...keys });
+        const { questions, counts, revision } = await send<{
+          questions: Question[];
+          counts: Counts;
+          revision: number;
+        }>({ action: "inbox", ...keys });
         if (done) return;
         setLost(false);
+        setStats({ counts, revision });
         setQuestions(questions.map((q) => ({ ...q, result: answers.get(q.id) })));
         onQuestions?.(questions.length);
         for (const id of answers.keys()) if (!questions.some((q) => q.id === id)) answers.delete(id);
@@ -246,6 +254,7 @@ function Host({
     setPublication(initial);
     onReview?.(false);
     setQuestions([]);
+    setStats(undefined);
     setLost(false);
     setCopied(false);
     setShowQR(true);
@@ -622,10 +631,11 @@ function Host({
           }}
         />
       )}
-      <BoardEditor keys={keys} line={publication.lines[0]} />
+      <BoardEditor stats={stats} keys={keys} line={publication.lines[0]} />
       <h2>청중 질문 · {questions.length}</h2>
       {questions.map((q) => (
         <article key={q.id} className={s.item}>
+          <Invite keys={keys} id={q.id} />
           <b dir="auto">{q.language === source ? q.text : (q.result ?? "번역 중…")}</b>
           {q.language !== source && (
             <p dir="auto">

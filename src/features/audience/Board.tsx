@@ -1,4 +1,5 @@
 "use client";
+import type { Counts } from "@/audience/check";
 import { useState } from "react";
 import {
   blank,
@@ -30,7 +31,16 @@ export function Board({ notice, language }: { notice: Notice; language: string }
   );
 }
 
-export function BoardEditor({ keys, line }: { keys: Keys; line?: Caption }) {
+export function BoardEditor({
+  keys,
+  line,
+  stats,
+}: {
+  keys: Keys;
+  line?: Caption;
+  stats?: { counts: Counts; revision: number };
+}) {
+  const [check, enable] = useState(true);
   const [last, setLast] = useState<Notice>();
   const [details, set] = useState<Details>(blank);
   const [pending, wait] = useState(false);
@@ -63,7 +73,7 @@ export function BoardEditor({ keys, line }: { keys: Keys; line?: Caption }) {
           wait(true);
           warn("");
           try {
-            const body = { action: "notice", ...keys, base: last?.revision ?? 0, details, seq };
+            const body = { action: "notice", ...keys, base: last?.revision ?? 0, details, seq, check };
             const { notice } = await send<{ notice: Notice }>(body);
             setLast(notice);
             select(undefined);
@@ -137,6 +147,18 @@ export function BoardEditor({ keys, line }: { keys: Keys; line?: Caption }) {
             촬영 금지
           </label>
         </fieldset>
+        {last && (
+          <label>
+            <input type="checkbox" checked={check} onChange={(e) => enable(e.target.checked)} /> 정정 후
+            청중에게 최신 안내 묻기
+          </label>
+        )}
+        {last?.check && stats?.revision === last.revision && (
+          <p role="status">
+            최신 안내 선택 {stats.counts.new} · 예전 안내 {stats.counts.old} · 모름 {stats.counts.unknown} ·
+            미응답 {stats.counts.seen} (확인 문항을 연 탭 기준)
+          </p>
+        )}
         {last && <p>현재 · {describe(last.details, "ko")}</p>}
         <p>승인 후 · {describe(details, "ko") || "입력 대기"}</p>
         {issue && <p role="alert">{issue}</p>}

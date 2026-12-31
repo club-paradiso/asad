@@ -11,6 +11,7 @@ export type Details = {
   noPhoto: boolean;
 };
 export type Notice = {
+  check?: boolean;
   revision: number;
   details: Details;
   previous?: Details;

@@ -253,3 +253,4 @@
 .fields input,.fields select{display:block;width:100%}
 .fields input[type=checkbox]{display:inline}
 .item summary{color:var(--blue);line-height:1.55}
+.link{color:var(--blue);font-weight:700;text-decoration:underline}

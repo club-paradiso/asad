@@ -44,3 +44,33 @@ it("follows jumps, merged lines, ad libs, return and repeat without fuzzy replac
   expect(follow(rows, "Go now", 1).next).toBe(3);
   expect(follow(rows, "Welcome", 3).row).toBe(0);
 });
+it("deduplicates anonymous check-ins, resets them and keeps invitations out of public results", async () => {
+  const keys = await create(),
+    { room } = keys;
+  const update = (base: number) =>
+    operate({
+      action: "notice",
+      ...keys,
+      base,
+      check: true,
+      details: { ...blank, spot: base ? "main" : "east", time: "13:30" },
+    });
+  await update(0);
+  await update(1);
+  const reply = { action: "reply", room, rev: 2, token: "a".repeat(32), value: "seen" };
+  await operate(reply);
+  await operate({ ...reply, value: "old" });
+  await operate(reply);
+  expect(await operate({ ...keys, action: "inbox" })).toMatchObject({ counts: { old: 1, seen: 0 } });
+  await operate({ ...reply, value: "new" });
+  const { id } = (await operate({ room, action: "ask", text: "help", language: "en-US" })) as { id: string };
+  await operate({ action: "invite", ...keys, id, code: "AHCD" });
+  const publicView = JSON.stringify(await operate({ room, action: "view" }));
+  for (const key of [id, "AHCD", "replies", reply.token]) expect(publicView).not.toContain(key);
+  expect(await operate({ room, action: "collect", id })).toEqual({ code: "AHCD" });
+  await operate({ action: "dismiss", ...keys, id });
+  await expect(operate({ room, action: "collect", id })).rejects.toMatchObject({ status: 410 });
+  await update(2);
+  await expect(operate(reply)).rejects.toMatchObject({ status: 409 });
+  expect(await operate({ ...keys, action: "inbox" })).toMatchObject({ counts: { old: 0, new: 0 } });
+});

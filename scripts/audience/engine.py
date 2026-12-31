@@ -12,7 +12,7 @@ class Engine:
             with (folder/key).open('rb') as f:
                 if hashlib.file_digest(f,'sha256').hexdigest()!=digest: raise ValueError(key)
         self.encoder=sp.SentencePieceProcessor(model_file=str(folder/'sentencepiece.bpe.model'))
-        self.model=ct.Translator(str(folder),device='cpu',compute_type='int8',intra_threads=3,inter_threads=1)
+        self.model=ct.Translator(str(folder),device='cpu',compute_type='int8',intra_threads=1,inter_threads=1)
         self.langs=set(json.loads((folder/'shared_vocabulary.json').read_text()))
     def run(self, sentences, source='ko', target='en'):
         src,dst=f'__{source}__',f'__{target}__'

@@ -1,5 +1,7 @@
 "use client";
 
+import { Check } from "./Check";
+import { captions } from "@/audience/check";
 import { Board } from "./Board";
 import { labels, describe } from "@/audience/notice";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -330,6 +332,7 @@ function Feed({ room }: { room: string }) {
           t[0]
         )}
       </section>
+      {bulletin?.check && <Check key={bulletin.revision} notice={bulletin} room={room} lang={language} />}
       <QuestionForm key={language} room={room} language={language} t={t} />
       {lines
         .slice(0, -1)
@@ -355,9 +358,41 @@ function Feed({ room }: { room: string }) {
 function QuestionForm({ room, language, t }: { room: string; language: string; t: string[] }) {
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
+  const [ticket, track] = useState("");
+  const [invite, open] = useState("");
+  useEffect(() => {
+    if (!ticket) return;
+    let done = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function read() {
+      try {
+        const { code } = await send<{ code: string | null }>({ action: "collect", room, id: ticket });
+        if (done) return;
+        open(code ?? "");
+      } catch (e) {
+        if (e instanceof AudienceError && e.status === 410) {
+          if (!done) open("");
+          return;
+        }
+      }
+      if (!done) timer = setTimeout(read, 3000);
+    }
+    void read();
+    return () => {
+      done = true;
+      clearTimeout(timer);
+    };
+  }, [room, ticket]);
   return (
     <details className={s.ask}>
-      <summary>{t[4]}</summary>
+      <summary>
+        {t[4]} {invite && "· 1:1"}
+      </summary>
+      {invite && (
+        <a className={s.link} href={"/c/" + invite} target="_blank" rel="noreferrer">
+          {captions(language)[3]}
+        </a>
+      )}
       <p>{t[13]}</p>
       <form
         onSubmit={async (e) => {
@@ -365,7 +400,9 @@ function QuestionForm({ room, language, t }: { room: string; language: string; t
           if (!text.trim() || status === "…") return;
           setStatus("…");
           try {
-            await send({ action: "ask", room, language, text });
+            const { id } = await send<{ id: string }>({ action: "ask", room, language, text });
+            track(id);
+            open("");
             setText("");
             setStatus(t[6]);
           } catch {

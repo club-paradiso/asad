@@ -1,4 +1,6 @@
 import "server-only";
+import { totals, type Reply } from "./check";
+import { normaliseCode } from "@/counter/codes";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { resolveCounterRedisConfig } from "@/counter/store";
@@ -49,7 +51,25 @@ const command = z.discriminatedUnion("action", [
     base: z.int().nonnegative(),
     details,
     seq: sequence.optional(),
+    check: z.boolean().optional(),
   }),
+  z.strictObject({
+    action: z.literal("reply"),
+    room: secret,
+    rev: sequence,
+    token: secret,
+    value: z.enum(["seen", "new", "old", "unknown"]),
+  }),
+  z.strictObject({
+    action: z.literal("invite"),
+    ...auth,
+    id: secret,
+    code: z
+      .string()
+      .length(4)
+      .refine((v) => normaliseCode(v) === v),
+  }),
+  z.strictObject({ action: z.literal("collect"), room: secret, id: secret }),
   z.strictObject({ action: z.literal("ask"), room: secret, language, text: text.max(300) }),
   z.strictObject({ action: z.literal("inbox"), ...auth }),
   z.strictObject({ action: z.literal("dismiss"), ...auth, id: secret }),
@@ -72,6 +92,8 @@ type Room = {
   languages: string[];
   version: number;
   notice?: Notice;
+  replies?: Record<string, Reply>;
+  invites?: Record<string, string>;
   until: number;
   active: number;
   lines: Caption[];
@@ -216,12 +238,27 @@ export async function operate(input: unknown) {
       if (await store.write(key, entry)) return { ok: true };
       continue;
     }
+    if (cmd.action === "collect") {
+      if (!current.inbox.some((q) => q.id === cmd.id)) throw new AudienceError(410);
+      return { code: current.invites?.[cmd.id] ?? null };
+    }
     const next = { ...current };
-    if (cmd.action === "ask") {
+    if (cmd.action === "reply") {
+      if (!current.notice?.check || current.notice.revision !== cmd.rev) throw new AudienceError(409);
+      const old = current.replies ?? {};
+      if (old[cmd.token] && (cmd.value === "seen" || old[cmd.token] === cmd.value)) return { ok: true };
+      if (!old[cmd.token] && Object.keys(old).length >= 500) throw new AudienceError(429);
+      next.replies = { ...old, [cmd.token]: cmd.value };
+    } else if (cmd.action === "ask") {
       if (current.inbox.length >= 32) throw new AudienceError(429);
       next.inbox = [...current.inbox, { id: token(), language: cmd.language, text: cmd.text }];
     } else {
-      if (cmd.action === "inbox" && now - current.active < 15000) return { questions: current.inbox };
+      if (cmd.action === "inbox" && now - current.active < 15000)
+        return {
+          questions: current.inbox,
+          counts: totals(current.replies),
+          revision: current.notice?.revision,
+        };
       next.active = now;
       if (cmd.action === "notice") {
         const old = current.notice;
@@ -230,7 +267,9 @@ export async function operate(input: unknown) {
         if (!Object.values(cmd.details).some(Boolean)) throw new AudienceError(400);
         const replaced = [...(old?.replaced ?? [])];
         if (old?.seq && old.seq !== cmd.seq) replaced.push(old.seq);
+        next.replies = {};
         next.notice = {
+          check: !!(cmd.check && old),
           revision: cmd.base + 1,
           details: cmd.details,
           previous: old?.details,
@@ -239,7 +278,15 @@ export async function operate(input: unknown) {
         };
         next.version++;
       }
-      if (cmd.action === "dismiss") next.inbox = current.inbox.filter((q) => q.id !== cmd.id);
+      if (cmd.action === "invite") {
+        if (!current.inbox.some((q) => q.id === cmd.id)) throw new AudienceError(410);
+        next.invites = { ...current.invites, [cmd.id]: cmd.code };
+      }
+      if (cmd.action === "dismiss") {
+        next.inbox = current.inbox.filter((q) => q.id !== cmd.id);
+        next.invites = { ...current.invites };
+        delete next.invites[cmd.id];
+      }
       if (cmd.action === "publish") {
         const line = cmd.line;
         if (
@@ -259,8 +306,9 @@ export async function operate(input: unknown) {
       }
     }
     if (await store.write(key, entry, next)) {
+      if (cmd.action === "ask") return { id: next.inbox.at(-1)!.id };
       return cmd.action === "inbox"
-        ? { questions: next.inbox }
+        ? { questions: next.inbox, counts: totals(next.replies), revision: next.notice?.revision }
         : cmd.action === "notice"
           ? { notice: next.notice }
           : { ok: true };
