@@ -1,3 +1,4 @@
+import { SessionContext, type Cue } from "./context";
 import { Booth } from "./memory";
 import { follow, prepared, type Position, type ScriptRow } from "./script";
 import { AudienceError, HISTORY, send, type Caption, type Keys } from "./protocol";
@@ -29,6 +30,7 @@ export type Publication = {
   draft?: Caption & { ticket: number };
   issue: string;
   position?: Position;
+  cues?: Cue[];
 };
 
 export async function translate(
@@ -78,6 +80,8 @@ async function attempt(translateText: Translate, text: string, source: string, t
 // continuations nor its private cues, prep notes or audio are inputs here.
 export class Publisher {
   private position?: Position;
+  private context = new SessionContext();
+  private cues: Cue[] = [];
   private queue: Work[] = [];
   private draft?: Caption & { ticket: number };
   private lines: Caption[] = [];
@@ -111,6 +115,7 @@ export class Publisher {
         lines: this.lines,
         pending: this.queue.length,
         position: this.position,
+        cues: this.cues,
         issue: this.issue,
         draft: this.draft,
       });
@@ -179,6 +184,7 @@ export class Publisher {
       work.approved = true;
     } else {
       this.queue.shift();
+      this.cues = [];
       // New drafts are private and have no public sequence number yet.
       // Discarding a correction keeps the old published line intact.
       if (!this.lines.some((line) => line.seq === work.seq)) {
@@ -234,12 +240,15 @@ export class Publisher {
         if (this.closed || this.queue[0] !== work) continue;
         const { seq, revision, original } = work;
         const line = { seq, revision, original, translations: work.fixed };
+        this.cues = this.context.cues(original, seq, work.fixed);
         if (
           (work.human ||
             this.review ||
             this.booth.hints(original).length > 0 ||
             (this.selective &&
-              (needsCheck(original) || Object.keys(work.fixed).length < this.channels.size))) &&
+              (this.cues.some((c) => c.conflict) ||
+                needsCheck(original) ||
+                Object.keys(work.fixed).length < this.channels.size))) &&
           !work.approved
         ) {
           // Repeated identical phrases can reuse an unpublished sequence
@@ -272,6 +281,7 @@ export class Publisher {
         }
         if (this.closed) return;
         if (this.queue[0] === work) this.queue.shift();
+        this.context.remember(line);
         this.lines = [line, ...this.lines.filter((l) => l.seq !== seq)]
           .sort((a, b) => b.seq - a.seq)
           .slice(0, HISTORY);
@@ -288,5 +298,7 @@ export class Publisher {
     this.draft = undefined;
     this.queue = [];
     this.tracked.clear();
+    this.context.clear();
+    this.cues = [];
   }
 }

@@ -789,6 +789,18 @@ function Host({
       </form>
       {notice && <p role="alert">{notice}</p>}
       {publication.issue && <p role="alert">{publication.issue}</p>}
+      {!!publication.cues?.length && (
+        <aside className={s.item} aria-label="진행자 문맥 도움">
+          <b>이전 발언 · 진행자만 표시</b>
+          {publication.cues.map((c, i) => (
+            <p key={i} dir="auto">
+              {c.conflict ? "확인 필요 · " : ""}
+              {c.label} (#{c.seq})<br />
+              {c.excerpt}
+            </p>
+          ))}
+        </aside>
+      )}
       {publication.draft &&
         booth.hints(publication.draft.original).map((hint) => (
           <p key={hint.original}>
