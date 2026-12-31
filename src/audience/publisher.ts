@@ -1,3 +1,4 @@
+import { follow, prepared, type Position, type ScriptRow } from "./script";
 import { AudienceError, HISTORY, send, type Caption, type Keys } from "./protocol";
 import { hasConversationMismatch } from "@/counter/integrity";
 import { needsCheck } from "./notice";
@@ -18,6 +19,7 @@ export type Publication = {
   pending: number;
   draft?: Caption & { ticket: number };
   issue: string;
+  position?: Position;
 };
 
 export async function translate(
@@ -66,6 +68,7 @@ async function attempt(translateText: Translate, text: string, source: string, t
 // Only stable source segments cross this boundary. Neither Live's predicted
 // continuations nor its private cues, prep notes or audio are inputs here.
 export class Publisher {
+  private position?: Position;
   private queue: Work[] = [];
   private draft?: Caption & { ticket: number };
   private lines: Caption[] = [];
@@ -87,13 +90,20 @@ export class Publisher {
     private transmit = (line: Caption) => send({ ...keys, action: "publish", line }),
     private review = false,
     private selective = false,
+    private rows: ScriptRow[] = [],
   ) {
     this.count = baseline;
   }
 
   private report() {
     if (!this.closed)
-      this.update({ lines: this.lines, pending: this.queue.length, issue: this.issue, draft: this.draft });
+      this.update({
+        lines: this.lines,
+        pending: this.queue.length,
+        position: this.position,
+        issue: this.issue,
+        draft: this.draft,
+      });
   }
 
   ingest(segments: TranscriptSegment[]) {
@@ -182,6 +192,9 @@ export class Publisher {
       while (!this.closed && this.queue.length) {
         const work = this.queue[0];
         if (!work.fixed) {
+          const cursor = this.position?.next ?? 0;
+          const spot = follow(this.rows, work.original, cursor);
+          if (this.rows.length && work.revision === 1) this.position = spot;
           // A single job per language, independent of audience size. Retain
           // the result across transport retries. A failed language stays blank.
           const pairs = await Promise.all(
@@ -190,13 +203,14 @@ export class Publisher {
               async ([lang, channel]) =>
                 [
                   lang,
-                  await translate(
-                    channel.forward,
-                    work.original,
-                    this.source,
-                    lang,
-                    channel.reserve?.forward,
-                  ),
+                  prepared(this.rows, spot, lang) ||
+                    (await translate(
+                      channel.forward,
+                      work.original,
+                      this.source,
+                      lang,
+                      channel.reserve?.forward,
+                    )),
                 ] as const,
             ),
           );

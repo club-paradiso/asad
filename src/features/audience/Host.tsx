@@ -1,6 +1,8 @@
 "use client";
 
 import { BoardEditor } from "./Board";
+import { Script } from "./Script";
+import type { ScriptRow } from "@/audience/script";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -126,6 +128,7 @@ function Host({
   const [access, setAccess] = useState("");
   const [keys, setKeys] = useState<Keys>();
   const [selective, setSelective] = useState(true);
+  const [script, saveScript] = useState<ScriptRow[]>([]);
   const [review, setReview] = useState(false);
   const [publication, setPublication] = useState(initial);
   const [questions, setQuestions] = useState<Incoming[]>([]);
@@ -239,6 +242,7 @@ function Host({
     publisher.current?.close();
     publisher.current = null;
     setKeys(undefined);
+    saveScript([]);
     setPublication(initial);
     onReview?.(false);
     setQuestions([]);
@@ -267,6 +271,7 @@ function Host({
       }
       if (usePack) setReview(true);
       channels.set(target, pair);
+      saveScript([]);
       setTargets([...channels.keys()]);
       setChoice(languages.find((l) => l.id !== source && !channels.has(l.id))?.id ?? "");
     } catch {
@@ -312,6 +317,7 @@ function Host({
         undefined,
         review,
         selective,
+        script,
       );
       setKeys(result);
       onAir(true);
@@ -343,6 +349,7 @@ function Host({
       const primary = channels.get(target);
       if (primary) primary.reserve = local;
       else channels.set(target, local);
+      saveScript([]);
       setTargets([...channels.keys()]);
       setChoice(languages.find((l) => l.id !== source && !channels.has(l.id))?.id ?? "");
     } catch {
@@ -395,6 +402,7 @@ function Host({
               onClick={() => {
                 channels.get(lang)?.dispose();
                 channels.delete(lang);
+                saveScript([]);
                 setTargets([...channels.keys()]);
                 setChoice(lang);
               }}
@@ -459,6 +467,14 @@ function Host({
         {busy && busy !== "QR 발급 중…" && (
           <button onClick={() => preparing.current?.abort()}>준비 취소</button>
         )}
+        <Script
+          key={targets.join(",")}
+          source={source}
+          channels={channels}
+          targets={targets}
+          onSave={saveScript}
+          busy={!!busy}
+        />
         <div className={s.consent}>
           <label>
             <input
@@ -530,6 +546,15 @@ function Host({
           공유 종료
         </button>
       </div>
+      {script.length > 0 && (
+        <b role="status">
+          {publication.position?.mode === "script"
+            ? "원고 " + ((publication.position.row ?? 0) + 1) + " / " + script.length
+            : publication.position
+              ? "즉흥 발언 · 원고 복귀 대기"
+              : "원고 준비됨 · " + script.length + "줄"}
+        </b>
+      )}
       <button aria-expanded={showQR} onClick={() => setShowQR(!showQR)}>
         {showQR ? "QR 접기" : "참여 QR 다시 보기"}
       </button>

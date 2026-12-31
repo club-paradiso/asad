@@ -33,3 +33,14 @@ it("keeps only approved current details across reconnect and rejects stale amend
   const page = (await operate({ action: "view", room: keys.room })) as View;
   expect(renderNotice(page.notice!.details, "en")).toContain("East gate");
 });
+import { follow, parseScript, prepared } from "./script";
+it("follows jumps, merged lines, ad libs, return and repeat without fuzzy replacements", () => {
+  const rows = parseScript("Welcome | 환영합니다\nAt 3 | 3시\nGo now | 갑시다", ["ko-KR"]);
+  const start = follow(rows, "Welcome. At 3", 0);
+  expect(start.next).toBe(2);
+  expect(prepared(rows, start, "ko-KR")).toBe("환영합니다 3시");
+  expect(follow(rows, "At 4", 2).mode).toBe("live");
+  expect(follow(rows, "Do not go now", 2).mode).toBe("live");
+  expect(follow(rows, "Go now", 1).next).toBe(3);
+  expect(follow(rows, "Welcome", 3).row).toBe(0);
+});
