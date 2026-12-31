@@ -3,16 +3,18 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { translate } from "../../src/audience/publisher.ts";
+import { warnings, discrepancies } from "../../src/audience/verify.ts";
+const expected = process.argv.includes("--5k") ? 5000 : 1000;
 const root = process.argv[2];
 const read = (f) =>
   readFileSync(root + "/" + f, "utf8")
     .trimEnd()
     .split("\n");
 const source = read("src");
-assert.equal(source.length, 1000);
+assert.equal(source.length, expected);
 const load = (files) => {
   const rows = files.flatMap((f) => read(f).map((row) => JSON.parse(row))).sort((a, b) => a.id - b.id);
-  assert.equal(rows.length, 1000);
+  assert.equal(rows.length, expected);
   rows.forEach((r, i) => assert.equal(r.id, i));
   return rows;
 };
@@ -30,7 +32,17 @@ for (const [id, text] of source.entries()) {
     return b();
   });
   assert.equal(hybrid, single || other);
-  cases.push({ id, opus: opus[id].text, m2m: m2m[id].text, checkedOpus: single, checkedM2m: other, hybrid });
+  // Single-sentence selective gate only. No prior context or human input.
+  const review = !!(warnings(text).length || discrepancies(text, hybrid, "ko-KR", "en-US").length);
+  cases.push({
+    ...(expected === 5000 ? { review, unattended: review ? "" : hybrid } : {}),
+    id,
+    opus: opus[id].text,
+    m2m: m2m[id].text,
+    checkedOpus: single,
+    checkedM2m: other,
+    hybrid,
+  });
 }
 writeFileSync(root + "/routes.json", JSON.stringify(cases));
 console.log("reserve calls", fallback);

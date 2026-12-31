@@ -7,17 +7,25 @@ import random
 import sys
 from pathlib import Path
 
-mode, directory = sys.argv[1:]
+mode, directory = sys.argv[1:3]
 root = Path(directory)
 keyfile = root / "private-key.json"
 columns = ["case", "korean", "reference", "candidate", "meaning_ok", "critical_error"]
 if mode == "blind":
-    manifest = json.loads(Path("benchmarks/audience/freeze.json").read_text())
+    manifest = json.loads(
+        (
+            Path("benchmarks/audience")
+            / ("frozen5k.json" if "--5k" in sys.argv else "freeze.json")
+        ).read_text()
+    )
     for item in ["src", "ref"]:
-        assert hashlib.sha256((root / item).read_bytes()).hexdigest() == manifest[item + "_sha256"]
+        assert (
+            hashlib.sha256((root / item).read_bytes()).hexdigest()
+            == manifest[item + "_sha256"]
+        )
     k, r = [(root / f).read_text().splitlines() for f in ("src", "ref")]
     rows = json.loads((root / "routes.json").read_text())
-    assert [row["id"] for row in rows] == list(range(1000))
+    assert [row["id"] for row in rows] == list(range(manifest["n"]))
     systems = ["opus", "m2m", "hybrid"]
     entries = [(i, s) for i in range(len(rows)) for s in systems]
     random.Random(17122026).shuffle(entries)
@@ -29,7 +37,11 @@ if mode == "blind":
             key[str(case)] = [s, i]
 
             def cell(text):
-                return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
+                return (
+                    "'" + text
+                    if text.lstrip().startswith(("=", "+", "-", "@"))
+                    else text
+                )
 
             writer.writerow([case, cell(k[i]), cell(r[i]), cell(rows[i][s]), "", ""])
     keyfile.write_text(json.dumps(key))

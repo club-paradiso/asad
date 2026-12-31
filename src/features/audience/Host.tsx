@@ -645,9 +645,13 @@ function Host({
                 checked={selective}
                 onChange={(e) => setSelective(e.target.checked)}
               />{" "}
-              숫자·금지·변경 표현과 번역 실패는 승인 후 전송
+              숫자·조건·예외·부정·이름·번역 실패는 검토 후 승인
             </label>
           )}
+          <p>
+            검토 대상은 연결된 번역기로 역번역하고, 보조 엔진이 있으면 결과를 비교해요. 두 번역이 같아도 직접
+            확인하세요.
+          </p>
           <p>로컬 번역팩을 추가하면 자동으로 켜져요. 중요한 안내는 원문과 번역을 확인하고 보내세요.</p>
           <b>
             {review
@@ -789,6 +793,17 @@ function Host({
       </form>
       {notice && <p role="alert">{notice}</p>}
       {publication.issue && <p role="alert">{publication.issue}</p>}
+      {publication.draft &&
+        publication.comparisons?.map((c) => (
+          <aside className={s.item} key={c.lang} aria-label="번역 비교">
+            <b>
+              {languageEndonym(c.lang)} · {c.reasons.join(" · ")}
+            </b>
+            {c.alternative && <p dir="auto">보조 번역 · {c.alternative}</p>}
+            {c.back && <p dir="auto">역번역 · {c.back}</p>}
+            <small>수정 전 초안 기준 · 진행자만 표시</small>
+          </aside>
+        ))}
       {!!publication.cues?.length && (
         <aside className={s.item} aria-label="진행자 문맥 도움">
           <b>이전 발언 · 진행자만 표시</b>

@@ -3,7 +3,7 @@ import { Booth } from "./memory";
 import { follow, prepared, type Position, type ScriptRow } from "./script";
 import { AudienceError, HISTORY, send, type Caption, type Keys } from "./protocol";
 import { hasConversationMismatch } from "@/counter/integrity";
-import { needsCheck } from "./notice";
+import { inspect, warnings, type Comparison } from "./verify";
 import { knownPhrase } from "@/counter/phrase-match";
 import type { TranscriptSegment } from "@/types";
 
@@ -31,6 +31,7 @@ export type Publication = {
   issue: string;
   position?: Position;
   cues?: Cue[];
+  comparisons?: Comparison[];
 };
 
 export async function translate(
@@ -82,6 +83,8 @@ export class Publisher {
   private position?: Position;
   private context = new SessionContext();
   private cues: Cue[] = [];
+  private comparisons: Comparison[] = [];
+  private checking?: AbortController;
   private queue: Work[] = [];
   private draft?: Caption & { ticket: number };
   private lines: Caption[] = [];
@@ -116,6 +119,7 @@ export class Publisher {
         pending: this.queue.length,
         position: this.position,
         cues: this.cues,
+        comparisons: this.draft ? this.comparisons : [],
         issue: this.issue,
         draft: this.draft,
       });
@@ -167,6 +171,7 @@ export class Publisher {
             fixed: { ...line.translations, [language]: text.trim() },
           }
         : { seq, revision, original: text.trim() };
+    if (pending && pending === this.queue[0]) this.checking?.abort();
     if (this.draft?.seq === seq) this.draft = undefined;
     if (pending) this.queue[this.queue.indexOf(pending)] = item;
     else this.queue.push(item);
@@ -215,6 +220,9 @@ export class Publisher {
           // the result across transport retries. A failed language stays blank.
           const assigned = new Set(this.booth.human);
           work.human = assigned.size > 0;
+          this.comparisons = [];
+          const checked = new AbortController();
+          this.checking = checked;
           const pairs = await Promise.all(
             Array.from(
               this.channels,
@@ -235,7 +243,27 @@ export class Publisher {
                 ] as const,
             ),
           );
+          if (this.closed || this.queue[0] !== work) continue;
           work.fixed = Object.fromEntries(pairs.filter(([, value]) => value));
+          if (this.selective || this.review) {
+            this.comparisons = (
+              await Promise.all(
+                pairs
+                  .filter(([lang]) => !assigned.has(lang))
+                  .map(([lang, value]) =>
+                    inspect(
+                      this.channels.get(lang)!,
+                      work.original,
+                      value,
+                      this.source,
+                      lang,
+                      checked.signal,
+                    ),
+                  ),
+              )
+            ).filter((c) => c.reasons.length > 0);
+          }
+          this.checking = undefined;
         }
         if (this.closed || this.queue[0] !== work) continue;
         const { seq, revision, original } = work;
@@ -247,7 +275,8 @@ export class Publisher {
             this.booth.hints(original).length > 0 ||
             (this.selective &&
               (this.cues.some((c) => c.conflict) ||
-                needsCheck(original) ||
+                warnings(original).length > 0 ||
+                this.comparisons.length > 0 ||
                 Object.keys(work.fixed).length < this.channels.size))) &&
           !work.approved
         ) {
@@ -294,6 +323,8 @@ export class Publisher {
   }
   close() {
     this.closed = true;
+    this.checking?.abort();
+    this.comparisons = [];
     clearTimeout(this.retry);
     this.draft = undefined;
     this.queue = [];
