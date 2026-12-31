@@ -171,9 +171,19 @@ function Feed({ room }: { room: string }) {
     let timer: ReturnType<typeof setTimeout>;
     let version: number | undefined;
     let failedSince = 0;
+    const subscription = new AbortController();
     const poll = async () => {
+      const started = Date.now();
+      let delay = 1400;
       try {
-        const next = await send<View>({ action: "view", room, language: chosen || undefined, version });
+        const next = await send<View>(
+          { action: "view", room, language: chosen || undefined, version },
+          false,
+          subscription.signal,
+        );
+        // Long polls are opt-in. Keep the legacy interval if a server does
+        // not support them and bound the rate even for rapid publishers.
+        if (next.watch) delay = version === undefined ? 40 : Math.max(40, 1100 - (Date.now() - started));
         if (done) return;
         setLost(false);
         failedSince = 0;
@@ -194,11 +204,12 @@ function Feed({ room }: { room: string }) {
         }
         setLost(true);
       }
-      if (!done) timer = setTimeout(poll, failedSince ? 3500 : 1400);
+      if (!done) timer = setTimeout(poll, failedSince ? 3500 : delay);
     };
     void poll();
     return () => {
       done = true;
+      subscription.abort();
       clearTimeout(timer);
     };
   }, [chosen, room]);

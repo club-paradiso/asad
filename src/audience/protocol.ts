@@ -12,6 +12,7 @@ export type Caption = {
 };
 export type Question = { id: string; language: string; text: string };
 export type View = {
+  watch?: true;
   notice?: import("./notice").Notice;
   source: string;
   languages: string[];
@@ -25,14 +26,15 @@ export class AudienceError extends Error {
   }
 }
 
-export async function send<T>(body: object, keepalive = false): Promise<T> {
+export async function send<T>(body: object, keepalive = false, watch?: AbortSignal): Promise<T> {
+  const timeout = AbortSignal.timeout(8000);
   const response = await fetch("/api/audience", {
     method: "POST",
     cache: "no-store",
     credentials: "same-origin",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...(watch ? { "x-asad-watch": "1" } : {}) },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(8000),
+    signal: watch && typeof AbortSignal.any === "function" ? AbortSignal.any([watch, timeout]) : timeout,
     keepalive,
   });
   if (!response.ok) throw new AudienceError(response.status);

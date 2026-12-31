@@ -144,3 +144,51 @@ it("requires confirmation for changed digits even in manually supplied drafts", 
   expect(renderNotice({ ...blank, desk: "12" }, "en-US")).toBe("Desk 12");
   expect(renderNotice({ ...blank, desk: "12" }, "ko-KR")).toBe("12번 창구");
 });
+
+it("wakes local viewers on public changes, timeout, abort and room closure", async () => {
+  vi.useFakeTimers();
+  try {
+    const keys = await create(),
+      { room } = keys;
+    const signal = new AbortController();
+    const wait = (version: number) =>
+      operate({ action: "view", room, language: "en-US", version }, signal.signal);
+    const viewers = Array.from({ length: 50 }, () =>
+      operate({ action: "view", room, language: "en-US", version: 0 }, new AbortController().signal),
+    );
+    let notified = false;
+    const first = viewers[0].then(() => {
+      notified = true;
+    });
+    await operate({ action: "ask", room, language: "en-US", text: "private" });
+    await vi.advanceTimersByTimeAsync(25);
+    expect(notified).toBe(false);
+    await operate({
+      action: "publish",
+      ...keys,
+      line: { seq: 1, revision: 1, original: "원문", translations: { "en-US": "Public" } },
+    });
+    const results = await Promise.all(viewers);
+    await first;
+    expect(notified).toBe(true);
+    for (const v of results)
+      expect(v).toMatchObject({ watch: true, version: 1, lines: [{ text: "Public" }] });
+    const timeout = wait(1);
+    await vi.advanceTimersByTimeAsync(3001);
+    expect(await timeout).not.toHaveProperty("lines");
+    const corrected = wait(1);
+    await operate({ action: "notice", ...keys, base: 0, details: { ...blank, time: "15:30" } });
+    expect(await corrected).toMatchObject({ watch: true, version: 2, notice: { revision: 1 } });
+    const closed = wait(2);
+    const closedCheck = expect(closed).rejects.toMatchObject({ status: 410 });
+    await operate({ action: "end", ...keys });
+    await closedCheck;
+    const more = await create();
+    const aborted = operate({ action: "view", room: more.room, version: 0 }, signal.signal);
+    signal.abort();
+    expect(await aborted).toMatchObject({ version: 0 });
+    await operate({ ...more, action: "end" });
+  } finally {
+    vi.useRealTimers();
+  }
+});

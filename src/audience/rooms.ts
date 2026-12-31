@@ -102,9 +102,39 @@ type Room = {
 type Entry = { key: string; value: Room };
 type Write = (key: string, before: Entry | undefined, after?: Room) => Promise<boolean>;
 const memory = new Map<string, Entry>();
+// Only the in-process store can notify local readers. Never attach
+// listeners to a Redis deployment or wake them on private inbox changes.
+const listeners = new Map<string, Set<() => void>>();
+let pending = 0;
+function changed(key: string) {
+  for (const finish of listeners.get(key) ?? []) finish();
+}
+function waitForChange(key: string, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const room = listeners.get(key) ?? new Set<() => void>();
+    const finish = () => {
+      if (!room.delete(finish)) return;
+      pending--;
+      if (!room.size) listeners.delete(key);
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, 3000);
+    room.add(finish);
+    listeners.set(key, room);
+    pending++;
+    signal.addEventListener("abort", finish, { once: true });
+    if (signal.aborted) finish();
+  });
+}
 const expired = (room: Room, now: number) => room.until <= now || room.active + idle <= now;
 function sweep() {
-  for (const [key, entry] of memory) if (expired(entry.value, Date.now())) memory.delete(key);
+  for (const [key, entry] of memory)
+    if (expired(entry.value, Date.now())) {
+      memory.delete(key);
+      changed(key);
+    }
 }
 const local = {
   read(key: string) {
@@ -127,6 +157,7 @@ const local = {
       }
       memory.set(key, { key: token(), value: after });
     }
+    if (!after || after.version !== before?.value.version) changed(key);
     return true;
   },
 } satisfies { read(key: string): Entry | undefined; write: Write };
@@ -187,7 +218,7 @@ function storage() {
   };
 }
 
-export async function operate(input: unknown) {
+export async function operate(input: unknown, watch?: AbortSignal) {
   const parsed = command.safeParse(input);
   if (!parsed.success) throw new AudienceError(400);
   const cmd = parsed.data;
@@ -227,6 +258,17 @@ export async function operate(input: unknown) {
       const { source, languages, version } = current;
       const language = cmd.language ?? source;
       const result: View = { source, languages, version };
+      if (watch && store === local && pending < 1024 && (listeners.get(key)?.size ?? 0) < 256) {
+        if (cmd.version === version) {
+          // Register synchronously after the version check. Re-read after
+          // waking so expiration, deletion and language filtering still apply.
+          await waitForChange(key, watch);
+          const refreshed: View = (await operate(input)) as View;
+          refreshed.watch = true;
+          return refreshed;
+        }
+        result.watch = true;
+      }
       if (current.notice) result.notice = current.notice;
       if (cmd.version !== version)
         result.lines = current.lines.map(({ seq, revision, original, translations }) => ({

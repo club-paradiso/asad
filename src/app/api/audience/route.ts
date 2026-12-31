@@ -28,7 +28,10 @@ export async function POST(request: Request) {
       if (!create.check(address).allowed) return reply({}, 429);
     }
     if (action === "ask" && !ask.check(address).allowed) return reply({}, 429);
-    const result = await operate(body.value);
+    const result = await operate(
+      body.value,
+      action === "view" && request.headers.get("x-asad-watch") === "1" ? request.signal : undefined,
+    );
     const viewerOrigin =
       action === "create" &&
       !process.env.VERCEL &&
