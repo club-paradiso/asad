@@ -309,3 +309,17 @@
 .diagrams b {
   font-size: 1.5rem;
 }
+.reminder {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  color: #0c4534;
+  background: #effdf5;
+  border-inline-start: 5px solid #158358;
+  overflow-wrap: anywhere;
+}
+.reminder strong {
+  font-size: clamp(1.35rem, 6vw, 2.1rem);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}

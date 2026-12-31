@@ -217,7 +217,8 @@ function Feed({ room }: { room: string }) {
   const lines = view?.lines ?? noLines;
   const latest = lines.at(-1);
   const bulletin = view?.notice;
-  const lastNotice = useRef(0);
+  const lastNotice = useRef("");
+  const reminder = view?.reminder ?? 0;
   const lastSpoken = useRef(0);
   const playback = useRef(0);
   function stop() {
@@ -277,12 +278,14 @@ function Feed({ room }: { room: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speaking, latest, lines]);
   useEffect(() => {
-    if (!bulletin || lastNotice.current >= bulletin.revision) return;
-    lastNotice.current = bulletin.revision;
+    if (!bulletin) return;
+    const event = [language, bulletin.revision, reminder].join("/");
+    if (lastNotice.current === event) return;
+    lastNotice.current = event;
     if (speaking)
       say(labels(language)[bulletin.revision > 1 ? 9 : 8] + ". " + describe(bulletin.details, language));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bulletin, language, speaking]);
+  }, [bulletin, language, speaking, reminder]);
   useEffect(() => {
     window.speechSynthesis?.getVoices();
     return () => {
@@ -304,7 +307,7 @@ function Feed({ room }: { room: string }) {
             stop();
             warn(false);
             choose(e.target.value);
-            setView({ ...view, lines: [] });
+            setView({ ...view, lines: [], reminder: undefined });
           }}
         >
           {view.languages.map((lang) => (
@@ -328,6 +331,18 @@ function Feed({ room }: { room: string }) {
       )}
       {warning && <p role="alert">{t[8]}</p>}
       {lost && <p role="status">{t[9]}</p>}
+      {bulletin && reminder > 0 && (
+        <aside className={s.reminder} role="status" key={reminder} data-reminder={reminder}>
+          <b>↻ {labels(language)[8]}</b>
+          {describe(bulletin.details, language)
+            .split(" · ")
+            .map((field, index) => (
+              <strong key={index} dir="auto">
+                {field}
+              </strong>
+            ))}
+        </aside>
+      )}
       {bulletin && <Board notice={bulletin} language={language} />}
       <section aria-live="polite" aria-atomic="true" className={s.current} data-large={large}>
         {latest ? (

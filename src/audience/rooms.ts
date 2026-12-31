@@ -1,5 +1,5 @@
 import "server-only";
-import { totals, type Reply } from "./check";
+import { totals, needsReminder, type Counts, type Reply } from "./check";
 import { normaliseCode } from "@/counter/codes";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -54,7 +54,16 @@ const command = z.discriminatedUnion("action", [
     check: z.boolean().optional(),
   }),
   z.strictObject({
+    action: z.literal("remind"),
+    ...auth,
+    rev: sequence,
+    language,
+    round: z.int().min(0).max(19),
+  }),
+  z.strictObject({
     action: z.literal("reply"),
+    language: language.optional(),
+    order: sequence.optional(),
     room: secret,
     rev: sequence,
     token: secret,
@@ -93,12 +102,31 @@ type Room = {
   version: number;
   notice?: Notice;
   replies?: Record<string, Reply>;
+  locales?: Record<string, string>;
+  orders?: Record<string, number>;
+  reminders?: Record<string, { round: number; before: Counts }>;
   invites?: Record<string, string>;
   until: number;
   active: number;
   lines: Caption[];
   inbox: Question[];
 };
+function inbox(room: Room) {
+  const groups = room.languages
+    .map((language) => {
+      const counts = totals();
+      for (const [id, v] of Object.entries(room.replies ?? {}))
+        if ((room.locales?.[id] ?? room.source) === language) counts[v]++;
+      return {
+        language,
+        counts,
+        round: room.reminders?.[language]?.round ?? 0,
+        before: room.reminders?.[language]?.before,
+      };
+    })
+    .filter((g) => g.round || Object.values(g.counts).some(Boolean));
+  return { questions: room.inbox, counts: totals(room.replies), groups, revision: room.notice?.revision };
+}
 type Entry = { key: string; value: Room };
 type Write = (key: string, before: Entry | undefined, after?: Room) => Promise<boolean>;
 const memory = new Map<string, Entry>();
@@ -270,6 +298,8 @@ export async function operate(input: unknown, watch?: AbortSignal) {
         result.watch = true;
       }
       if (current.notice) result.notice = current.notice;
+      const reminder = current.reminders?.[language]?.round;
+      if (reminder) result.reminder = reminder;
       if (cmd.version !== version)
         result.lines = current.lines.map(({ seq, revision, original, translations }) => ({
           seq,
@@ -291,20 +321,38 @@ export async function operate(input: unknown, watch?: AbortSignal) {
     if (cmd.action === "reply") {
       if (!current.notice?.check || current.notice.revision !== cmd.rev) throw new AudienceError(409);
       const old = current.replies ?? {};
-      if (old[cmd.token] && (cmd.value === "seen" || old[cmd.token] === cmd.value)) return { ok: true };
+      const order = current.orders?.[cmd.token] ?? 0;
+      if (order && (cmd.order ?? 0) <= order) return { ok: true };
+      const locale = cmd.language ?? current.locales?.[cmd.token] ?? current.source;
+      const value = cmd.value === "seen" && old[cmd.token] ? old[cmd.token] : cmd.value;
+      if (!cmd.order && old[cmd.token] === value && locale === current.locales?.[cmd.token])
+        return { ok: true };
       if (!old[cmd.token] && Object.keys(old).length >= 500) throw new AudienceError(429);
-      next.replies = { ...old, [cmd.token]: cmd.value };
+      next.replies = { ...old, [cmd.token]: value };
+      next.locales = { ...current.locales, [cmd.token]: locale };
+      if (cmd.order) next.orders = { ...current.orders, [cmd.token]: cmd.order };
     } else if (cmd.action === "ask") {
       if (current.inbox.length >= 32) throw new AudienceError(429);
       next.inbox = [...current.inbox, { id: token(), language: cmd.language, text: cmd.text }];
     } else {
-      if (cmd.action === "inbox" && now - current.active < 15000)
-        return {
-          questions: current.inbox,
-          counts: totals(current.replies),
-          revision: current.notice?.revision,
-        };
+      if (cmd.action === "inbox" && now - current.active < 15000) return inbox(current);
       next.active = now;
+      if (cmd.action === "remind") {
+        const group = inbox(current).groups.find((g) => g.language === cmd.language);
+        if (
+          !current.notice?.check ||
+          current.notice.revision !== cmd.rev ||
+          !group ||
+          group.round !== cmd.round ||
+          !needsReminder(group.counts)
+        )
+          throw new AudienceError(409);
+        next.reminders = {
+          ...current.reminders,
+          [cmd.language]: { round: group.round + 1, before: group.counts },
+        };
+        next.version++;
+      }
       if (cmd.action === "notice") {
         const old = current.notice;
         if ((old?.revision ?? 0) !== cmd.base) throw new AudienceError(409);
@@ -313,6 +361,9 @@ export async function operate(input: unknown, watch?: AbortSignal) {
         const replaced = [...(old?.replaced ?? [])];
         if (old?.seq && old.seq !== cmd.seq) replaced.push(old.seq);
         next.replies = {};
+        next.locales = {};
+        next.orders = {};
+        next.reminders = {};
         next.notice = {
           check: !!(cmd.check && old),
           revision: cmd.base + 1,
@@ -353,7 +404,7 @@ export async function operate(input: unknown, watch?: AbortSignal) {
     if (await store.write(key, entry, next)) {
       if (cmd.action === "ask") return { id: next.inbox.at(-1)!.id };
       return cmd.action === "inbox"
-        ? { questions: next.inbox, counts: totals(next.replies), revision: next.notice?.revision }
+        ? inbox(next)
         : cmd.action === "notice"
           ? { notice: next.notice }
           : { ok: true };

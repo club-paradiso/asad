@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { captions, choices, type Reply } from "@/audience/check";
 import { type Notice } from "@/audience/notice";
 import { send, type Keys } from "@/audience/protocol";
@@ -14,14 +14,16 @@ export function Check({ room, notice, lang }: { room: string; notice: Notice; la
   const [error, warn] = useState(false);
   const [busy, wait] = useState(false);
   const rev = notice.revision;
+  const order = useRef(0);
   useEffect(() => {
     let done = false,
       timer: ReturnType<typeof setTimeout>;
+    const n = ++order.current;
     const seen = async () => {
       try {
-        await send({ action: "reply", room, rev, token, value: "seen" });
+        await send({ action: "reply", room, rev, token, language: lang, order: n, value: "seen" });
       } catch {
-        if (!done) timer = setTimeout(seen, 4000);
+        if (!done && order.current === n) timer = setTimeout(seen, 4000);
       }
     };
     void seen();
@@ -29,13 +31,13 @@ export function Check({ room, notice, lang }: { room: string; notice: Notice; la
       done = true;
       clearTimeout(timer);
     };
-  }, [room, token, rev]);
+  }, [room, token, rev, lang]);
   const t = captions(lang);
   async function choose(value: Reply) {
     if (busy) return;
     wait(true);
     try {
-      await send({ action: "reply", room, rev, token, value });
+      await send({ action: "reply", room, rev, token, language: lang, order: ++order.current, value });
       set(value);
       warn(false);
     } catch {

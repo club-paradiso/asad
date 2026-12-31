@@ -1,5 +1,6 @@
 "use client";
-import type { Counts } from "@/audience/check";
+import { languageEndonym } from "@/lib/languages";
+import { needsReminder, type ResponseStats } from "@/audience/check";
 import { useState } from "react";
 import {
   blank,
@@ -76,15 +77,7 @@ export function Board({ notice, language }: { notice: Notice; language: string }
   );
 }
 
-export function BoardEditor({
-  keys,
-  line,
-  stats,
-}: {
-  keys: Keys;
-  line?: Caption;
-  stats?: { counts: Counts; revision: number };
-}) {
+export function BoardEditor({ keys, line, stats }: { keys: Keys; line?: Caption; stats?: ResponseStats }) {
   const [check, enable] = useState(true);
   const [last, setLast] = useState<Notice>();
   const [details, set] = useState<Details>(blank);
@@ -204,6 +197,43 @@ export function BoardEditor({
             미응답 {stats.counts.seen} (확인 문항을 연 탭 기준)
           </p>
         )}
+        {last?.check &&
+          stats?.revision === last.revision &&
+          stats.groups?.map(({ language, counts, round, before }) => (
+            <section key={language} className={s.item} aria-label={languageEndonym(language) + " 응답"}>
+              <b>
+                {languageEndonym(language)} · 최신 {counts.new} · 이전 {counts.old} · 모름 {counts.unknown} ·
+                미응답 {counts.seen}
+              </b>
+              {before && (
+                <p>
+                  재안내 {round}회 · 직전 최신 선택 {before.new}개 탭
+                </p>
+              )}
+              {needsReminder(counts) && round < 20 && (
+                <>
+                  <p dir="auto">{describe(last.details, language)}</p>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={async () => {
+                      wait(true);
+                      warn("");
+                      try {
+                        await send({ ...keys, action: "remind", rev: last.revision, language, round });
+                      } catch {
+                        warn("언어별 응답 또는 안내가 변경됐어요. 다시 확인하세요.");
+                      } finally {
+                        wait(false);
+                      }
+                    }}
+                  >
+                    {languageEndonym(language)}에만 최신 안내 다시 보내기
+                  </button>
+                </>
+              )}
+            </section>
+          ))}
         {last && <p>현재 · {describe(last.details, "ko")}</p>}
         <p>승인 후 · {describe(details, "ko") || "입력 대기"}</p>
         {issue && <p role="alert">{issue}</p>}

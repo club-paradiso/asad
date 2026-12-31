@@ -13,6 +13,7 @@ export type Caption = {
 export type Question = { id: string; language: string; text: string };
 export type View = {
   watch?: true;
+  reminder?: number;
   notice?: import("./notice").Notice;
   source: string;
   languages: string[];

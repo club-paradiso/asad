@@ -6,7 +6,7 @@ import { BoardEditor } from "./Board";
 import { Script } from "./Script";
 import type { ScriptRow } from "@/audience/script";
 import { Invite } from "./Check";
-import type { Counts } from "@/audience/check";
+import type { ResponseStats } from "@/audience/check";
 import { Booth } from "@/audience/memory";
 import { Studio } from "./Studio";
 import Link from "next/link";
@@ -144,7 +144,7 @@ function Host({
   const [manualReview, setReview] = useState(false);
   const review = manualReview || mode === "medical";
   const [publication, setPublication] = useState(initial);
-  const [stats, setStats] = useState<{ counts: Counts; revision: number }>();
+  const [stats, setStats] = useState<ResponseStats>();
   const [questions, setQuestions] = useState<Incoming[]>([]);
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
@@ -211,14 +211,14 @@ function Host({
     const lanes = new Map<string, Promise<void>>();
     const poll = async () => {
       try {
-        const { questions, counts, revision } = await send<{
-          questions: Question[];
-          counts: Counts;
-          revision: number;
-        }>({ action: "inbox", ...keys });
+        const { questions, counts, revision, groups } = await send<
+          ResponseStats & {
+            questions: Question[];
+          }
+        >({ action: "inbox", ...keys });
         if (done) return;
         setLost(false);
-        setStats({ counts, revision });
+        setStats({ counts, revision, groups });
         setQuestions(questions.map((q) => ({ ...q, result: answers.get(q.id) })));
         onQuestions?.(questions.length);
         for (const id of answers.keys()) if (!questions.some((q) => q.id === id)) answers.delete(id);

@@ -27,3 +27,10 @@ export function choices(notice: Notice, lang: string) {
   ] as const;
   return notice.revision % 2 ? [...options].reverse() : [...options];
 }
+
+export type ResponseStats = {
+  counts: Counts;
+  revision?: number;
+  groups?: { language: string; counts: Counts; round: number; before?: Counts }[];
+};
+export const needsReminder = (c: Counts) => c.old + c.unknown + c.seen > 0;
