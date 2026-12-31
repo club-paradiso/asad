@@ -107,7 +107,7 @@ function sweep() {
   for (const [key, entry] of memory) if (expired(entry.value, Date.now())) memory.delete(key);
 }
 const local = {
-  async read(key: string) {
+  read(key: string) {
     return memory.get(key);
   },
   async write(key, before, after) {
@@ -129,7 +129,7 @@ const local = {
     }
     return true;
   },
-} satisfies { read(key: string): Promise<Entry | undefined>; write: Write };
+} satisfies { read(key: string): Entry | undefined; write: Write };
 
 // Multi-instance storage is opt-in. A local demo never touches Counter's quota.
 // Compare an opaque revision rather than serialising the room twice per write.
@@ -213,7 +213,10 @@ export async function operate(input: unknown) {
     return { room, host };
   }
   for (let attempt = 0; attempt < 6; attempt++) {
-    const entry = await store.read(key);
+    // An await on a resolved local read lets every same-tick reply see
+    // the same room version. Complete the in-memory mutation synchronously
+    // up to the first write. Remote stores still use their atomic CAS.
+    const entry = store === local ? local.read(key) : await store.read(key);
     const now = Date.now();
     if (!entry || expired(entry.value, now)) throw new AudienceError(410);
     const current = entry.value;
@@ -235,7 +238,7 @@ export async function operate(input: unknown) {
       return result;
     }
     if (cmd.action === "end") {
-      if (await store.write(key, entry)) return { ok: true };
+      if (await store.write(key, entry, undefined)) return { ok: true };
       continue;
     }
     if (cmd.action === "collect") {

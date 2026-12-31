@@ -1,5 +1,6 @@
 "use client";
 
+import { numericDifference } from "@/audience/notice";
 import { BoardEditor } from "./Board";
 import { Script } from "./Script";
 import type { ScriptRow } from "@/audience/script";
@@ -577,7 +578,7 @@ function Host({
             </button>
           )}
           {targets.map((t) =>
-            channels.get(t)?.reserve ? (
+            channels.get(t)?.manual || channels.get(t)?.desktop ? null : channels.get(t)?.reserve ? (
               <p key={t}>{languageEndonym(t)} · 보조 엔진 연결됨</p>
             ) : (
               <button type="button" key={t} disabled={!!busy} onClick={() => void addDesktop(t)}>
@@ -831,12 +832,25 @@ function Review({
   const [original, setOriginal] = useState(line.original);
   const [translations, setTranslations] = useState(line.translations);
   const changed = original.trim() !== line.original;
+  const [checked, confirm] = useState(false);
+  const different = targets.filter(
+    (t) => translations[t]?.trim() && numericDifference(original, translations[t]),
+  );
+  const warning = !changed && different.length > 0;
   return (
     <section className={s.item} aria-label="검토 대기">
       <h2>송출 전 검토</h2>
       <label>
         발표 원문
-        <textarea maxLength={500} dir="auto" value={original} onChange={(e) => setOriginal(e.target.value)} />
+        <textarea
+          maxLength={500}
+          dir="auto"
+          value={original}
+          onChange={(e) => {
+            confirm(false);
+            setOriginal(e.target.value);
+          }}
+        />
       </label>
       {targets.map((lang) => (
         <label key={lang}>
@@ -848,10 +862,19 @@ function Review({
             value={translations[lang] ?? ""}
             disabled={changed}
             placeholder="번역을 확인할 수 없어요. 직접 입력하세요."
-            onChange={(e) => setTranslations({ ...translations, [lang]: e.target.value })}
+            onChange={(e) => {
+              confirm(false);
+              setTranslations({ ...translations, [lang]: e.target.value });
+            }}
           />
         </label>
       ))}
+      {warning && (
+        <label>
+          <input type="checkbox" checked={checked} onChange={(e) => confirm(e.target.checked)} /> 원문과 숫자
+          표기가 달라요. 값과 단위를 대조했어요 ({different.map(languageEndonym).join(", ")})
+        </label>
+      )}
       <div className={s.row}>
         <button onClick={() => decide(line)}>건너뛰기</button>
         {changed ? (
@@ -861,7 +884,7 @@ function Review({
         ) : (
           <button
             className={s.primary}
-            disabled={targets.some((lang) => !translations[lang]?.trim())}
+            disabled={(warning && !checked) || targets.some((lang) => !translations[lang]?.trim())}
             onClick={() => decide(line, translations)}
           >
             승인하고 보내기

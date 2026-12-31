@@ -245,15 +245,67 @@
 .wrapper:lang(ko) {
   word-break: keep-all;
 }
-.board{padding:14px 18px;border-inline-start:5px solid #19614b;background:#e0f5ed;color:#0b4534;border-radius:5px}
-.board strong{display:block;font-size:1.45rem}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px;margin:14px 0}
-.fields label{min-width:0;display:flex;flex-direction:column}
-.fields label:last-child{display:block}
-.fields input,.fields select{display:block;width:100%}
-.fields input[type=checkbox]{display:inline}
-.item summary{color:var(--blue);line-height:1.55}
-.link{color:var(--blue);font-weight:700;text-decoration:underline}
-.diagrams{display:flex;flex-wrap:wrap;gap:6px;margin-block:10px}
-.diagrams span{background:white;display:flex;gap:6px;align-items:center;padding:6px 9px;border-radius:5px;font-size:1.05rem;font-weight:800;font-variant-numeric:tabular-nums}
-.diagrams b{font-size:1.5rem}
+
+.board {
+  padding: 14px 18px;
+  border-inline-start: 5px solid #19614b;
+  background: #e0f5ed;
+  color: #0b4534;
+  border-radius: 5px;
+}
+.board strong {
+  display: block;
+  font-size: 1.45rem;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+.fields label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fields label:last-child {
+  display: block;
+}
+.fields input,
+.fields select {
+  display: block;
+  width: 100%;
+}
+.fields input[type="checkbox"] {
+  display: inline;
+  width: auto;
+}
+.item summary {
+  color: var(--blue);
+  line-height: 1.55;
+}
+.link {
+  color: var(--blue);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.diagrams {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 10px;
+}
+.diagrams span {
+  background: white;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 9px;
+  border-radius: 5px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.diagrams b {
+  font-size: 1.5rem;
+}

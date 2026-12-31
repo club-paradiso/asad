@@ -9,6 +9,7 @@ import type { TranscriptSegment } from "@/types";
 export type Translate = (text: string, signal: AbortSignal) => Promise<string>;
 export type Channel = {
   manual?: boolean;
+  desktop?: boolean;
   forward: Translate;
   reverse: Translate;
   reserve?: Channel;

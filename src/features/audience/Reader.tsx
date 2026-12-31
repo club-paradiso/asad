@@ -244,11 +244,15 @@ function Feed({ room }: { room: string }) {
     voice.current = selected;
     lastSpoken.current = latest?.seq ?? 0;
     setSpeaking(true);
-    say(latest?.text || languageEndonym(language));
+    if (bulletin)
+      say(labels(language)[bulletin.revision > 1 ? 9 : 8] + ". " + describe(bulletin.details, language));
+    else say(latest?.text || languageEndonym(language));
   }
   useEffect(() => {
     if (!speaking || !latest || latest.seq <= lastSpoken.current) return;
-    const next = lines.filter((line) => line.seq > lastSpoken.current && line.text);
+    const next = lines.filter(
+      (line) => line.seq > lastSpoken.current && line.text && !bulletin?.replaced.includes(line.seq),
+    );
     lastSpoken.current = latest.seq;
     // Combine short bursts, but don't replay a long backlog after reconnecting.
     if (next.length)

@@ -32,7 +32,7 @@ const words: Record<string, string[]> = {
     "최신 안내",
     "정정 안내",
     "촬영 금지",
-    "번 창구",
+    "{n}번 창구",
     "이전 안내",
   ],
   en: [
@@ -47,7 +47,7 @@ const words: Record<string, string[]> = {
     "Latest notice",
     "Correction",
     "No photography",
-    " · Desk",
+    "Desk {n}",
     "Previous notice",
   ],
   ja: [
@@ -62,7 +62,7 @@ const words: Record<string, string[]> = {
     "最新情報",
     "訂正",
     "撮影禁止",
-    "番窓口",
+    "{n}番窓口",
     "以前の案内",
   ],
   zh: [
@@ -77,7 +77,7 @@ const words: Record<string, string[]> = {
     "最新通知",
     "更正",
     "禁止拍照",
-    "号窗口",
+    "{n}号窗口",
     "先前通知",
   ],
   vi: [
@@ -92,7 +92,7 @@ const words: Record<string, string[]> = {
     "Thông báo",
     "Đính chính",
     "Cấm chụp ảnh",
-    " · Quầy",
+    "Quầy {n}",
     "Thông báo cũ",
   ],
   fr: [
@@ -107,7 +107,7 @@ const words: Record<string, string[]> = {
     "Annonce",
     "Rectification",
     "Photos interdites",
-    " · Guichet",
+    "Guichet {n}",
     "Ancienne annonce",
   ],
   es: [
@@ -122,7 +122,7 @@ const words: Record<string, string[]> = {
     "Aviso",
     "Corrección",
     "Prohibido fotografiar",
-    " · Ventanilla",
+    "Ventanilla {n}",
     "Aviso anterior",
   ],
 };
@@ -135,7 +135,7 @@ export function describe(d: Details, lang: string) {
     d.time,
     d.spot && spotName(d.spot, lang),
     d.floor && d.floor + "F",
-    d.desk && d.desk + l[11],
+    d.desk && l[11].replace("{n}", d.desk),
     d.won && "₩" + Number(d.won).toLocaleString("en-US"),
     d.noPhoto && l[10],
   ]
@@ -174,4 +174,19 @@ export function needsCheck(text: string) {
   return /\d|변경|정정|취소|금지|말아|마세요|안\s*됩|정문|동문|서문|남문|북문|주차장|아니라|\b(?:not|never|cancelled|instead|changed|must|prohibited)\b/i.test(
     text,
   );
+}
+
+// This flags formatting differences too. Let an operator verify equivalent
+// forms such as 3 pm / 15:00 instead of rewriting a time automatically.
+export function numericDifference(original: string, translation: string) {
+  const digits = (s: string) =>
+    (
+      s
+        .normalize("NFKC")
+        .replace(/(\d),(?=\d{3}(?:\D|$))/gu, "$1")
+        .match(/\p{Nd}+/gu) ?? []
+    )
+      .sort()
+      .join("|");
+  return digits(original) !== digits(translation);
 }

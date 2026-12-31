@@ -1,0 +1,63 @@
+{
+  "opus": {
+    "nonempty": 1000,
+    "BLEU": 18.509,
+    "CHRF": 45.494,
+    "digit_subset": {
+      "total": 132,
+      "nonempty": 132,
+      "matching": 83
+    },
+    "output_sha256": "7e9b6dd776e05e705aac4722152fcf813fabd0ad80b280223f4e2c72ede2077f"
+  },
+  "m2m": {
+    "nonempty": 1000,
+    "BLEU": 20.017,
+    "CHRF": 47.454,
+    "digit_subset": {
+      "total": 132,
+      "nonempty": 132,
+      "matching": 118
+    },
+    "output_sha256": "c2844c11f3e8c0e5d112b263d56583d73ce8f9842882410ee08c2e2c3cabc969"
+  },
+  "checkedOpus": {
+    "nonempty": 830,
+    "BLEU": 14.869,
+    "CHRF": 38.911,
+    "digit_subset": {
+      "total": 132,
+      "nonempty": 75,
+      "matching": 62
+    },
+    "output_sha256": "6a215da6455127bcca138caf324b86a514a13595703d8d8f6e6f10ab8f02fbb6"
+  },
+  "checkedM2m": {
+    "nonempty": 899,
+    "BLEU": 17.6,
+    "CHRF": 43.087,
+    "digit_subset": {
+      "total": 132,
+      "nonempty": 106,
+      "matching": 96
+    },
+    "output_sha256": "4884f6fd7aa85105c56d493a9e02fde34b3510a730bdb4651da18506e71591be"
+  },
+  "hybrid": {
+    "nonempty": 917,
+    "BLEU": 17.066,
+    "CHRF": 42.575,
+    "digit_subset": {
+      "total": 132,
+      "nonempty": 109,
+      "matching": 94
+    },
+    "output_sha256": "f772917251cd151869429987b2e5aa4fa1d00a3ecb29057bee474d97c0068f62"
+  },
+  "signatures": [
+    "nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp|version:2.6.0",
+    "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0"
+  ],
+  "fallback_recovered": 87,
+  "note": "Blanks included. Automatic draft metrics do not measure human adequacy or comprehension. Digit subset is exploratory."
+}

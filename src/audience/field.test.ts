@@ -102,3 +102,45 @@ it("limits alternate QR origins to literal private IPs", () => {
   ])
     expect(lanOrigin("http://" + host)).toBe("");
 });
+
+it("records 50 simultaneous local replies exactly once without losing a caption", async () => {
+  const keys = await create();
+  for (const base of [0, 1])
+    await operate({
+      ...keys,
+      action: "notice",
+      base,
+      details: { ...blank, spot: base ? "east" : "main" },
+      check: true,
+    });
+  const replies = Array.from({ length: 50 }, (_, i) => ({
+    action: "reply",
+    room: keys.room,
+    rev: 2,
+    token: String(i).padStart(32, "0"),
+    value: i < 30 ? "new" : i < 37 ? "old" : i < 40 ? "unknown" : "seen",
+  }));
+  await Promise.all([
+    ...replies.map((r) => operate(r)),
+    ...replies.map((r) => operate({ ...r, value: "seen" })),
+    operate({
+      ...keys,
+      action: "publish",
+      line: { seq: 1, revision: 1, original: "안내", translations: { "en-US": "Notice" } },
+    }),
+  ]);
+  expect(await operate({ ...keys, action: "inbox" })).toMatchObject({
+    counts: { new: 30, old: 7, unknown: 3, seen: 10 },
+  });
+  expect(await operate({ room: keys.room, action: "view" })).toMatchObject({ lines: [{ seq: 1 }] });
+  await operate({ ...keys, action: "end" });
+});
+
+import { numericDifference } from "./notice";
+it("requires confirmation for changed digits even in manually supplied drafts", () => {
+  expect(numericDifference("오후 3시 30분", "At 4:30 pm")).toBe(true);
+  expect(numericDifference("₩12,345", "12345 won")).toBe(false);
+  expect(numericDifference("B1", "B1, B1")).toBe(true);
+  expect(renderNotice({ ...blank, desk: "12" }, "en-US")).toBe("Desk 12");
+  expect(renderNotice({ ...blank, desk: "12" }, "ko-KR")).toBe("12번 창구");
+});

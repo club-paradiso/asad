@@ -87,5 +87,5 @@ export async function desktop(source: string, target: string, signal: AbortSigna
   const sample = source === "ko-KR" ? "안녕하세요." : "Good morning.";
   const translated = await forward(sample, signal);
   await reverse(translated, signal);
-  return { forward, reverse, dispose() {} };
+  return { desktop: true, forward, reverse, dispose() {} };
 }
