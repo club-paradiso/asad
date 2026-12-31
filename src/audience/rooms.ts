@@ -246,6 +246,75 @@ function storage() {
   };
 }
 
+type ResponseCommand = Extract<z.infer<typeof command>, { action: "reply" }>;
+function recordReply(current: Room, next: Room, cmd: ResponseCommand) {
+  if (cmd.language && !current.languages.includes(cmd.language)) return new AudienceError(400);
+  if (!current.notice?.check || current.notice.revision !== cmd.rev) return new AudienceError(409);
+  const old = next.replies ?? {};
+  const order = next.orders?.[cmd.token] ?? 0;
+  if (order && (cmd.order ?? 0) <= order) return;
+  const locale = cmd.language ?? next.locales?.[cmd.token] ?? current.source;
+  const value = cmd.value === "seen" && old[cmd.token] ? old[cmd.token] : cmd.value;
+  if (!cmd.order && old[cmd.token] === value && locale === next.locales?.[cmd.token]) return;
+  if (!old[cmd.token] && Object.keys(old).length >= 500) return new AudienceError(429);
+  // Copy-on-first-write. A failed CAS never mutates the initial snapshot.
+  if (next.replies === current.replies) {
+    next.replies = { ...old };
+    next.orders = { ...current.orders };
+    next.locales = { ...current.locales };
+  }
+  next.replies![cmd.token] = value;
+  next.locales![cmd.token] = locale;
+  if (cmd.order) next.orders![cmd.token] = cmd.order;
+}
+
+type ResponseRequest = {
+  cmd: ResponseCommand;
+  resolve: (v: { ok: true }) => void;
+  reject: (e: unknown) => void;
+};
+const batches = new Map<string, ResponseRequest[]>();
+async function flushReplies(key: string, store: ReturnType<typeof storage>, jobs: ResponseRequest[]) {
+  try {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const entry = await store.read(key);
+      if (!entry || expired(entry.value, Date.now())) throw new AudienceError(410);
+      const current = entry.value,
+        next = { ...current };
+      const results = jobs.map(({ cmd }) => recordReply(current, next, cmd));
+      if (next.replies === current.replies || (await store.write(key, entry, next))) {
+        jobs.forEach(({ resolve, reject }, i) => (results[i] ? reject(results[i]) : resolve({ ok: true })));
+        return;
+      }
+      // Re-read the entire revision on contention with another server or
+      // the host. A newly corrected notice invalidates the old batch.
+      await new Promise((resolve) => setTimeout(resolve, 5 + Math.random() * 20 * (attempt + 1)));
+    }
+    throw new AudienceError(503);
+  } catch (e) {
+    for (const job of jobs) job.reject(e);
+  }
+}
+
+// A burst shares one read and CAS per room per instance. Do not acknowledge a
+// queued response until the backing store accepted that exact room revision.
+function batchReply(key: string, store: ReturnType<typeof storage>, cmd: ResponseCommand) {
+  let jobs = batches.get(key);
+  if (!jobs) {
+    if (batches.size >= 128) throw new AudienceError(429);
+    const batch: ResponseRequest[] = [];
+    jobs = batch;
+    batches.set(key, batch);
+    setTimeout(() => {
+      batches.delete(key);
+      void flushReplies(key, store, batch);
+    }, 12);
+  }
+  if (jobs.length >= 500) throw new AudienceError(429);
+  const queue = jobs;
+  return new Promise<{ ok: true }>((resolve, reject) => queue.push({ cmd, resolve, reject }));
+}
+
 export async function operate(input: unknown, watch?: AbortSignal) {
   const parsed = command.safeParse(input);
   if (!parsed.success) throw new AudienceError(400);
@@ -253,6 +322,7 @@ export async function operate(input: unknown, watch?: AbortSignal) {
   const store = storage();
   const room = cmd.action === "create" ? token() : cmd.room;
   const key = "asad:audience:v1:" + room;
+  if (store !== local && cmd.action === "reply") return batchReply(key, store, cmd);
   if (cmd.action === "create") {
     const host = token();
     const now = Date.now();
@@ -319,18 +389,9 @@ export async function operate(input: unknown, watch?: AbortSignal) {
     }
     const next = { ...current };
     if (cmd.action === "reply") {
-      if (!current.notice?.check || current.notice.revision !== cmd.rev) throw new AudienceError(409);
-      const old = current.replies ?? {};
-      const order = current.orders?.[cmd.token] ?? 0;
-      if (order && (cmd.order ?? 0) <= order) return { ok: true };
-      const locale = cmd.language ?? current.locales?.[cmd.token] ?? current.source;
-      const value = cmd.value === "seen" && old[cmd.token] ? old[cmd.token] : cmd.value;
-      if (!cmd.order && old[cmd.token] === value && locale === current.locales?.[cmd.token])
-        return { ok: true };
-      if (!old[cmd.token] && Object.keys(old).length >= 500) throw new AudienceError(429);
-      next.replies = { ...old, [cmd.token]: value };
-      next.locales = { ...current.locales, [cmd.token]: locale };
-      if (cmd.order) next.orders = { ...current.orders, [cmd.token]: cmd.order };
+      const failure = recordReply(current, next, cmd);
+      if (failure) throw failure;
+      if (next.replies === current.replies) return { ok: true };
     } else if (cmd.action === "ask") {
       if (current.inbox.length >= 32) throw new AudienceError(429);
       next.inbox = [...current.inbox, { id: token(), language: cmd.language, text: cmd.text }];
