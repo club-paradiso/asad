@@ -1,3 +1,4 @@
+import { reduceEcho } from "./echo";
 import {
   hasTranscriptContent,
   hasUnknownTranscriptToken,
@@ -19,6 +20,7 @@ export function speechProfile(cores: number, memory?: number) {
 export interface LocalSpeechOptions {
   audience?: {
     profile: ReturnType<typeof speechProfile>;
+    echoGuard?: boolean;
     onPressure: (pending: number, lost: number) => void;
   };
   /** `speech` is Korean Whisper tiny (WASM); `speechTurbo` is multilingual large-v3-turbo (WebGPU). */
@@ -178,6 +180,7 @@ export class LocalSpeechProvider extends BaseSpeechProvider {
     const start = performance.now();
     const options = this.model === "speechTurbo" ? { language: this.language ?? undefined } : undefined;
     if (this.audience) {
+      if (this.audience.echoGuard && !preview) samples = reduceEcho(samples);
       let peak = 0;
       for (const v of samples) peak = Math.max(peak, Math.abs(v));
       if (peak > 0 && peak < 0.35) {

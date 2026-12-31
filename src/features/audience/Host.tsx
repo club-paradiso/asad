@@ -450,6 +450,7 @@ function Host({
           language: source,
           audience: {
             profile: selected,
+            echoGuard:ambient,
             onPressure(pending, lost) {
               if (speech.current === provider) setPressure({ pending, lost });
             },

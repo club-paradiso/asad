@@ -61,6 +61,7 @@ try {
       const host = new LocalSpeechProvider({
         audience: {
           profile: "economy",
+          echoGuard: process.argv.includes("--reduce-echo"),
           onPressure: (_, n) => {
             drops = n;
           },
