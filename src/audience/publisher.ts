@@ -1,3 +1,4 @@
+import { guidance, type Mode } from "./modes";
 import { SessionContext, type Cue } from "./context";
 import { Booth } from "./memory";
 import { follow, prepared, type Position, type ScriptRow } from "./script";
@@ -108,6 +109,7 @@ export class Publisher {
     private selective = false,
     private rows: ScriptRow[] = [],
     private booth = new Booth(),
+    private mode: Mode = "general",
   ) {
     this.count = baseline;
   }
@@ -167,7 +169,7 @@ export class Publisher {
             seq,
             revision,
             original: line.original,
-            approved: true,
+            approved: this.mode !== "medical",
             fixed: { ...line.translations, [language]: text.trim() },
           }
         : { seq, revision, original: text.trim() };
@@ -271,6 +273,7 @@ export class Publisher {
         this.cues = this.context.cues(original, seq, work.fixed);
         if (
           (work.human ||
+            guidance(this.mode, original).hold ||
             this.review ||
             this.booth.hints(original).length > 0 ||
             (this.selective &&

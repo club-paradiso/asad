@@ -1,6 +1,7 @@
 "use client";
 
 import { numericDifference } from "@/audience/notice";
+import { profiles, guidance, type Mode } from "@/audience/modes";
 import { BoardEditor } from "./Board";
 import { Script } from "./Script";
 import type { ScriptRow } from "@/audience/script";
@@ -139,7 +140,9 @@ function Host({
   const [keys, setKeys] = useState<Keys>();
   const [selective, setSelective] = useState(true);
   const [script, saveScript] = useState<ScriptRow[]>([]);
-  const [review, setReview] = useState(false);
+  const [mode, setMode] = useState<Mode>("general");
+  const [manualReview, setReview] = useState(false);
+  const review = manualReview || mode === "medical";
   const [publication, setPublication] = useState(initial);
   const [stats, setStats] = useState<{ counts: Counts; revision: number }>();
   const [questions, setQuestions] = useState<Incoming[]>([]);
@@ -358,6 +361,7 @@ function Host({
         selective,
         script,
         booth,
+        mode,
       );
       setKeys(result);
       onAir(true);
@@ -515,6 +519,29 @@ function Host({
             </p>
           </div>
         )}
+        <div className={s.item}>
+          <label className={s.row}>
+            발표 분야
+            <select
+              aria-label="발표 분야"
+              value={mode}
+              disabled={!!busy}
+              onChange={(e) => setMode(e.target.value as Mode)}
+            >
+              {Object.entries(profiles).map(([key, p]) => (
+                <option key={key} value={key}>
+                  {p.title}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>{profiles[mode].prompt}</p>
+          {mode !== "general" && (
+            <small>
+              분야별 한영 용어가 나오면 검토를 요청해요. 원고에서 찾은 문장과 용어는 진행자만 볼 수 있어요.
+            </small>
+          )}
+        </div>
         <h2>청중 언어</h2>
         <div className={s.tags}>
           <span>{languageEndonym(source)} · 원문</span>
@@ -632,7 +659,7 @@ function Host({
             <input
               type="checkbox"
               checked={review}
-              disabled={!!busy}
+              disabled={!!busy || mode === "medical"}
               onChange={(event) => setReview(event.target.checked)}
             />{" "}
             송출 전 검토
@@ -683,7 +710,7 @@ function Host({
     <section className={s.setup}>
       <div className={s.row}>
         <b role="status">
-          {lost ? "연결 재시도 중" : "● 공유 중"} · {targets.length + 1}개 언어
+          {lost ? "연결 재시도 중" : "● 공유 중"} · {targets.length + 1}개 언어 · {profiles[mode].title}
         </b>
         <button
           className={s.stop}
@@ -826,6 +853,8 @@ function Host({
         <Review
           key={publication.draft.ticket}
           line={publication.draft}
+          mode={mode}
+          script={script}
           targets={targets}
           decide={(line, translations) => publisher.current?.decide(line, translations)}
           revise={(line, text) => {
@@ -885,6 +914,8 @@ function Host({
 }
 
 function Review({
+  mode,
+  script,
   line,
   targets,
   decide,
@@ -892,6 +923,8 @@ function Review({
 }: {
   line: Caption;
   targets: string[];
+  mode: Mode;
+  script: ScriptRow[];
   decide: (draft: Caption, translations?: Record<string, string>) => void;
   revise: (draft: Caption, text: string) => void;
 }) {
@@ -899,6 +932,8 @@ function Review({
   const [translations, setTranslations] = useState(line.translations);
   const changed = original.trim() !== line.original;
   const [checked, confirm] = useState(false);
+  const [medical, acknowledge] = useState(false);
+  const cue = guidance(mode, line.original, script);
   const different = targets.filter(
     (t) => translations[t]?.trim() && numericDifference(original, translations[t]),
   );
@@ -906,6 +941,19 @@ function Review({
   return (
     <section className={s.item} aria-label="검토 대기">
       <h2>송출 전 검토</h2>
+      {mode !== "general" && (
+        <aside aria-label="분야별 대조">
+          <b>{profiles[mode].title}</b>
+          <p>{profiles[mode].prompt}</p>
+          {cue.passage && <p>인용 위치 · {cue.passage}</p>}
+          {cue.terms.length > 0 && <p>{cue.terms.map((t) => t.join(" → ")).join(" · ")}</p>}
+          {cue.sources.map((r) => (
+            <p key={r.row} dir="auto">
+              관련 원고 {r.row}행 · {r.text}
+            </p>
+          ))}
+        </aside>
+      )}
       <label>
         발표 원문
         <textarea
@@ -914,6 +962,7 @@ function Review({
           value={original}
           onChange={(e) => {
             confirm(false);
+            acknowledge(false);
             setOriginal(e.target.value);
           }}
         />
@@ -930,11 +979,18 @@ function Review({
             placeholder="번역을 확인할 수 없어요. 직접 입력하세요."
             onChange={(e) => {
               confirm(false);
+              acknowledge(false);
               setTranslations({ ...translations, [lang]: e.target.value });
             }}
           />
         </label>
       ))}
+      {mode === "medical" && !changed && (
+        <label>
+          <input type="checkbox" checked={medical} onChange={(e) => acknowledge(e.target.checked)} /> 의료진
+          또는 담당 통역사가 공개할 문장을 확인했어요
+        </label>
+      )}
       {warning && (
         <label>
           <input type="checkbox" checked={checked} onChange={(e) => confirm(e.target.checked)} /> 원문과 숫자
@@ -950,7 +1006,11 @@ function Review({
         ) : (
           <button
             className={s.primary}
-            disabled={(warning && !checked) || targets.some((lang) => !translations[lang]?.trim())}
+            disabled={
+              (mode === "medical" && !medical) ||
+              (warning && !checked) ||
+              targets.some((lang) => !translations[lang]?.trim())
+            }
             onClick={() => decide(line, translations)}
           >
             승인하고 보내기
