@@ -1,5 +1,7 @@
 "use client";
 
+import { Board } from "./Board";
+import { labels, describe } from "@/audience/notice";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AudienceError, send, type View } from "@/audience/protocol";
 import { languageEndonym, languageDirection } from "@/lib/languages";
@@ -201,6 +203,8 @@ function Feed({ room }: { room: string }) {
 
   const lines = view?.lines ?? noLines;
   const latest = lines.at(-1);
+  const bulletin = view?.notice;
+  const lastNotice = useRef(0);
   const lastSpoken = useRef(0);
   const playback = useRef(0);
   function stop() {
@@ -256,6 +260,13 @@ function Feed({ room }: { room: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speaking, latest, lines]);
   useEffect(() => {
+    if (!bulletin || lastNotice.current >= bulletin.revision) return;
+    lastNotice.current = bulletin.revision;
+    if (speaking)
+      say(labels(language)[bulletin.revision > 1 ? 9 : 8] + ". " + describe(bulletin.details, language));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bulletin, language, speaking]);
+  useEffect(() => {
     window.speechSynthesis?.getVoices();
     return () => {
       playback.current = -1;
@@ -300,11 +311,13 @@ function Feed({ room }: { room: string }) {
       )}
       {warning && <p role="alert">{t[8]}</p>}
       {lost && <p role="status">{t[9]}</p>}
+      {bulletin && <Board notice={bulletin} language={language} />}
       <section aria-live="polite" aria-atomic="true" className={s.current} data-large={large}>
         {latest ? (
           <>
             <small>
-              #{latest.seq} {latest.revision > 1 && t[11]}
+              #{latest.seq} {latest.revision > 1 && t[11]}{" "}
+              {bulletin?.replaced.includes(latest.seq) && labels(language)[12]}
             </small>
             <div dir="auto">{latest.text || t[12]}</div>
             {(!latest.text || (showOriginal && language !== view.source)) && (
@@ -324,7 +337,8 @@ function Feed({ room }: { room: string }) {
         .map((line) => (
           <article className={s.item} key={line.seq}>
             <small>
-              #{line.seq} {line.revision > 1 && t[11]}
+              #{line.seq} {line.revision > 1 && t[11]}{" "}
+              {bulletin?.replaced.includes(line.seq) && labels(language)[12]}
             </small>
             <div dir="auto">{line.text || t[12]}</div>
             {(!line.text || (showOriginal && language !== view.source)) && (

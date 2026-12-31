@@ -1,5 +1,6 @@
 import { AudienceError, HISTORY, send, type Caption, type Keys } from "./protocol";
 import { hasConversationMismatch } from "@/counter/integrity";
+import { needsCheck } from "./notice";
 import { knownPhrase } from "@/counter/phrase-match";
 import type { TranscriptSegment } from "@/types";
 
@@ -85,6 +86,7 @@ export class Publisher {
     private source: string,
     private transmit = (line: Caption) => send({ ...keys, action: "publish", line }),
     private review = false,
+    private selective = false,
   ) {
     this.count = baseline;
   }
@@ -203,7 +205,12 @@ export class Publisher {
         if (this.closed || this.queue[0] !== work) continue;
         const { seq, revision, original } = work;
         const line = { seq, revision, original, translations: work.fixed };
-        if (this.review && !work.approved) {
+        if (
+          (this.review ||
+            (this.selective &&
+              (needsCheck(original) || Object.keys(work.fixed).length < this.channels.size))) &&
+          !work.approved
+        ) {
           // Repeated identical phrases can reuse an unpublished sequence
           // after a skip. Never reuse the previous form's private edits.
           this.draft = { ...line, ticket: ++this.ticket };

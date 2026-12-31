@@ -1,5 +1,6 @@
 "use client";
 
+import { BoardEditor } from "./Board";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -124,6 +125,7 @@ function Host({
   const [gate, setGate] = useState(false);
   const [access, setAccess] = useState("");
   const [keys, setKeys] = useState<Keys>();
+  const [selective, setSelective] = useState(true);
   const [review, setReview] = useState(false);
   const [publication, setPublication] = useState(initial);
   const [questions, setQuestions] = useState<Incoming[]>([]);
@@ -309,6 +311,7 @@ function Host({
         source,
         undefined,
         review,
+        selective,
       );
       setKeys(result);
       onAir(true);
@@ -466,6 +469,17 @@ function Host({
             />{" "}
             송출 전 검토
           </label>
+          {!review && (
+            <label style={{ display: "block" }}>
+              <input
+                type="checkbox"
+                disabled={!!busy}
+                checked={selective}
+                onChange={(e) => setSelective(e.target.checked)}
+              />{" "}
+              숫자·금지·변경 표현과 번역 실패는 승인 후 전송
+            </label>
+          )}
           <p>로컬 번역팩을 추가하면 자동으로 켜져요. 중요한 안내는 원문과 번역을 확인하고 보내세요.</p>
           <b>
             {review
@@ -583,6 +597,7 @@ function Host({
           }}
         />
       )}
+      <BoardEditor keys={keys} line={publication.lines[0]} />
       <h2>청중 질문 · {questions.length}</h2>
       {questions.map((q) => (
         <article key={q.id} className={s.item}>

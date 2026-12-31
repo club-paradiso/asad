@@ -13,6 +13,7 @@ import {
   type View,
 } from "./protocol";
 
+import { spots, type Notice } from "./notice";
 const idle = 90_000;
 const lifetime = 4 * 3600_000;
 const token = () => randomBytes(24).toString("base64url");
@@ -21,6 +22,15 @@ const language = z.string().refine((code) => languages.some((l) => l.id === code
 const text = z.string().trim().min(1).max(1200);
 const sequence = z.int().min(1).max(1000000);
 const auth = { room: secret, host: secret };
+const details = z.strictObject({
+  time: z.union([z.literal(""), z.iso.time({ precision: -1 })]),
+  date: z.union([z.literal(""), z.iso.date()]),
+  spot: z.union([z.literal(""), z.enum(spots)]),
+  won: z.string().regex(/^\d{0,11}$/),
+  floor: z.string().regex(/^(B?\d{1,3})?$/),
+  desk: z.string().regex(/^\d{0,4}$/),
+  noPhoto: z.boolean(),
+});
 const command = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("create"),
@@ -32,6 +42,13 @@ const command = z.discriminatedUnion("action", [
     room: secret,
     language: language.optional(),
     version: z.int().optional(),
+  }),
+  z.strictObject({
+    action: z.literal("notice"),
+    ...auth,
+    base: z.int().nonnegative(),
+    details,
+    seq: sequence.optional(),
   }),
   z.strictObject({ action: z.literal("ask"), room: secret, language, text: text.max(300) }),
   z.strictObject({ action: z.literal("inbox"), ...auth }),
@@ -54,6 +71,7 @@ type Room = {
   source: string;
   languages: string[];
   version: number;
+  notice?: Notice;
   until: number;
   active: number;
   lines: Caption[];
@@ -184,6 +202,7 @@ export async function operate(input: unknown) {
       const { source, languages, version } = current;
       const language = cmd.language ?? source;
       const result: View = { source, languages, version };
+      if (current.notice) result.notice = current.notice;
       if (cmd.version !== version)
         result.lines = current.lines.map(({ seq, revision, original, translations }) => ({
           seq,
@@ -204,6 +223,22 @@ export async function operate(input: unknown) {
     } else {
       if (cmd.action === "inbox" && now - current.active < 15000) return { questions: current.inbox };
       next.active = now;
+      if (cmd.action === "notice") {
+        const old = current.notice;
+        if ((old?.revision ?? 0) !== cmd.base) throw new AudienceError(409);
+        if (cmd.seq && !current.lines.some((l) => l.seq === cmd.seq)) throw new AudienceError(409);
+        if (!Object.values(cmd.details).some(Boolean)) throw new AudienceError(400);
+        const replaced = [...(old?.replaced ?? [])];
+        if (old?.seq && old.seq !== cmd.seq) replaced.push(old.seq);
+        next.notice = {
+          revision: cmd.base + 1,
+          details: cmd.details,
+          previous: old?.details,
+          seq: cmd.seq,
+          replaced: replaced.slice(-HISTORY),
+        };
+        next.version++;
+      }
       if (cmd.action === "dismiss") next.inbox = current.inbox.filter((q) => q.id !== cmd.id);
       if (cmd.action === "publish") {
         const line = cmd.line;
@@ -224,7 +259,11 @@ export async function operate(input: unknown) {
       }
     }
     if (await store.write(key, entry, next)) {
-      return cmd.action === "inbox" ? { questions: next.inbox } : { ok: true };
+      return cmd.action === "inbox"
+        ? { questions: next.inbox }
+        : cmd.action === "notice"
+          ? { notice: next.notice }
+          : { ok: true };
     }
   }
   throw new AudienceError(503);

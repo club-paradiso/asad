@@ -245,3 +245,11 @@
 .wrapper:lang(ko) {
   word-break: keep-all;
 }
+.board{padding:14px 18px;border-inline-start:5px solid #19614b;background:#e0f5ed;color:#0b4534;border-radius:5px}
+.board strong{display:block;font-size:1.45rem}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px;margin:14px 0}
+.fields label{min-width:0;display:flex;flex-direction:column}
+.fields label:last-child{display:block}
+.fields input,.fields select{display:block;width:100%}
+.fields input[type=checkbox]{display:inline}
+.item summary{color:var(--blue);line-height:1.55}
