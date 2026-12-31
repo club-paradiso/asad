@@ -13,7 +13,12 @@ import { LocalSpeechProvider } from "../../src/providers/offline/speech.ts";
 const [root, fixtures] = process.argv.slice(2);
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const meta = await readFile(resolve(fixtures, "rows.json"));
-assert.equal(hash(meta), "ef0d1aacf545b527dc4ad07379938182f184a993f6d630c1f4380d38a6aecf9b");
+assert.equal(
+  hash(meta),
+  process.argv.includes("--holdout")
+    ? "90155b11ef9c2acce19ef779610cb65c56edc4090831bf52977d81055a851651"
+    : "ef0d1aacf545b527dc4ad07379938182f184a993f6d630c1f4380d38a6aecf9b",
+);
 const rows = JSON.parse(meta);
 const { speech } = JSON.parse(await readFile("src/providers/offline/models.json", "utf8"));
 const weights = resolve(root, speech.repo, speech.revision);

@@ -1,5 +1,7 @@
 # Audience Mode · 청중 자막
 
+[새 검토 기능, 언어별 재안내와 5,000문장 평가 방법](audience-reliability.md)
+
 [현장 운영과 평가 안내](audience-field.md)에서 원고, 정정, 이해도 확인, 통역사 배정과 로컬 네트워크 사용법을 확인하세요.
 
 ## 무료로 발표하기

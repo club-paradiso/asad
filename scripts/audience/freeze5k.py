@@ -1,8 +1,12 @@
 """Run from the repository root on the pre-Phase 8 tree. Never ship corpora."""
 
-import hashlib, json, re, sys, zipfile
-from pathlib import Path
+import hashlib
+import json
+import re
+import sys
+import zipfile
 from collections import Counter
+from pathlib import Path
 
 out, old = map(Path, sys.argv[1:3])
 
@@ -167,12 +171,12 @@ take("lecture", "lecture", 500)
 for tag in ["correction", "conditional", "negative", "number"]:
     take("risk", tag, 250)
 assert len(rows) == 5000
-manifest = dict(
-    archives=archive,
-    counts=dict(Counter(r[1] for r in rows)),
-    corpus="ASAD-5k-v1",
-    n=len(rows),
-)
+manifest = {
+    "archives": archive,
+    "counts": dict(Counter(r[1] for r in rows)),
+    "corpus": "ASAD-5k-v1",
+    "n": len(rows),
+}
 for k, lines in [
     ("src", [r[4] for r in rows]),
     ("ref", [r[5] for r in rows]),
