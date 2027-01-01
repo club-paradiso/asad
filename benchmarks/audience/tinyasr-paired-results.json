@@ -1,0 +1,522 @@
+{
+  "new-en": {
+    "manifest": "f817b2f4712d1715624feb5913ae9c0fe44e1114b2a17ff3ec3c33ef01583277",
+    "models": [
+      {
+        "name": "normal",
+        "loadMs": 640.275881,
+        "relaxed": true
+      },
+      {
+        "name": "low",
+        "loadMs": 556.234136,
+        "relaxed": true
+      }
+    ],
+    "expected": 100,
+    "n": 100,
+    "complete": true,
+    "results": {
+      "normal": {
+        "cer": 0.04111690702669531,
+        "edits": 402,
+        "chars": 9777,
+        "wer": 0.08208208208208208,
+        "nameMarker": {
+          "matched": 11,
+          "eligible": 11
+        },
+        "exact": 33,
+        "blank": 0,
+        "repetition": 0,
+        "digits": {
+          "matched": 10,
+          "eligible": 15
+        },
+        "negMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "conditionMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "audioMs": 889420,
+        "rtf": 0.720496353140249,
+        "cpuPercent": 98.75435968783144,
+        "total": {
+          "p50": 6339.3183365,
+          "p95": 9862.180468999984
+        },
+        "stream": {
+          "p50": 5953.812514500009,
+          "p95": 9535.157754000014
+        },
+        "finish": {
+          "p50": 204.8575954999833,
+          "p95": 1262.3258659999992
+        },
+        "maxRss": 352845824,
+        "maxWasm": 94240768
+      },
+      "low": {
+        "cer": 0.04081006443694385,
+        "edits": 399,
+        "chars": 9777,
+        "wer": 0.08208208208208208,
+        "nameMarker": {
+          "matched": 11,
+          "eligible": 11
+        },
+        "exact": 33,
+        "blank": 0,
+        "repetition": 0,
+        "digits": {
+          "matched": 10,
+          "eligible": 15
+        },
+        "negMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "conditionMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "audioMs": 889420,
+        "rtf": 0.5368405083638779,
+        "cpuPercent": 99.22903775932149,
+        "total": {
+          "p50": 4935.831166000002,
+          "p95": 6868.139427999995
+        },
+        "stream": {
+          "p50": 4671.719505499999,
+          "p95": 6620.891261000012
+        },
+        "finish": {
+          "p50": 202.5928555000064,
+          "p95": 1309.0135530000007
+        },
+        "maxRss": 352845824,
+        "maxWasm": 94240768
+      }
+    }
+  },
+  "new-ja": {
+    "manifest": "bdbd638a2e9d96723d3906f908896288fdd210a538c3f282c84d1e675a11969c",
+    "models": [
+      {
+        "name": "normal",
+        "loadMs": 875.5562050000001,
+        "relaxed": true
+      },
+      {
+        "name": "low",
+        "loadMs": 655.3085370000001,
+        "relaxed": true
+      }
+    ],
+    "expected": 100,
+    "n": 100,
+    "complete": true,
+    "results": {
+      "normal": {
+        "cer": 0.10687732342007435,
+        "edits": 460,
+        "chars": 4304,
+        "wer": 0.1312883435582822,
+        "nameMarker": {
+          "matched": 8,
+          "eligible": 8
+        },
+        "exact": 7,
+        "blank": 0,
+        "repetition": 0,
+        "digits": {
+          "matched": 21,
+          "eligible": 26
+        },
+        "negMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "conditionMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "audioMs": 1097820,
+        "rtf": 0.9168027517325247,
+        "cpuPercent": 98.8292935346827,
+        "total": {
+          "p50": 10429.519546499985,
+          "p95": 13751.582521000004
+        },
+        "stream": {
+          "p50": 8933.259470999998,
+          "p95": 13327.01003200002
+        },
+        "finish": {
+          "p50": 347.77363150000747,
+          "p95": 4408.0739490000415
+        },
+        "maxRss": 392052736,
+        "maxWasm": 105119744
+      },
+      "low": {
+        "cer": 0.10687732342007435,
+        "edits": 460,
+        "chars": 4304,
+        "wer": 0.1312883435582822,
+        "nameMarker": {
+          "matched": 8,
+          "eligible": 8
+        },
+        "exact": 7,
+        "blank": 0,
+        "repetition": 0,
+        "digits": {
+          "matched": 21,
+          "eligible": 26
+        },
+        "negMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "conditionMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "audioMs": 1097820,
+        "rtf": 0.8988321882795,
+        "cpuPercent": 99.13441262638665,
+        "total": {
+          "p50": 10476.125021500047,
+          "p95": 13434.422768000048
+        },
+        "stream": {
+          "p50": 8866.68032699998,
+          "p95": 12330.753364999997
+        },
+        "finish": {
+          "p50": 364.0096674999804,
+          "p95": 4247.541258999961
+        },
+        "maxRss": 392052736,
+        "maxWasm": 105119744
+      }
+    }
+  },
+  "new-ko": {
+    "manifest": "ab1be5654773b5e1240607625b8665efe876ea6b899cba4c4e2d27e6e70dff01",
+    "models": [
+      {
+        "name": "normal",
+        "loadMs": 847.838776,
+        "relaxed": true
+      },
+      {
+        "name": "low",
+        "loadMs": 641.806642,
+        "relaxed": true
+      }
+    ],
+    "expected": 500,
+    "n": 500,
+    "complete": true,
+    "results": {
+      "normal": {
+        "cer": 0.05997956900325923,
+        "edits": 1233,
+        "chars": 20557,
+        "wer": 0.1458820093457944,
+        "nameMarker": {
+          "matched": 58,
+          "eligible": 60
+        },
+        "exact": 240,
+        "blank": 0,
+        "repetition": 0,
+        "digits": {
+          "matched": 73,
+          "eligible": 120
+        },
+        "negMarker": {
+          "matched": 77,
+          "eligible": 78
+        },
+        "conditionMarker": {
+          "matched": 22,
+          "eligible": 22
+        },
+        "audioMs": 5471520,
+        "rtf": 0.9081420632551822,
+        "cpuPercent": 98.37095265594606,
+        "total": {
+          "p50": 9952.1206715,
+          "p95": 13534.60044000001
+        },
+        "stream": {
+          "p50": 8623.783221499994,
+          "p95": 11268.026942
+        },
+        "finish": {
+          "p50": 319.95015850001073,
+          "p95": 4255.998931
+        },
+        "maxRss": 375672832,
+        "maxWasm": 98369536
+      },
+      "low": {
+        "cer": 0.0597363428515834,
+        "edits": 1228,
+        "chars": 20557,
+        "wer": 0.14602803738317757,
+        "nameMarker": {
+          "matched": 58,
+          "eligible": 60
+        },
+        "exact": 240,
+        "blank": 0,
+        "repetition": 0,
+        "digits": {
+          "matched": 74,
+          "eligible": 120
+        },
+        "negMarker": {
+          "matched": 77,
+          "eligible": 78
+        },
+        "conditionMarker": {
+          "matched": 22,
+          "eligible": 22
+        },
+        "audioMs": 5471520,
+        "rtf": 0.8817611869846037,
+        "cpuPercent": 98.25671944639473,
+        "total": {
+          "p50": 9593.959361500001,
+          "p95": 13011.337620000006
+        },
+        "stream": {
+          "p50": 8446.344614499987,
+          "p95": 11428.32771099999
+        },
+        "finish": {
+          "p50": 323.95813199999975,
+          "p95": 3823.49237
+        },
+        "maxRss": 375672832,
+        "maxWasm": 98369536
+      }
+    }
+  },
+  "new-vi": {
+    "manifest": "06e83a423f3e6d378d65a94df4672a17666be930ce7a15d802c3db7fdde8a7cf",
+    "models": [
+      {
+        "name": "normal",
+        "loadMs": 395.353874,
+        "relaxed": true
+      },
+      {
+        "name": "low",
+        "loadMs": 466.96755499999995,
+        "relaxed": true
+      }
+    ],
+    "expected": 100,
+    "n": 100,
+    "complete": true,
+    "results": {
+      "normal": {
+        "cer": 0.03592053592053592,
+        "edits": 311,
+        "chars": 8658,
+        "wer": 0.06087981146897094,
+        "nameMarker": {
+          "matched": 13,
+          "eligible": 13
+        },
+        "exact": 39,
+        "blank": 0,
+        "repetition": 0,
+        "digits": {
+          "matched": 7,
+          "eligible": 16
+        },
+        "negMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "conditionMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "audioMs": 1041660,
+        "rtf": 1.103616740825221,
+        "cpuPercent": 98.67415861476816,
+        "total": {
+          "p50": 11711.624708000003,
+          "p95": 14304.173869999999
+        },
+        "stream": {
+          "p50": 10015.82133050001,
+          "p95": 12216.989807999984
+        },
+        "finish": {
+          "p50": 1796.662283999991,
+          "p95": 2400.3390139999974
+        },
+        "maxRss": 365494272,
+        "maxWasm": 96468992
+      },
+      "low": {
+        "cer": 0.03592053592053592,
+        "edits": 311,
+        "chars": 8658,
+        "wer": 0.06087981146897094,
+        "nameMarker": {
+          "matched": 13,
+          "eligible": 13
+        },
+        "exact": 39,
+        "blank": 0,
+        "repetition": 0,
+        "digits": {
+          "matched": 7,
+          "eligible": 16
+        },
+        "negMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "conditionMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "audioMs": 1041660,
+        "rtf": 0.9683908749572803,
+        "cpuPercent": 98.7966467531576,
+        "total": {
+          "p50": 10216.33138900002,
+          "p95": 12471.10884099998
+        },
+        "stream": {
+          "p50": 8630.173851500007,
+          "p95": 10780.578307999996
+        },
+        "finish": {
+          "p50": 1715.3899459999957,
+          "p95": 2319.6537990000215
+        },
+        "maxRss": 365494272,
+        "maxWasm": 96468992
+      }
+    }
+  },
+  "new-zh": {
+    "manifest": "f6734ff01d5f074c27b7b25dfe63a7525d12ac52c91f0b748d2f9165aa7a6bdf",
+    "models": [
+      {
+        "name": "normal",
+        "loadMs": 572.5953119999999,
+        "relaxed": true
+      },
+      {
+        "name": "low",
+        "loadMs": 606.406088,
+        "relaxed": true
+      }
+    ],
+    "expected": 100,
+    "n": 100,
+    "complete": true,
+    "results": {
+      "normal": {
+        "cer": 0.09604863221884498,
+        "edits": 316,
+        "chars": 3290,
+        "wer": 0.10670103092783505,
+        "nameMarker": {
+          "matched": 6,
+          "eligible": 7
+        },
+        "exact": 35,
+        "blank": 0,
+        "repetition": 0,
+        "digits": {
+          "matched": 16,
+          "eligible": 18
+        },
+        "negMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "conditionMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "audioMs": 946500,
+        "rtf": 0.616663928973059,
+        "cpuPercent": 98.89077491488584,
+        "total": {
+          "p50": 5672.33515649999,
+          "p95": 8971.025756000003
+        },
+        "stream": {
+          "p50": 4756.7456695,
+          "p95": 7344.602381000004
+        },
+        "finish": {
+          "p50": 975.9683495000063,
+          "p95": 2083.105542000005
+        },
+        "maxRss": 424775680,
+        "maxWasm": 118554624
+      },
+      "low": {
+        "cer": 0.09604863221884498,
+        "edits": 316,
+        "chars": 3290,
+        "wer": 0.10670103092783505,
+        "nameMarker": {
+          "matched": 6,
+          "eligible": 7
+        },
+        "exact": 35,
+        "blank": 0,
+        "repetition": 0,
+        "digits": {
+          "matched": 16,
+          "eligible": 18
+        },
+        "negMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "conditionMarker": {
+          "matched": 0,
+          "eligible": 0
+        },
+        "audioMs": 946500,
+        "rtf": 0.4885693380612786,
+        "cpuPercent": 98.97239183277051,
+        "total": {
+          "p50": 4298.409286999988,
+          "p95": 6947.993890999991
+        },
+        "stream": {
+          "p50": 3720.3937710000027,
+          "p95": 5750.65363700001
+        },
+        "finish": {
+          "p50": 1052.027897,
+          "p95": 1901.638368999993
+        },
+        "maxRss": 424775680,
+        "maxWasm": 118554624
+      }
+    }
+  }
+}

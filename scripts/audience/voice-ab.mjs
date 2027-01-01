@@ -14,6 +14,18 @@ const [base = "http://127.0.0.1:3100", asr = "base", count = "2", folder] = proc
 import { endpoint, perturb, summarize } from "../tinyasr/endpoint.mjs";
 const root = process.env.ASAD_MODEL_ROOT;
 const candidate = process.env.ASAD_AB_CANDIDATE;
+const repeatStudy = process.env.ASAD_AB_REPEAT === "1";
+const stock = process.env.ASAD_AB_STOCK === "1";
+if (repeatStudy)
+  assert.ok(
+    asr === "tinyasr" &&
+      !candidate &&
+      !process.env.ASAD_AB_PREVIEW &&
+      !process.env.ASAD_AB_LOAD &&
+      !process.env.ASAD_AB_TEXT_FIRST,
+  );
+if (stock) assert.ok(candidate && (process.env.ASAD_AB_SCENARIO ?? "clean") === "clean");
+
 const scenario = process.env.ASAD_AB_SCENARIO ?? "clean";
 assert.ok(
   ["clean", "quiet", "noise", "echo", "fanout", "network", "adaptive", "continuous"].includes(scenario),
@@ -91,7 +103,9 @@ async function resources() {
 const workers = [];
 try {
   await new Promise((r) => mirror.listen(0, "127.0.0.1", r));
-  const context = await browser.newContext();
+  const context = await browser.newContext(
+    repeatStudy ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {},
+  );
   const unexpected = [];
   const local = (url) => ["localhost", "127.0.0.1", "127.0.0.2"].includes(url.hostname);
   const guard = (route) => {
@@ -245,7 +259,7 @@ try {
     await h.goto(origin + "/audience/host?cpu=1");
     await h.waitForFunction(() => !!navigator.serviceWorker.controller);
     if (telegram) {
-      if (low) {
+      if (low || repeatStudy) {
         await h.getByText("기기 성능 진단", { exact: true }).click();
         await h.getByLabel("진단 켜기", { exact: true }).check();
       }
@@ -274,7 +288,7 @@ try {
     return { h, fast, button, ready };
   }
   const control = await setup(base, false);
-  const treatment = candidate ? await setup(candidate, true) : null;
+  const treatment = candidate ? await setup(candidate, !stock) : null;
   const { h, fast, button, ready } = control;
   const rows = [];
   // Optional separate, unloaded control before the voice runs. Split the two JSONL runs at their headers.
@@ -303,12 +317,16 @@ try {
       reps,
       finalPriority,
       ...(telegram ? { preview } : {}),
-      ...(candidate ? { scenario, first } : {}),
+      ...(candidate ? { scenario, first, stock } : {}),
       chromium: browser.version(),
       cores: await h.evaluate(() => navigator.hardwareConcurrency),
     }),
   );
-  if (asr === "text") {
+  if (repeatStudy) {
+    const { study } = await import("./repeat-study.mjs");
+    await study(control, context);
+    assert.deepEqual(unexpected, []);
+  } else if (asr === "text") {
     const { pairedText } = await import("./paired-text.mjs");
     await pairedText(h, fast, button, ready);
     assert.deepEqual(unexpected, []);

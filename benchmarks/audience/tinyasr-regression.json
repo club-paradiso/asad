@@ -1,0 +1,101 @@
+{
+  "method": "wasm",
+  "groups": {
+    "ko": {
+      "tiny": {
+        "n": 160,
+        "chars": 6441,
+        "edits": 375,
+        "cer": 0.058220773171867725,
+        "exact": 79,
+        "rejected": 0,
+        "audioSeconds": 1728,
+        "processingWithin2s": 0,
+        "processingP50ms": 11042.5,
+        "processingP95ms": 14321
+      }
+    },
+    "extra": {
+      "tiny": {
+        "n": 340,
+        "chars": 13355,
+        "edits": 635,
+        "cer": 0.04754773493073755,
+        "exact": 161,
+        "rejected": 0,
+        "audioSeconds": 3580.14,
+        "processingWithin2s": 0,
+        "processingP50ms": 10076.5,
+        "processingP95ms": 14369
+      }
+    },
+    "en": {
+      "tiny": {
+        "n": 20,
+        "chars": 2047,
+        "edits": 113,
+        "cer": 0.055202735710796286,
+        "exact": 4,
+        "rejected": 0,
+        "audioSeconds": 181.46,
+        "processingWithin2s": 0,
+        "processingP50ms": 5592.5,
+        "processingP95ms": 7840
+      }
+    },
+    "ja": {
+      "tiny": {
+        "n": 20,
+        "chars": 764,
+        "edits": 82,
+        "cer": 0.10732984293193717,
+        "exact": 1,
+        "rejected": 0,
+        "audioSeconds": 204.3,
+        "processingWithin2s": 0,
+        "processingP50ms": 9769,
+        "processingP95ms": 15236
+      }
+    },
+    "zh": {
+      "tiny": {
+        "n": 20,
+        "chars": 647,
+        "edits": 71,
+        "cer": 0.10973724884080371,
+        "exact": 7,
+        "rejected": 0,
+        "audioSeconds": 188.28,
+        "processingWithin2s": 0,
+        "processingP50ms": 4643.5,
+        "processingP95ms": 6320
+      }
+    },
+    "vi": {
+      "tiny": {
+        "n": 20,
+        "chars": 1940,
+        "edits": 78,
+        "cer": 0.04020618556701031,
+        "exact": 5,
+        "rejected": 0,
+        "audioSeconds": 226.56,
+        "processingWithin2s": 0,
+        "processingP50ms": 13741,
+        "processingP95ms": 16276
+      }
+    }
+  },
+  "korean": {
+    "n": 500,
+    "chars": 19796,
+    "edits": 1010,
+    "cer": 0.05102040816326531,
+    "exact": 240,
+    "rejected": 0,
+    "audioSeconds": 5308.14,
+    "processingWithin2s": 0,
+    "processingP50ms": 10404,
+    "processingP95ms": 14369
+  }
+}
