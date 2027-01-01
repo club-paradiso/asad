@@ -38,7 +38,7 @@ jobs:
       - name: Verify offline reservation exceptions
         run: node scripts/check-intake-exceptions.mjs
       - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: apps/visitor-intake
       - id: deployment
