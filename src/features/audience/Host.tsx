@@ -1,5 +1,7 @@
 "use client";
 
+import { TinySpeech } from "@/audience/tinyasr/provider";
+import { useTiny } from "@/audience/tinyasr/useTiny";
 import { numericDifference } from "@/audience/notice";
 import { profiles, guidance, type Mode } from "@/audience/modes";
 import { BoardEditor } from "./Board";
@@ -145,6 +147,7 @@ function Host({
   const [mode, setMode] = useState<Mode>("general");
   const [manualReview, setReview] = useState(false);
   const [quick, setQuick] = useState(false);
+  const [previewLocal, setPreviewLocal] = useState(false);
   const [publication, setPublication] = useState(initial);
   const [stats, setStats] = useState<ResponseStats>();
   const [questions, setQuestions] = useState<Incoming[]>([]);
@@ -161,12 +164,15 @@ function Host({
   const speech = useRef<SpeechProvider | null>(null);
   const capture = useRef<MicrophoneCapture | null>(null);
   const unpin = useRef<(() => void) | null>(null);
+  const tiny = useTiny(source);
   const [cpu, setCpu] = useState(false);
   const [local, setLocal] = useState(false);
   const available = useSyncExternalStore(noEvents, enabledHere, () => false);
   const canAccelerate = available && !integrated && mode === "general" && !!channels.get("en-US")?.reviewedOpus;
   const accelerated = canAccelerate && quick;
-  const review = manualReview || mode === "medical" || accelerated;
+  const canPreview = !!tiny.pack && source === "ko-KR" && mode === "general" &&
+    !!channels.get("en-US")?.localPreview && !accelerated;
+  const review = manualReview || mode === "medical" || accelerated || !!tiny.pack;
   const [viewerOrigin, setOrigin] = useState("");
   const publisher = useRef<Publisher | null>(null);
   const preparing = useRef<AbortController | null>(null);
@@ -269,6 +275,7 @@ function Host({
   }, [keys, channels, source, onQuestions]);
 
   function stopMic() {
+    publisher.current?.cancelPreview();
     const provider = speech.current;
     speech.current = null;
     void capture.current?.stop();
@@ -334,7 +341,7 @@ function Host({
   }
 
   async function start() {
-    if (busy || active.current) return;
+    if (busy || tiny.busy || active.current) return;
     setNotice("");
     setBusy("QR 발급 중…");
     const controller = new AbortController();
@@ -475,8 +482,12 @@ function Host({
       navigator.hardwareConcurrency,
       (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
     );
-    setProfile(cpu ? "이 컴퓨터의 Whisper Base" : selected === "economy" ? "절전 · 확정 우선" : "자동 · 긴 발화 미리보기");
-    const provider: SpeechProvider = local
+    setProfile(tiny.pack ? "TinyASR · 기기 내 인식" : cpu ? "이 컴퓨터의 Whisper Base" : selected === "economy" ? "절전 · 확정 우선" : "자동 · 긴 발화 미리보기");
+    const provider: SpeechProvider = tiny.pack
+      ? new TinySpeech(tiny.pack, ambient, (pending, lost) => {
+          if (speech.current === provider) setPressure({ pending, lost });
+        })
+      : local
       ? new LocalSpeechProvider({
           model: "speech",
           language: source,
@@ -494,18 +505,24 @@ function Host({
     setNotice("");
     setMic(true);
     provider.onPartial((value) => {
-      if (speech.current === provider) setPartial(value);
+      if (speech.current !== provider) return;
+      setPartial(value);
+      if (canPreview && previewLocal) {
+        if (value) publisher.current?.preview(value);
+        else publisher.current?.cancelPreview();
+      }
     });
     provider.onStable((value) => {
       if (speech.current !== provider) return;
       setPartial("");
-      publisher.current?.add(value);
+      if (tiny.pack) publisher.current?.addSpeech(value);
+      else publisher.current?.add(value);
     });
     const failed = () => {
       if (speech.current !== provider) return;
       stopMic();
       setNotice(
-        local
+        tiny.pack || local
           ? "기기 내 음성 인식이 멈췄어요. 마이크와 음성팩을 확인하거나 글로 보내세요."
           : "마이크 또는 브라우저 음성 인식을 사용할 수 없어요. 권한을 확인하거나 글로 보내세요.",
       );
@@ -542,9 +559,11 @@ function Host({
   if (!keys)
     return (
       <section className={s.setup}>
+        {!integrated && tiny.control(!!busy || local)}
+        {tiny.pack && <p>인식 결과가 틀릴 수 있어요. 매 문장의 원문과 번역을 확인한 뒤 승인하세요.</p>}
         {!integrated && source === "ko-KR" && (
           <div className={s.item}>
-            <button type="button" disabled={!!busy || cpu} aria-pressed={local && !cpu} onClick={() => void offlineSpeech()}>
+            <button type="button" disabled={!!busy || cpu || !!tiny.pack || tiny.busy} aria-pressed={local && !cpu} onClick={() => void offlineSpeech()}>
               {local && !cpu ? "기기 음성 인식 사용 중 · 해제" : "한국어 기기 음성 인식 준비 (Whisper)"}
             </button>
             <p>
@@ -553,7 +572,7 @@ function Host({
             </p>
             {available && <>
               <p>Whisper Base를 켜면 마이크 소리를 이 컴퓨터에서 실행한 ASAD 음성 인식 서버로 보냅니다. 음성 파일은 저장하지 않아요. 마이크는 공유를 시작한 뒤 따로 켭니다.</p>
-              <button type="button" disabled={!!busy || (local && !cpu)} aria-pressed={cpu} onClick={()=>void cpuSpeech()}>
+              <button type="button" disabled={!!busy || !!tiny.pack || tiny.busy || (local && !cpu)} aria-pressed={cpu} onClick={()=>void cpuSpeech()}>
                 {cpu ? "Whisper Base 사용 중 · 해제" : "이 컴퓨터의 Whisper Base 연결"}
               </button>
             </>}
@@ -695,6 +714,16 @@ function Host({
           onSave={saveScript}
           busy={!!busy}
         />
+        {canPreview && (
+          <div className={s.item}>
+            <label>
+              <input type="checkbox" disabled={!!busy} checked={previewLocal}
+                onChange={(e) => setPreviewLocal(e.target.checked)} />{" "}
+              TinyASR 중간 원문 미리 번역 (실험)
+            </label>
+            <p>이 기기에서만 처리해요. 원문이 바뀌면 다시 번역해 지연이 늘어날 수 있어요.</p>
+          </div>
+        )}
         {canAccelerate && (
           <div className={s.item}>
             <label>
@@ -709,7 +738,7 @@ function Host({
             <input
               type="checkbox"
               checked={review}
-              disabled={!!busy || mode === "medical" || accelerated}
+              disabled={!!busy || mode === "medical" || accelerated || !!tiny.pack}
               onChange={(event) => setReview(event.target.checked)}
             />{" "}
             송출 전 검토
@@ -749,7 +778,7 @@ function Host({
             </label>
           )}
           {notice && <p role="alert">{notice}</p>}
-          <button className={s.primary} onClick={() => void start()} disabled={!!busy}>
+          <button className={s.primary} onClick={() => void start()} disabled={!!busy || tiny.busy}>
             {busy || (targets.length ? "동의하고 자막 공유 시작" : "동의하고 원문만 공유 시작")}
           </button>
         </div>
@@ -819,7 +848,7 @@ function Host({
           {viewerOrigin && (
             <p>로컬 네트워크 공유 중 · HTTP에서는 암호화되지 않아요. 개인정보를 입력하지 마세요.</p>
           )}
-          {local ? (
+          {tiny.pack ? <p>TinyASR · 원문을 확인한 뒤 승인하세요. 미리보기는 청중에게 보내지 않아요.</p> : local ? (
             <p>{cpu ? "Whisper Base · 마이크 소리는 이 컴퓨터의 로컬 서버에서만 인식해요." : "기기 내 Whisper · 마이크 소리는 이 기기에서만 처리해요."}</p>
           ) : (
             <p>
@@ -827,7 +856,7 @@ function Host({
               문장만 공유해요.
             </p>
           )}
-          {local && (
+          {(tiny.pack || local) && (
             <label>
               <input
                 type="checkbox"
@@ -845,7 +874,7 @@ function Host({
               확정 인식 우선 · 긴 발화의 진행자 미리보기 끄기
             </label>
           )}
-          {local && mic && (
+          {(tiny.pack || local) && mic && (
             <p role="status">
               {profile} · 음성 대기 {pressure.pending}개
             </p>

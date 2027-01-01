@@ -1,0 +1,376 @@
+[
+  {
+    "config": {
+      "asr": "tinyasr",
+      "load": 0,
+      "reps": 12,
+      "finalPriority": false,
+      "preview": false,
+      "chromium": "158.0.8127.0",
+      "cores": 9
+    },
+    "attempts": 12,
+    "held": 0,
+    "ambiguous": 6,
+    "hitRate": 0,
+    "stages": {
+      "sealMs": {
+        "n": 6,
+        "p50": 481.5,
+        "p95": 585,
+        "within2s": 6
+      },
+      "finishMs": {
+        "n": 6,
+        "p50": 4757,
+        "p95": 7357,
+        "within2s": 0
+      },
+      "toDraftMs": {
+        "n": 6,
+        "p50": 1917,
+        "p95": 3744,
+        "within2s": 4
+      },
+      "draftMs": {
+        "n": 6,
+        "p50": 6265,
+        "p95": 11101,
+        "within2s": 0
+      },
+      "afterClickMs": {
+        "n": 6,
+        "p50": 287,
+        "p95": 1588,
+        "within2s": 6
+      },
+      "readerMs": {
+        "n": 6,
+        "p50": 7753,
+        "p95": 11946,
+        "within2s": 0
+      }
+    },
+    "samples": [
+      {
+        "i": 0,
+        "status": "delivered",
+        "sealMs": 362,
+        "finishMs": 7357,
+        "toDraftMs": 3744,
+        "draftMs": 11101,
+        "afterClickMs": 128,
+        "readerMs": 11946,
+        "forwardRuns": 1
+      },
+      {
+        "i": 1,
+        "status": "delivered",
+        "sealMs": 507,
+        "finishMs": 4564,
+        "toDraftMs": 1108,
+        "draftMs": 5672,
+        "afterClickMs": 526,
+        "readerMs": 6669,
+        "forwardRuns": 1
+      },
+      {
+        "i": 2,
+        "status": "missing-or-ambiguous",
+        "sealMs": null,
+        "finishMs": null,
+        "toDraftMs": null,
+        "draftMs": null,
+        "afterClickMs": null,
+        "readerMs": null,
+        "forwardRuns": 1
+      },
+      {
+        "i": 3,
+        "status": "delivered",
+        "sealMs": 585,
+        "finishMs": 7212,
+        "toDraftMs": 1926,
+        "draftMs": 9138,
+        "afterClickMs": 267,
+        "readerMs": 10102,
+        "forwardRuns": 1
+      },
+      {
+        "i": 4,
+        "status": "missing-or-ambiguous",
+        "sealMs": null,
+        "finishMs": null,
+        "toDraftMs": null,
+        "draftMs": null,
+        "afterClickMs": null,
+        "readerMs": null,
+        "forwardRuns": 1
+      },
+      {
+        "i": 5,
+        "status": "delivered",
+        "sealMs": 456,
+        "finishMs": 4950,
+        "toDraftMs": 1908,
+        "draftMs": 6858,
+        "afterClickMs": 307,
+        "readerMs": 7550,
+        "forwardRuns": 1
+      },
+      {
+        "i": 6,
+        "status": "missing-or-ambiguous",
+        "sealMs": null,
+        "finishMs": null,
+        "toDraftMs": null,
+        "draftMs": null,
+        "afterClickMs": null,
+        "readerMs": null,
+        "forwardRuns": 1
+      },
+      {
+        "i": 7,
+        "status": "delivered",
+        "sealMs": 542,
+        "finishMs": 3103,
+        "toDraftMs": 2162,
+        "draftMs": 5265,
+        "afterClickMs": 1588,
+        "readerMs": 7956,
+        "forwardRuns": 1
+      },
+      {
+        "i": 8,
+        "status": "missing-or-ambiguous",
+        "sealMs": null,
+        "finishMs": null,
+        "toDraftMs": null,
+        "draftMs": null,
+        "afterClickMs": null,
+        "readerMs": null,
+        "forwardRuns": 1
+      },
+      {
+        "i": 9,
+        "status": "missing-or-ambiguous",
+        "sealMs": null,
+        "finishMs": null,
+        "toDraftMs": null,
+        "draftMs": null,
+        "afterClickMs": null,
+        "readerMs": null,
+        "forwardRuns": 1
+      },
+      {
+        "i": 10,
+        "status": "missing-or-ambiguous",
+        "sealMs": null,
+        "finishMs": null,
+        "toDraftMs": null,
+        "draftMs": null,
+        "afterClickMs": null,
+        "readerMs": null,
+        "forwardRuns": 1
+      },
+      {
+        "i": 11,
+        "status": "delivered",
+        "sealMs": 262,
+        "finishMs": 3512,
+        "toDraftMs": 653,
+        "draftMs": 4165,
+        "afterClickMs": 127,
+        "readerMs": 4672,
+        "forwardRuns": 1
+      }
+    ]
+  },
+  {
+    "config": {
+      "asr": "tinyasr",
+      "load": 2,
+      "reps": 12,
+      "finalPriority": false,
+      "preview": false,
+      "chromium": "158.0.8127.0",
+      "cores": 9
+    },
+    "attempts": 12,
+    "held": 0,
+    "ambiguous": 6,
+    "hitRate": 0,
+    "stages": {
+      "sealMs": {
+        "n": 6,
+        "p50": 438.5,
+        "p95": 640,
+        "within2s": 6
+      },
+      "finishMs": {
+        "n": 6,
+        "p50": 4345.5,
+        "p95": 6102,
+        "within2s": 0
+      },
+      "toDraftMs": {
+        "n": 6,
+        "p50": 1565,
+        "p95": 1669,
+        "within2s": 6
+      },
+      "draftMs": {
+        "n": 6,
+        "p50": 5822,
+        "p95": 7704,
+        "within2s": 0
+      },
+      "afterClickMs": {
+        "n": 6,
+        "p50": 144,
+        "p95": 281,
+        "within2s": 6
+      },
+      "readerMs": {
+        "n": 6,
+        "p50": 6851.5,
+        "p95": 8573,
+        "within2s": 0
+      }
+    },
+    "samples": [
+      {
+        "i": 0,
+        "status": "delivered",
+        "sealMs": 142,
+        "finishMs": 5316,
+        "toDraftMs": 1636,
+        "draftMs": 6952,
+        "afterClickMs": 83,
+        "readerMs": 7148,
+        "forwardRuns": 1
+      },
+      {
+        "i": 1,
+        "status": "delivered",
+        "sealMs": 500,
+        "finishMs": 4416,
+        "toDraftMs": 1528,
+        "draftMs": 5944,
+        "afterClickMs": 281,
+        "readerMs": 7478,
+        "forwardRuns": 1
+      },
+      {
+        "i": 2,
+        "status": "missing-or-ambiguous",
+        "sealMs": null,
+        "finishMs": null,
+        "toDraftMs": null,
+        "draftMs": null,
+        "afterClickMs": null,
+        "readerMs": null,
+        "forwardRuns": 1
+      },
+      {
+        "i": 3,
+        "status": "delivered",
+        "sealMs": 510,
+        "finishMs": 6102,
+        "toDraftMs": 1602,
+        "draftMs": 7704,
+        "afterClickMs": 182,
+        "readerMs": 8573,
+        "forwardRuns": 1
+      },
+      {
+        "i": 4,
+        "status": "missing-or-ambiguous",
+        "sealMs": null,
+        "finishMs": null,
+        "toDraftMs": null,
+        "draftMs": null,
+        "afterClickMs": null,
+        "readerMs": null,
+        "forwardRuns": 1
+      },
+      {
+        "i": 5,
+        "status": "delivered",
+        "sealMs": 377,
+        "finishMs": 4031,
+        "toDraftMs": 1669,
+        "draftMs": 5700,
+        "afterClickMs": 95,
+        "readerMs": 6367,
+        "forwardRuns": 1
+      },
+      {
+        "i": 6,
+        "status": "missing-or-ambiguous",
+        "sealMs": null,
+        "finishMs": null,
+        "toDraftMs": null,
+        "draftMs": null,
+        "afterClickMs": null,
+        "readerMs": null,
+        "forwardRuns": 0
+      },
+      {
+        "i": 7,
+        "status": "delivered",
+        "sealMs": 640,
+        "finishMs": 2133,
+        "toDraftMs": 989,
+        "draftMs": 3122,
+        "afterClickMs": 137,
+        "readerMs": 3414,
+        "forwardRuns": 1
+      },
+      {
+        "i": 8,
+        "status": "missing-or-ambiguous",
+        "sealMs": null,
+        "finishMs": null,
+        "toDraftMs": null,
+        "draftMs": null,
+        "afterClickMs": null,
+        "readerMs": null,
+        "forwardRuns": 1
+      },
+      {
+        "i": 9,
+        "status": "missing-or-ambiguous",
+        "sealMs": null,
+        "finishMs": null,
+        "toDraftMs": null,
+        "draftMs": null,
+        "afterClickMs": null,
+        "readerMs": null,
+        "forwardRuns": 1
+      },
+      {
+        "i": 10,
+        "status": "missing-or-ambiguous",
+        "sealMs": null,
+        "finishMs": null,
+        "toDraftMs": null,
+        "draftMs": null,
+        "afterClickMs": null,
+        "readerMs": null,
+        "forwardRuns": 1
+      },
+      {
+        "i": 11,
+        "status": "delivered",
+        "sealMs": 191,
+        "finishMs": 4275,
+        "toDraftMs": 1378,
+        "draftMs": 5653,
+        "afterClickMs": 151,
+        "readerMs": 6555,
+        "forwardRuns": 1
+      }
+    ]
+  }
+]

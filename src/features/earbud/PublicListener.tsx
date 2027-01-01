@@ -1,5 +1,6 @@
 "use client";
 
+import { useTiny } from "@/audience/tinyasr/useTiny";
 import { HomeLink } from "@/components/HomeLink";
 import { CopyText } from "@/components/CopyText";
 import { TurnHistory, updateTurns } from "./TurnHistory";
@@ -61,14 +62,16 @@ export function PublicListener() {
   const audio = useSpeechPlayback(target);
   const { stop: silence } = audio;
   const hasMic = useCapability(() => WebSpeechProvider.isSupported());
-  const canListen = hasMic && sttLanguageSupport("webspeech", source) !== "unsupported";
-  const offline = active ? localSession : !online;
-  const typing = offline || typed || !canListen;
-  const voice = !offline && audio.supported && audio.enabled;
   const { pack, state, busy, translate } = useTranslationPack(source, target);
+  const tiny = useTiny(translate ? source : "");
+  const localMic = translate && tiny.pack;
+  const canListen = !!localMic || hasMic && sttLanguageSupport("webspeech", source) !== "unsupported";
+  const offline = active ? localSession : !online;
+  const typing = (offline && !localMic) || typed || !canListen;
+  const voice = !offline && audio.supported && audio.enabled;
   const direct = usesAsadTranslation(source, target);
   const examples = preparedExamples(source, target);
-  const canStart = !busy && !earbudPairProblem(source, target) &&
+  const canStart = !busy && !tiny.busy && (!tiny.pack || !!translate || typed) && !earbudPairProblem(source, target) &&
     (!offline || !!translate || examples.length > 0);
   const checking = active && !hold && voice && !heard;
   const iphoneCheck = checking && !typing && iphone;
@@ -223,7 +226,7 @@ export function PublicListener() {
     setLocalSession(offline);
     setActive(true);
     setStatus(typing ? "입력 대기" : "마이크 연결 중");
-    const next = new ListenSession(source, target, callbacks(), translate, offline, scene);
+    const next = new ListenSession(source, target, callbacks(), translate, offline, scene, localMic);
     session.current = next;
     if (!typing) {
       probing.current = iphone && voice;
@@ -317,8 +320,12 @@ export function PublicListener() {
                 </select>
               </label>
             </div>
+            {translate && (!typed || offline) && tiny.control()}
+            {offline && localMic && <button className={button} onClick={() => setTyped(!typed)}>
+              {typed ? "마이크로 말하기" : "직접 입력"}
+            </button>}
             {offline ? <p id="listen-consent">
-              {translate ? "받아 둔 번역팩으로 직접 입력한 문장을 번역해요." :
+              {!typing && localMic ? "상대방의 동의를 받고 말하세요. 이 기기에서 인식하고 번역해요." : translate ? "받아 둔 번역팩으로 직접 입력한 문장을 번역해요." :
                 examples.length ? "이 언어는 준비된 문장 " + examples.length + "개를 바로 번역할 수 있어요." :
                 "이 언어의 준비된 문장이 없어요. 영어 또는 한국어를 골라 주세요."}
             </p> : <>
@@ -331,7 +338,7 @@ export function PublicListener() {
             {!audio.supported && <p>이 기기에서는 번역을 자막으로 보여 드려요.</p>}
             <p id="listen-consent" className="text-sm leading-relaxed text-[var(--fg-muted)]">
               상대방의 동의를 받고 개인정보는 빼 주세요.{" "}
-              {!typing && "음성은 브라우저 제공사에 전송될 수 있어요. "}
+              {!typing && (localMic ? "TinyASR가 이 기기에서만 음성을 인식해요. " : "음성은 브라우저 제공사에 전송될 수 있어요. ")}
               {translate ? "번역은 이 기기에서 처리해요." : direct ?
                 "필요할 때 ASAD 서버로 문장을 보내 번역해요." :
                 "기기에서 번역할 수 없으면 외부 번역 서비스로 문장을 보내요."}
@@ -339,7 +346,7 @@ export function PublicListener() {
             </>}
             <button className={primary} ref={startButton} aria-describedby="listen-consent" disabled={!canStart} onClick={begin}>
               {busy ? state === "failed" ? "아래에서 번역 방법을 선택하세요" : "번역 준비 중…" :
-                offline ? (translate ? "글로 번역하기" : "준비된 문장 고르기") : !voice ? "동의하고 자막 시작" : typing ? "동의하고 이어폰 소리 확인" : "동의하고 마이크 켜기"}
+                offline ? (!typing && localMic ? "동의하고 마이크 켜기" : translate ? "글로 번역하기" : "준비된 문장 고르기") : !voice ? "동의하고 자막 시작" : typing ? "동의하고 이어폰 소리 확인" : "동의하고 마이크 켜기"}
             </button>
             {!offline && (canListen || audio.supported) && <div className="flex flex-wrap gap-2">
               {canListen && <button className={button + " grow"} onClick={() => {
