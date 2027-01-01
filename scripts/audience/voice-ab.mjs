@@ -11,14 +11,21 @@ import { chromiumLaunchOptions } from "../browser.mjs";
 import { decodeWav } from "../asr-fleurs.mjs";
 
 const [base = "http://127.0.0.1:3100", asr = "base", count = "2", folder] = process.argv.slice(2);
+import { endpoint, summarize } from "../tinyasr/endpoint.mjs";
 const root = process.env.ASAD_MODEL_ROOT;
+const candidate = process.env.ASAD_AB_CANDIDATE;
+const first = Number(process.env.ASAD_AB_FIRST ?? 0);
+if (candidate) {
+  assert.ok(asr==="tinyasr" && folder && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(candidate));
+  assert.ok(Number.isInteger(first) && first>=0 && first+Number(count)<=100);
+}
 const finalPriority = asr === "tiny" && process.env.ASAD_AB_FINAL === "1";
 assert.ok(root && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base));
 assert.ok(["tiny", "base", "text", "tinyasr"].includes(asr));
 const telegram = asr === "tinyasr";
 const preview = telegram && process.env.ASAD_AB_PREVIEW === "1";
 const reps = Number(count);
-assert.ok(Number.isInteger(reps) && reps >= 1 && reps <= 24);
+assert.ok(Number.isInteger(reps) && reps >= 1 && reps <= (candidate ? 100 : 24));
 const sha = (data) => createHash("sha256").update(data).digest("hex");
 const clips = folder ? JSON.parse(await readFile(resolve(folder, "rows.json"))) : null;
 const fixture = await readFile("public/offline-v2/ko-check.wav");
@@ -56,6 +63,16 @@ const browser = await chromium.launch(
     ],
   }),
 );
+const cdp = candidate ? await browser.newBrowserCDPSession() : null;
+async function resources(){
+  const {processInfo}=await cdp.send("SystemInfo.getProcessInfo");
+  const cpu=new Map(processInfo.map(p=>[p.id,p.cpuTime]));
+  const rss=await Promise.all(processInfo.map(async p=>{
+    try { return Number((await readFile("/proc/"+p.id+"/status","utf8")).match(/VmRSS:\s+(\d+)/)[1])/1024; }
+    catch{return 0;}
+  }));
+  return {time:performance.now(),cpu,rss:rss.reduce((a,b)=>a+b,0)||null};
+}
 const workers = [];
 try {
   await new Promise((r) => mirror.listen(0, "127.0.0.1", r));
@@ -81,6 +98,25 @@ try {
     const Native = window.Worker;
     window.Worker = class extends Native {
       postMessage(data, ...rest) {
+        if (window.trial && ["frame","finish","reset"].includes(data.action)) {
+          const t=window.trial;
+          t.maxQueue=Math.max(t.maxQueue??0,++t.depth);
+          if(!this.measuring){
+            this.measuring=true;
+            this.addEventListener("message",({data:r})=>{
+              if (!r.ack || !window.trial) return;
+              const t=window.trial;
+              t.depth=Math.max(0,t.depth-1);
+              if(r.stats){
+                if(r.stats.stream!==undefined)t.streamMs=(t.streamMs??0)+r.stats.stream;
+                if(r.ack==="finish"){
+                  t.workerWaitMs=r.stats.wait;
+                  t.decodeMs=r.stats.decode;
+                }
+              }
+            });
+          }
+        }
         if (window.trial && data.action === "finish") {
           const event={kind:"tinyasr", start:Date.now()};
           window.trial.steps.push(event);
@@ -113,6 +149,12 @@ try {
     const raw = window.fetch.bind(window);
     window.fetch = async (url, options) => {
       const path = new URL(url instanceof Request ? url.url : url, location.href).pathname;
+      if(window.trial && path==="/api/audience" && typeof options?.body==="string" && JSON.parse(options.body).action==="publish"){
+        const t=window.trial, start=Date.now();
+        const response=await raw(url,options);
+        t.publishMs=Date.now()-start;
+        return response;
+      }
       if (!window.trial || !["/api/audience/speech", "/api/audience/engine"].includes(path))
         return raw(url, options);
       const event = { kind: path.endsWith("speech") ? "base" : "native", start: Date.now() };
@@ -149,6 +191,7 @@ try {
       track.buffer = buffer;
       track.connect(dest);
       await audio.resume();
+      window.trial.playAt=Date.now()+700;
       track.start(audio.currentTime + 0.7);
       return dest.stream;
     };
@@ -163,6 +206,7 @@ try {
       }).observe(document.body, { subtree: true, childList: true });
     });
   });
+  async function setup(origin, low){
   const h = await context.newPage();
   h.setDefaultTimeout(40000);
   h.on("pageerror", (e) => unexpected.push(e.name));
@@ -173,11 +217,21 @@ try {
     await selector.or(alert).first().waitFor({ timeout: 200000 });
     if (await alert.count()) throw Error(await alert.first().innerText());
   };
-  await h.goto(base + "/audience/host?cpu=1");
+  await h.goto(origin + "/audience/host?cpu=1");
   await h.waitForFunction(() => !!navigator.serviceWorker.controller);
   if (telegram) {
+    if(low){
+      await h.getByText("기기 성능 진단",{exact:true}).click();
+      await h.getByLabel("진단 켜기",{exact:true}).check();
+    }
     await button(/TinyASR 기기 음성인식 준비/).click();
     await button(/TinyASR 사용 중/).waitFor({timeout:180000});
+    if(low){
+      await h.getByText("TinyASR 지연 실험",{exact:true}).click();
+      const toggle=h.getByLabel("TinyASR 저부하 모드");
+      assert.equal(await toggle.isChecked(),false);
+      await toggle.check();
+    }
   }
   if (asr === "base") await ready(/Whisper Base 연결/, button(/Whisper Base 사용 중/));
   else if (asr === "tiny") await ready(/한국어 기기 음성 인식 준비/, button(/기기 음성 인식 사용 중/));
@@ -189,8 +243,13 @@ try {
     assert.equal(await speculation.isChecked(), false);
     if (preview) await speculation.check();
   }
-  const rows = [];
   h.on("dialog", (d) => d.accept());
+  return {h,fast,button,ready};
+  }
+  const control=await setup(base,false);
+  const treatment=candidate ? await setup(candidate,true) : null;
+  const {h,fast,button,ready}=control;
+  const rows = [];
   // Optional separate, unloaded control before the voice runs. Split the two JSONL runs at their headers.
   if (asr !== "text" && process.env.ASAD_AB_TEXT_FIRST === "1") {
     console.log(
@@ -226,16 +285,18 @@ try {
     await pairedText(h, fast, button, ready);
     assert.deepEqual(unexpected, []);
   } else {
-    for (let i = 0; i < reps; i++) {
+    for (let i = first; i < first+reps; i++) {
       const clip = clips?.[i];
       if (clips) assert.ok(clip && /^\d+\.wav$/.test(clip.path));
       const wav = clip ? await readFile(resolve(folder, clip.path)) : fixture;
       if (clip) assert.equal(sha(wav), clip.sha);
       const samples = decodeWav(wav);
       assert.ok(samples.length <= 14 * 16000);
+      const reference=endpoint(samples);
       const pair = [];
-      for (const accelerated of telegram ? [false] : i % 2 ? [true, false] : [false, true]) {
-        await fast.setChecked(accelerated);
+      for (const accelerated of telegram && !candidate ? [false] : i % 2 ? [true, false] : [false, true]) {
+        const {h,fast,button,ready}=treatment && accelerated ? treatment : control;
+        await fast.setChecked(!candidate && accelerated);
         const review = h.getByRole("checkbox", { name: "송출 전 검토" });
         assert.ok(await review.isChecked());
         assert.equal(await review.isDisabled(), telegram || accelerated);
@@ -245,23 +306,35 @@ try {
         assert.ok(local(new URL(link)));
         const g = await browser.newPage({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
         await g.route("**/*", guard);
+        if(candidate) await g.addInitScript(()=>{
+          const raw=window.fetch.bind(window);
+          window.fetch=async(...args)=>{
+            const r=await raw(...args);
+            if(String(args[0]).includes("/api/audience")) window.received=Date.now();
+            return r;
+          };
+        });
         await g.goto(link);
         await g.getByLabel("Language").selectOption("en-US");
         await g.evaluate(() => {
           const el = document.querySelector('section[aria-live="polite"]');
           new MutationObserver(() => {
             if (el.querySelector("small")?.textContent.trim() === "#1" && el.querySelector("div"))
-              window.arrived ??= Date.now();
+              if(!window.arrived){
+                window.arrived=Date.now();
+                window.renderMs=window.arrived-window.received;
+              }
           }).observe(el, { childList: true, subtree: true, characterData: true });
         });
         await h.evaluate(
           (wave) => {
             window.wave = wave;
-            window.trial = { steps: [] };
+            window.trial = { steps: [], depth:0 };
           },
           Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength).toString("base64"),
         );
         const panel = h.locator('section[aria-label="검토 대기"]');
+        const usage=candidate ? await resources():null;
         const start = Date.now();
         await button("마이크 켜기").click();
         const seen = await panel.waitFor({ timeout: samples.length / 16 + 45000 }).then(
@@ -278,10 +351,14 @@ try {
           await window.testAudio.close();
           return window.trial;
         });
+        const peak=t.voice;
+        if(candidate) t.voice=reference.end===null?null:t.playAt+reference.end;
         const row = {
           i,
           clip: sha(wav),
           accelerated,
+          ...(candidate?{durationMs:samples.length/16,signal:reference.kind,peakOffset:peak && t.voice?peak-t.voice:null,
+            workerWaitMs:t.workerWaitMs,decodeMs:t.decodeMs,streamMs:t.streamMs,maxQueue:t.maxQueue}:{}),
           steps: t.steps.map(({ kind, start, end, compute, failed }) => ({
             kind,
             offset: start - t.voice,
@@ -315,9 +392,15 @@ try {
           (finalPriority && accelerated && finals.length !== 1) ||
           (await h.locator("main [role=alert]").count())
         )
-          row.status = "missing-or-ambiguous";
+          row.status = !candidate?"missing-or-ambiguous":!t.voice?reference.kind:!final?"missing-asr":
+            finals.length!==1?"multiple":final.offset<0?"early":!seen?"missing-draft":"ambiguous";
         else {
           row.draftMs = t.draft - t.voice;
+          if(candidate){
+            row.sealMs=final.offset;
+            row.finalMs=final.offset+final.ms;
+            row.translationMs=row.draftMs-row.finalMs;
+          }
           if (!en || !(await approve.isEnabled())) row.status = "held";
           else {
             const before = Date.now();
@@ -328,11 +411,22 @@ try {
             row.readerMs = arrival - t.voice;
             row.afterClickMs = arrival - before;
             row.status = "delivered";
+            if(candidate){
+              row.peakReaderMs=peak && final.offset>=peak-t.voice ? arrival-peak:null;
+              row.publishMs=await h.evaluate(()=>window.trial.publishMs);
+              row.readerRenderMs=await g.evaluate(()=>window.renderMs);
+            }
           }
         }
         if (pair.length === 2) {
           row.sameSource = !!src && pair[0].src === src;
           row.sameDraft = !!en && pair[0].en === en;
+        }
+        if(usage){
+          const end=await resources();
+          row.cpuPercent=100000*[...end.cpu].reduce((a,[pid,v])=>a+Math.max(0,v-(usage.cpu.get(pid)??0)),0)/(end.time-usage.time);
+          row.rssMiB=end.rss;
+          row.forwardRuns=row.steps.filter(s=>s.kind==="forward").length;
         }
         rows.push(row);
         console.log(JSON.stringify(row));
@@ -342,11 +436,15 @@ try {
         await button("공유 종료").click();
         await g.close();
         await fast.waitFor();
-        if (rows.length % 12 === 0 && rows.length < reps * (telegram ? 1 : 2)) await h.waitForTimeout(61000);
+        if (!candidate && rows.length % 12 === 0 && rows.length < reps * (telegram ? 1 : 2)) await h.waitForTimeout(61000);
       }
     }
     assert.deepEqual(unexpected, []);
-    for (const accelerated of telegram ? [false] : [false, true]) {
+    if(candidate){
+      assert.equal(rows.length,2*reps);
+      for(const arm of [false,true]) console.log(JSON.stringify({arm,load,first,...summarize(rows.filter(r=>r.accelerated===arm))}));
+    }
+    for (const accelerated of candidate ? [] : telegram ? [false] : [false, true]) {
       const a = rows.filter((r) => r.accelerated === accelerated);
       const values = a.flatMap((r) => (r.status === "delivered" ? [r.readerMs] : [])).sort((x, y) => x - y);
       const n = values.length;
@@ -369,7 +467,7 @@ try {
           r.accelerated && r.status === "delivered" && r.steps.some((s) => s.kind === "native" && !s.failed),
       ),
     );
-    if (telegram) assert.equal(rows.length,reps);
+    if (telegram && !candidate) assert.equal(rows.length,reps);
     assert.ok(
       rows.some(
         (r) => !r.accelerated && r.status === "delivered" && r.steps.some((s) => s.kind === "forward"),

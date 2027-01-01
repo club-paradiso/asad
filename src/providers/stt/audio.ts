@@ -43,6 +43,7 @@ export interface FrameLevel {
 }
 
 export interface MicrophoneCaptureOptions {
+  onResampleMs?: (ms: number) => void;
   onFrame: (pcm16: ArrayBuffer) => void;
   onError?: (error: Error) => void;
   /** Called when a live audio track ends unexpectedly after capture starts. */
@@ -210,7 +211,9 @@ export class MicrophoneCapture {
 
   private ingest(samples: Float32Array) {
     if (!this.context || !this.resampler) return;
+    const before = this.options.onResampleMs ? performance.now() : 0;
     const resampled = this.resampler.process(samples);
+    this.options.onResampleMs?.(performance.now() - before);
     for (let i = 0; i < resampled.length; i += 1) this.buffer.push(resampled[i]);
 
     while (this.buffer.length >= FRAME_SAMPLES) {

@@ -1,5 +1,7 @@
 "use client";
 
+import { Diagnostics } from "@/audience/tinyasr/Diagnostics";
+import { Timings } from "@/audience/tinyasr/metrics";
 import { TinySpeech } from "@/audience/tinyasr/provider";
 import { useTiny } from "@/audience/tinyasr/useTiny";
 import { numericDifference } from "@/audience/notice";
@@ -147,6 +149,9 @@ function Host({
   const [mode, setMode] = useState<Mode>("general");
   const [manualReview, setReview] = useState(false);
   const [quick, setQuick] = useState(false);
+  const [repeatLocal,setRepeatLocal] = useState(false);
+  const [lowCpu,setLowCpu] = useState(false);
+  const [adaptivePause,setAdaptivePause] = useState(false);
   const [previewLocal, setPreviewLocal] = useState(false);
   const [publication, setPublication] = useState(initial);
   const [stats, setStats] = useState<ResponseStats>();
@@ -164,7 +169,11 @@ function Host({
   const speech = useRef<SpeechProvider | null>(null);
   const capture = useRef<MicrophoneCapture | null>(null);
   const unpin = useRef<(() => void) | null>(null);
-  const tiny = useTiny(source);
+  const [meter] = useState(() => new Timings());
+  const tiny = useTiny(source, meter);
+  useEffect(() => {
+    if(publication.draft) publisher.current?.rendered(publication.draft);
+  }, [publication.draft]);
   const [cpu, setCpu] = useState(false);
   const [local, setLocal] = useState(false);
   const available = useSyncExternalStore(noEvents, enabledHere, () => false);
@@ -378,6 +387,8 @@ function Host({
         booth,
         mode,
         accelerated,
+        tiny.pack ? meter : undefined,
+        canPreview && repeatLocal && !previewLocal,
       );
       setKeys(result);
       onAir(true);
@@ -486,7 +497,7 @@ function Host({
     const provider: SpeechProvider = tiny.pack
       ? new TinySpeech(tiny.pack, ambient, (pending, lost) => {
           if (speech.current === provider) setPressure({ pending, lost });
-        })
+        },{lowCpu,adaptivePause})
       : local
       ? new LocalSpeechProvider({
           model: "speech",
@@ -539,10 +550,20 @@ function Host({
           return;
         }
         if (!provider.needsAudio) return;
+        const started = performance.now();
+        let previous = 0;
         const device = new MicrophoneCapture({
+          onResampleMs: tiny.pack && meter.enabled ? ms => meter.add("resample",ms) : undefined,
           noiseSuppression: ambient,
           echoCancellation: ambient,
-          onFrame: (frame) => provider.sendAudio(frame),
+          onFrame: (frame) => {
+            if (tiny.pack && meter.enabled) {
+              const now = performance.now();
+              meter.add(previous ? "frameGap" : "captureStart",now-(previous || started));
+              previous = now;
+            }
+            provider.sendAudio(frame);
+          },
           onError: failed,
           onEnded: failed,
         });
@@ -559,7 +580,16 @@ function Host({
   if (!keys)
     return (
       <section className={s.setup}>
+        {!integrated && <Diagnostics meter={meter} />}
         {!integrated && tiny.control(!!busy || local)}
+        {tiny.pack && <details>
+          <summary className="py-3 cursor-pointer">TinyASR 지연 실험</summary>
+          <p>인식 결과가 달라지거나 발화가 잘릴 수 있어요. 매 문장을 확인하세요.</p>
+          <label className="block py-2"><input type="checkbox" checked={lowCpu} disabled={!!busy}
+            onChange={e=>setLowCpu(e.target.checked)}/> TinyASR 저부하 모드</label>
+          <label className="block py-2"><input type="checkbox" checked={adaptivePause} disabled={!!busy}
+            onChange={e=>setAdaptivePause(e.target.checked)}/> 조용한 구간에서 종료 대기 단축</label>
+        </details>}
         {tiny.pack && <p>인식 결과가 틀릴 수 있어요. 매 문장의 원문과 번역을 확인한 뒤 승인하세요.</p>}
         {!integrated && source === "ko-KR" && (
           <div className={s.item}>
@@ -721,6 +751,9 @@ function Host({
                 onChange={(e) => setPreviewLocal(e.target.checked)} />{" "}
               TinyASR 중간 원문 미리 번역 (실험)
             </label>
+            <label className="block py-2"><input type="checkbox" disabled={!!busy || previewLocal}
+              checked={repeatLocal && !previewLocal} onChange={e=>setRepeatLocal(e.target.checked)}/>{" "}
+              직전 승인 문장과 일치할 때만 한영 번역 재사용 (실험)</label>
             <p>이 기기에서만 처리해요. 원문이 바뀌면 다시 번역해 지연이 늘어날 수 있어요.</p>
           </div>
         )}
@@ -787,6 +820,7 @@ function Host({
 
   return (
     <section className={s.setup}>
+      {tiny.pack && <Diagnostics meter={meter} />}
       <div className={s.row}>
         <b role="status">
           {lost ? "연결 재시도 중" : "● 공유 중"} · {targets.length + 1}개 언어 · {profiles[mode].title}
