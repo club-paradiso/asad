@@ -192,3 +192,30 @@ it("stops on a failed CPU decoder without forwarding audio to any other engine",
   expect(browser).not.toHaveBeenCalled();
   await p.disconnect();
 });
+
+it("lets economy start a final while an equivalent preview would still occupy the worker", async () => {
+  const run = vi.mocked(localRuntime.run);
+  const speak = async (profile: "preview" | "economy") => {
+    const p = new LocalSpeechProvider({ audience: { profile, onPressure: vi.fn() } });
+    const stable = vi.fn();
+    p.onStable(stable);
+    await p.connect();
+    run.mockClear();
+    let release!: () => void;
+    run.mockImplementationOnce(() => new Promise((resolve) => {
+      release = () => resolve({ text: "개별 인식 결과입니다.", reply: { id: 2 } });
+    }));
+    for (let i = 0; i < 48; i++) p.sendAudio(new Int16Array(800).fill(3400).buffer);
+    expect(run).toHaveBeenCalledTimes(profile === "preview" ? 1 : 0);
+    for (let i = 0; i < 10; i++) p.sendAudio(new Int16Array(800).buffer);
+    expect(run).toHaveBeenCalledOnce();
+    expect((run.mock.calls[0][1] as Float32Array).length).toBe(profile === "preview" ? 32000 : 46400);
+    expect(stable).not.toHaveBeenCalled();
+    release();
+    await vi.waitFor(() => expect(stable).toHaveBeenCalledOnce());
+    expect(run).toHaveBeenCalledTimes(profile === "preview" ? 2 : 1);
+    await p.disconnect();
+  };
+  await speak("preview");
+  await speak("economy");
+});

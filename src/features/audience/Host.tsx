@@ -144,7 +144,7 @@ function Host({
   const [script, saveScript] = useState<ScriptRow[]>([]);
   const [mode, setMode] = useState<Mode>("general");
   const [manualReview, setReview] = useState(false);
-  const review = manualReview || mode === "medical";
+  const [quick, setQuick] = useState(false);
   const [publication, setPublication] = useState(initial);
   const [stats, setStats] = useState<ResponseStats>();
   const [questions, setQuestions] = useState<Incoming[]>([]);
@@ -154,6 +154,7 @@ function Host({
   const [lost, setLost] = useState(false);
   const [pressure, setPressure] = useState({ pending: 0, lost: 0 });
   const [profile, setProfile] = useState("");
+  const [finalOnly, setFinalOnly] = useState(false);
   const [ambient, setAmbient] = useState(false);
   const [mic, setMic] = useState(false);
   const [partial, setPartial] = useState("");
@@ -163,6 +164,9 @@ function Host({
   const [cpu, setCpu] = useState(false);
   const [local, setLocal] = useState(false);
   const available = useSyncExternalStore(noEvents, enabledHere, () => false);
+  const canAccelerate = available && !integrated && mode === "general" && !!channels.get("en-US")?.reviewedOpus;
+  const accelerated = canAccelerate && quick;
+  const review = manualReview || mode === "medical" || accelerated;
   const [viewerOrigin, setOrigin] = useState("");
   const publisher = useRef<Publisher | null>(null);
   const preparing = useRef<AbortController | null>(null);
@@ -366,6 +370,7 @@ function Host({
         script,
         booth,
         mode,
+        accelerated,
       );
       setKeys(result);
       onAir(true);
@@ -466,7 +471,7 @@ function Host({
       stopMic();
       return;
     }
-    const selected = speechProfile(
+    const selected = finalOnly ? "economy" : speechProfile(
       navigator.hardwareConcurrency,
       (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
     );
@@ -585,6 +590,7 @@ function Host({
               key={lang}
               disabled={!!busy}
               onClick={() => {
+                if (lang === "en-US") setQuick(false);
                 channels.get(lang)?.dispose();
                 channels.delete(lang);
                 booth.activate();
@@ -689,12 +695,21 @@ function Host({
           onSave={saveScript}
           busy={!!busy}
         />
+        {canAccelerate && (
+          <div className={s.item}>
+            <label>
+              <input type="checkbox" disabled={!!busy} checked={quick} onChange={(e) => setQuick(e.target.checked)} />{" "}
+              한영 초안 가속 실험 · 매 문장 검토
+            </label>
+            <p>확정 원문을 이 컴퓨터의 OPUS 서버로 보내요. 번역이 달라질 수 있어요. 실패하면 기존 번역팩을 사용해요.</p>
+          </div>
+        )}
         <div className={s.consent}>
           <label>
             <input
               type="checkbox"
               checked={review}
-              disabled={!!busy || mode === "medical"}
+              disabled={!!busy || mode === "medical" || accelerated}
               onChange={(event) => setReview(event.target.checked)}
             />{" "}
             송출 전 검토
@@ -800,6 +815,7 @@ function Host({
       </div>
       {!integrated && (
         <>
+          {accelerated && <p>한영 초안 가속 실험 · 승인 후 송출</p>}
           {viewerOrigin && (
             <p>로컬 네트워크 공유 중 · HTTP에서는 암호화되지 않아요. 개인정보를 입력하지 마세요.</p>
           )}
@@ -820,6 +836,13 @@ function Host({
                 onChange={(e) => setAmbient(e.target.checked)}
               />{" "}
               주변 소음·스피커 울림 억제 요청 (믹서 입력은 끄기)
+            </label>
+          )}
+          {local && !cpu && (
+            <label>
+              <input type="checkbox" checked={finalOnly} disabled={mic}
+                onChange={(event) => setFinalOnly(event.target.checked)} />{" "}
+              확정 인식 우선 · 긴 발화의 진행자 미리보기 끄기
             </label>
           )}
           {local && mic && (
