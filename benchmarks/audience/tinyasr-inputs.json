@@ -1,0 +1,57 @@
+{
+  "ko": {
+    "lang": "ko",
+    "n": 500,
+    "manifest": "ab1be5654773b5e1240607625b8665efe876ea6b899cba4c4e2d27e6e70dff01",
+    "duplicateIdTextHash": [
+      686,
+      686,
+      340
+    ],
+    "browser100": "53314aa5d6e4537402d8a51f438b8e9b1f266be0c0a3bc6a5d8f9115262113ff"
+  },
+  "en": {
+    "lang": "en",
+    "n": 100,
+    "manifest": "f817b2f4712d1715624feb5913ae9c0fe44e1114b2a17ff3ec3c33ef01583277",
+    "duplicateIdTextHash": [
+      14,
+      14,
+      0
+    ],
+    "browser100": null
+  },
+  "zh": {
+    "lang": "zh",
+    "n": 100,
+    "manifest": "f6734ff01d5f074c27b7b25dfe63a7525d12ac52c91f0b748d2f9165aa7a6bdf",
+    "duplicateIdTextHash": [
+      12,
+      12,
+      0
+    ],
+    "browser100": null
+  },
+  "ja": {
+    "lang": "ja",
+    "n": 100,
+    "manifest": "bdbd638a2e9d96723d3906f908896288fdd210a538c3f282c84d1e675a11969c",
+    "duplicateIdTextHash": [
+      19,
+      19,
+      0
+    ],
+    "browser100": null
+  },
+  "vi": {
+    "lang": "vi",
+    "n": 100,
+    "manifest": "06e83a423f3e6d378d65a94df4672a17666be930ce7a15d802c3db7fdde8a7cf",
+    "duplicateIdTextHash": [
+      16,
+      16,
+      0
+    ],
+    "browser100": null
+  }
+}

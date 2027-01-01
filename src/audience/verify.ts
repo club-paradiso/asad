@@ -107,13 +107,20 @@ export async function inspect(
   lang: string,
   signal: AbortSignal,
   usedReserve = false,
+  meter?: import("./tinyasr/metrics").Timings,
 ): Promise<Comparison> {
   const reasons = [...warnings(original), ...discrepancies(original, value, source, lang)];
   if (usedReserve) reasons.push(value ? "기본 번역 보류 · 보조 엔진 사용" : "두 번역 모두 보류");
   if (!reasons.length || channel.manual || signal.aborted) return { lang, reasons };
+  const reverse = async () => {
+    const start = meter?.enabled ? performance.now() : undefined;
+    const back = await bounded(channel.reverse, value, signal);
+    if (start !== undefined) meter?.add("reverse", performance.now() - start);
+    return back;
+  };
   const [alternative, back] = await Promise.all([
     channel.reserve && !usedReserve ? bounded(channel.reserve.forward, original, signal) : undefined,
-    value ? bounded(channel.reverse, value, signal) : undefined,
+    value ? reverse() : undefined,
   ]);
   if (!usedReserve && channel.reserve && (!alternative || !compare(value, alternative)))
     reasons.push(alternative ? "두 엔진의 표현이 다름" : "보조 엔진 확인 실패");

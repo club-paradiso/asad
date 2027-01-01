@@ -6,9 +6,12 @@ export function engine(
   weights: Uint8Array,
   vad: Uint8Array,
   lang: string,
+  options?: { lowCpu?: boolean; reuse?: boolean },
 ): {
-  push(samples: Float32Array): unknown[];
+  prepare(lowCpu?: boolean): void;
+  push(samples: Float32Array, lowCpu?: boolean): unknown[];
   finish(): unknown[];
   reset(): void;
+  memoryBytes(): number;
 };
 export function collect(state: State, events: unknown[]): void;

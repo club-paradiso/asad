@@ -9,8 +9,13 @@ from concurrent.futures import ThreadPoolExecutor
 root=Path(sys.argv[1]).resolve()
 root.mkdir(parents=True,exist_ok=True)
 spec=json.loads((Path(__file__).resolve().parents[2]/"src/audience/tinyasr/assets.json").read_text())
+only=sys.argv[2] if len(sys.argv)>2 else None
+if only:
+    config=json.loads((Path(__file__).resolve().parents[2]/"benchmarks/audience/tinyasr-plan.json").read_text())["cohorts"][only][0]
+    weight=next(v[1] for k,v in spec["packs"].items() if k.startswith(only+"-"))
 jobs=[]
 for name,record in spec["assets"].items():
+    if only and name.endswith(".tzf.gz") and name!=weight: continue
     prefix=("https://raw.githubusercontent.com/dkaraush/tinyasr/"+spec["code"]+"/web/"
             if name.endswith(".wasm") else
             "https://huggingface.co/TelegramMessenger/TinyASR/resolve/"+spec["revision"]+"/models/")
@@ -20,6 +25,7 @@ for name,size in [
     ("en_us-validation",236549523), ("ja_jp-validation",215814170),
     ("vi_vn-validation",274630187), ("cmn_hans_cn-validation",287985961),
 ]:
+    if only and not name.startswith(config+"-"): continue
     url="https://huggingface.co/datasets/google/fleurs/resolve/refs%2Fconvert%2Fparquet/"+name.replace("-","/")+"/0000.parquet"
     jobs.append((name+".parquet",url,size,None))
 

@@ -1,0 +1,59 @@
+{
+  "baseline": "46e6c9170610ea0df8e8fc1ab71cd1f5ec376da0",
+  "dataset": "google/fleurs",
+  "license": "CC-BY-4.0",
+  "revision": "d5f215a493cfee7cb1c6cf53fca907904cd02f61",
+  "sha256": {
+    "cmn_hans_cn-test": "87c0aebbe183f3a36ac87b5c3421b6ab57036824744ff695029a3f858e7622fd",
+    "cmn_hans_cn-validation": "18698ffdd46c36c54af641821684d3f0313a7b64e0a49615597ec61a98f2b57e",
+    "en_us-test": "6428a4d04d3aac29e16b45e039bb1470a8bd7aa334cf92f7984c9c520d1f234d",
+    "en_us-validation": "7c3eeb11a9597bd52cdc1b0d637e85389fe094cfd8763913e7bf4fdf7a853959",
+    "ja_jp-test": "e954b67e934b9a31d7a74a070a75225379660d50c8d1aacdb755852c57f23e6b",
+    "ja_jp-validation": "4636065a2eb7d1bb07007d3193092eb1856cf101360831c61d6dfa611e579071",
+    "ko_kr-test": "1a8319fc61c7996e8c15acde633786de97054e28ae1e463eb13901716176a7ec",
+    "ko_kr-train": "19900c0407536a37500082bdcf18c4e3a24757fd7eaf1c0954dd374ba24a1c0c",
+    "ko_kr-validation": "fe165251431a7376f43502f326f636cc9c8c51d0584b9a21b880e359f2d4893b",
+    "vi_vn-test": "65325be18bef84bb97b5bad1145958ae752919bb0b6696e7cfa8409ef5c46c77",
+    "vi_vn-validation": "a6d7cf5fd0711ba5437e6f59f244e72207616aaa6b721f5f7bb2efb98eed1e20"
+  },
+  "selection": "Source order, 2 to 14 s inclusive. Exclude every validation row and all previous ko test/train rows selected in sample.py. Reject repeated id, NFKC lowercase LMN transcript or WAV SHA-256 per language. No outcome-based replacement.",
+  "cohorts": {
+    "ko": [
+      "ko_kr",
+      "train",
+      500
+    ],
+    "en": [
+      "en_us",
+      "test",
+      100
+    ],
+    "zh": [
+      "cmn_hans_cn",
+      "test",
+      100
+    ],
+    "ja": [
+      "ja_jp",
+      "test",
+      100
+    ],
+    "vi": [
+      "vi_vn",
+      "test",
+      100
+    ]
+  },
+  "browser": "First 100 selected Korean rows, AB then BA by alternating index. No unrelated workload. Baseline vs low_cpu. Separate loads 0,2,4. Same clips, no replacement. Automatic approval only in loopback.",
+  "endpoint": "Primary: last 20ms RMS above max(0.00015, 5% of p95 frame RMS), requiring at least 3 of last 5 frames above threshold, on clean source replay timeline. Secondary: last worklet peak >0.012. Early seal, hold, missing and ambiguous count as misses.",
+  "gates": {
+    "asrP50": 700,
+    "translationP50": 800,
+    "deliveryP50": 300,
+    "totalP50": 2000,
+    "totalP95": 3000,
+    "within2s": 0.8,
+    "requireNoPairedCerOrSafetyRegression": true,
+    "requirePairedLatencyImprovement": true
+  }
+}
