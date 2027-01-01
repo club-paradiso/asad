@@ -11,6 +11,8 @@ import manifest from "../../src/audience/tinyasr/assets.json" with { type: "json
 import plan from "../../benchmarks/audience/tinyasr-plan.json" with { type: "json" };
 const [root, group, first = "0", limit = "500", variants = "normal,low"] = process.argv.slice(2);
 const lang = group === "extra" ? "ko" : group.replace(/^new-/, "");
+import extra from "./exploratory.json" with {type:"json"};
+const other=Object.hasOwn(extra,lang)?extra[lang]:undefined;
 const folder = join(root, group);
 const source = await readFile(join(folder, "rows.json"));
 const hash = (x) => createHash("sha256").update(x).digest("hex");
@@ -20,10 +22,10 @@ const rows = all.slice(+first, +first + +limit);
 assert.ok(rows.length);
 async function get(file) {
   const bytes = await readFile(join(root, file));
-  assert.equal(hash(bytes), manifest.assets[file].sha256);
+  assert.equal(hash(bytes), other?.file===file?other.weight:manifest.assets[file].sha256);
   return file.endsWith("gz") ? gunzipSync(bytes) : bytes;
 }
-const [tag, file] = Object.values(manifest.packs).find(([l]) => l.split("-")[0] === lang);
+const [tag, file] = other ? [other.tag,other.file] : Object.values(manifest.packs).find(([l]) => l.split("-")[0] === lang);
 const fast = await get("tinyasr-relaxed.wasm"),
   simd = await get("tinyasr.wasm");
 const weights = await get(file),
