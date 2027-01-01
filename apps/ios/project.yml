@@ -1,0 +1,46 @@
+name: ASAD
+options:
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    GENERATE_INFOPLIST_FILE: YES
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: "0.1.0"
+targets:
+  ASAD:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: club.paradiso.asad.lab
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "직접 시작한 통역을 위해 기기에서 음성을 인식합니다."
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        SWIFT_OBJC_BRIDGING_HEADER: App/Bridge.h
+        HEADER_SEARCH_PATHS: "$(SRCROOT)/.build"
+    dependencies:
+      - framework: .build/TinyASR.xcframework
+        embed: false
+      - sdk: libz.tbd
+  ASADTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: club.paradiso.asad.lab.tests
+    dependencies:
+      - target: ASAD
+schemes:
+  ASAD:
+    build:
+      targets:
+        ASAD: all
+    test:
+      targets: [ASADTests]
