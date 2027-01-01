@@ -1,4 +1,6 @@
 import "server-only";
+import { totals, type Reply } from "./check";
+import { normaliseCode } from "@/counter/codes";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { resolveCounterRedisConfig } from "@/counter/store";
@@ -13,6 +15,7 @@ import {
   type View,
 } from "./protocol";
 
+import { spots, type Notice } from "./notice";
 const idle = 90_000;
 const lifetime = 4 * 3600_000;
 const token = () => randomBytes(24).toString("base64url");
@@ -21,6 +24,15 @@ const language = z.string().refine((code) => languages.some((l) => l.id === code
 const text = z.string().trim().min(1).max(1200);
 const sequence = z.int().min(1).max(1000000);
 const auth = { room: secret, host: secret };
+const details = z.strictObject({
+  time: z.union([z.literal(""), z.iso.time({ precision: -1 })]),
+  date: z.union([z.literal(""), z.iso.date()]),
+  spot: z.union([z.literal(""), z.enum(spots)]),
+  won: z.string().regex(/^\d{0,11}$/),
+  floor: z.string().regex(/^(B?\d{1,3})?$/),
+  desk: z.string().regex(/^\d{0,4}$/),
+  noPhoto: z.boolean(),
+});
 const command = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("create"),
@@ -33,6 +45,31 @@ const command = z.discriminatedUnion("action", [
     language: language.optional(),
     version: z.int().optional(),
   }),
+  z.strictObject({
+    action: z.literal("notice"),
+    ...auth,
+    base: z.int().nonnegative(),
+    details,
+    seq: sequence.optional(),
+    check: z.boolean().optional(),
+  }),
+  z.strictObject({
+    action: z.literal("reply"),
+    room: secret,
+    rev: sequence,
+    token: secret,
+    value: z.enum(["seen", "new", "old", "unknown"]),
+  }),
+  z.strictObject({
+    action: z.literal("invite"),
+    ...auth,
+    id: secret,
+    code: z
+      .string()
+      .length(4)
+      .refine((v) => normaliseCode(v) === v),
+  }),
+  z.strictObject({ action: z.literal("collect"), room: secret, id: secret }),
   z.strictObject({ action: z.literal("ask"), room: secret, language, text: text.max(300) }),
   z.strictObject({ action: z.literal("inbox"), ...auth }),
   z.strictObject({ action: z.literal("dismiss"), ...auth, id: secret }),
@@ -54,6 +91,9 @@ type Room = {
   source: string;
   languages: string[];
   version: number;
+  notice?: Notice;
+  replies?: Record<string, Reply>;
+  invites?: Record<string, string>;
   until: number;
   active: number;
   lines: Caption[];
@@ -62,12 +102,42 @@ type Room = {
 type Entry = { key: string; value: Room };
 type Write = (key: string, before: Entry | undefined, after?: Room) => Promise<boolean>;
 const memory = new Map<string, Entry>();
+// Only the in-process store can notify local readers. Never attach
+// listeners to a Redis deployment or wake them on private inbox changes.
+const listeners = new Map<string, Set<() => void>>();
+let pending = 0;
+function changed(key: string) {
+  for (const finish of listeners.get(key) ?? []) finish();
+}
+function waitForChange(key: string, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const room = listeners.get(key) ?? new Set<() => void>();
+    const finish = () => {
+      if (!room.delete(finish)) return;
+      pending--;
+      if (!room.size) listeners.delete(key);
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, 3000);
+    room.add(finish);
+    listeners.set(key, room);
+    pending++;
+    signal.addEventListener("abort", finish, { once: true });
+    if (signal.aborted) finish();
+  });
+}
 const expired = (room: Room, now: number) => room.until <= now || room.active + idle <= now;
 function sweep() {
-  for (const [key, entry] of memory) if (expired(entry.value, Date.now())) memory.delete(key);
+  for (const [key, entry] of memory)
+    if (expired(entry.value, Date.now())) {
+      memory.delete(key);
+      changed(key);
+    }
 }
 const local = {
-  async read(key: string) {
+  read(key: string) {
     return memory.get(key);
   },
   async write(key, before, after) {
@@ -87,9 +157,10 @@ const local = {
       }
       memory.set(key, { key: token(), value: after });
     }
+    if (!after || after.version !== before?.value.version) changed(key);
     return true;
   },
-} satisfies { read(key: string): Promise<Entry | undefined>; write: Write };
+} satisfies { read(key: string): Entry | undefined; write: Write };
 
 // Multi-instance storage is opt-in. A local demo never touches Counter's quota.
 // Compare an opaque revision rather than serialising the room twice per write.
@@ -147,7 +218,7 @@ function storage() {
   };
 }
 
-export async function operate(input: unknown) {
+export async function operate(input: unknown, watch?: AbortSignal) {
   const parsed = command.safeParse(input);
   if (!parsed.success) throw new AudienceError(400);
   const cmd = parsed.data;
@@ -173,7 +244,10 @@ export async function operate(input: unknown) {
     return { room, host };
   }
   for (let attempt = 0; attempt < 6; attempt++) {
-    const entry = await store.read(key);
+    // An await on a resolved local read lets every same-tick reply see
+    // the same room version. Complete the in-memory mutation synchronously
+    // up to the first write. Remote stores still use their atomic CAS.
+    const entry = store === local ? local.read(key) : await store.read(key);
     const now = Date.now();
     if (!entry || expired(entry.value, now)) throw new AudienceError(410);
     const current = entry.value;
@@ -184,6 +258,18 @@ export async function operate(input: unknown) {
       const { source, languages, version } = current;
       const language = cmd.language ?? source;
       const result: View = { source, languages, version };
+      if (watch && store === local && pending < 1024 && (listeners.get(key)?.size ?? 0) < 256) {
+        if (cmd.version === version) {
+          // Register synchronously after the version check. Re-read after
+          // waking so expiration, deletion and language filtering still apply.
+          await waitForChange(key, watch);
+          const refreshed: View = (await operate(input)) as View;
+          refreshed.watch = true;
+          return refreshed;
+        }
+        result.watch = true;
+      }
+      if (current.notice) result.notice = current.notice;
       if (cmd.version !== version)
         result.lines = current.lines.map(({ seq, revision, original, translations }) => ({
           seq,
@@ -194,17 +280,58 @@ export async function operate(input: unknown) {
       return result;
     }
     if (cmd.action === "end") {
-      if (await store.write(key, entry)) return { ok: true };
+      if (await store.write(key, entry, undefined)) return { ok: true };
       continue;
     }
+    if (cmd.action === "collect") {
+      if (!current.inbox.some((q) => q.id === cmd.id)) throw new AudienceError(410);
+      return { code: current.invites?.[cmd.id] ?? null };
+    }
     const next = { ...current };
-    if (cmd.action === "ask") {
+    if (cmd.action === "reply") {
+      if (!current.notice?.check || current.notice.revision !== cmd.rev) throw new AudienceError(409);
+      const old = current.replies ?? {};
+      if (old[cmd.token] && (cmd.value === "seen" || old[cmd.token] === cmd.value)) return { ok: true };
+      if (!old[cmd.token] && Object.keys(old).length >= 500) throw new AudienceError(429);
+      next.replies = { ...old, [cmd.token]: cmd.value };
+    } else if (cmd.action === "ask") {
       if (current.inbox.length >= 32) throw new AudienceError(429);
       next.inbox = [...current.inbox, { id: token(), language: cmd.language, text: cmd.text }];
     } else {
-      if (cmd.action === "inbox" && now - current.active < 15000) return { questions: current.inbox };
+      if (cmd.action === "inbox" && now - current.active < 15000)
+        return {
+          questions: current.inbox,
+          counts: totals(current.replies),
+          revision: current.notice?.revision,
+        };
       next.active = now;
-      if (cmd.action === "dismiss") next.inbox = current.inbox.filter((q) => q.id !== cmd.id);
+      if (cmd.action === "notice") {
+        const old = current.notice;
+        if ((old?.revision ?? 0) !== cmd.base) throw new AudienceError(409);
+        if (cmd.seq && !current.lines.some((l) => l.seq === cmd.seq)) throw new AudienceError(409);
+        if (!Object.values(cmd.details).some(Boolean)) throw new AudienceError(400);
+        const replaced = [...(old?.replaced ?? [])];
+        if (old?.seq && old.seq !== cmd.seq) replaced.push(old.seq);
+        next.replies = {};
+        next.notice = {
+          check: !!(cmd.check && old),
+          revision: cmd.base + 1,
+          details: cmd.details,
+          previous: old?.details,
+          seq: cmd.seq,
+          replaced: replaced.slice(-HISTORY),
+        };
+        next.version++;
+      }
+      if (cmd.action === "invite") {
+        if (!current.inbox.some((q) => q.id === cmd.id)) throw new AudienceError(410);
+        next.invites = { ...current.invites, [cmd.id]: cmd.code };
+      }
+      if (cmd.action === "dismiss") {
+        next.inbox = current.inbox.filter((q) => q.id !== cmd.id);
+        next.invites = { ...current.invites };
+        delete next.invites[cmd.id];
+      }
       if (cmd.action === "publish") {
         const line = cmd.line;
         if (
@@ -224,7 +351,12 @@ export async function operate(input: unknown) {
       }
     }
     if (await store.write(key, entry, next)) {
-      return cmd.action === "inbox" ? { questions: next.inbox } : { ok: true };
+      if (cmd.action === "ask") return { id: next.inbox.at(-1)!.id };
+      return cmd.action === "inbox"
+        ? { questions: next.inbox, counts: totals(next.replies), revision: next.notice?.revision }
+        : cmd.action === "notice"
+          ? { notice: next.notice }
+          : { ok: true };
     }
   }
   throw new AudienceError(503);

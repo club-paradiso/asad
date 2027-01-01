@@ -1,5 +1,13 @@
 "use client";
 
+import { numericDifference } from "@/audience/notice";
+import { BoardEditor } from "./Board";
+import { Script } from "./Script";
+import type { ScriptRow } from "@/audience/script";
+import { Invite } from "./Check";
+import type { Counts } from "@/audience/check";
+import { Booth } from "@/audience/memory";
+import { Studio } from "./Studio";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -12,11 +20,15 @@ import {
   type Question,
 } from "@/audience/protocol";
 import { Publisher, translate, type Publication, type Channel } from "@/audience/publisher";
-import { prepareChannel, opus } from "@/audience/channels";
+import { prepareChannel, opus, desktop } from "@/audience/channels";
 import { QrCode } from "@/features/counter/QrCode";
 import { languageEndonym } from "@/lib/languages";
 import { openSession } from "@/lib/session-client";
 import { useWakeLock } from "@/hooks/useWakeLock";
+import { MicrophoneCapture } from "@/providers/stt/audio";
+import type { SpeechProvider } from "@/providers/stt/types";
+import { LocalSpeechProvider } from "@/providers/offline/speech";
+import { localRuntime } from "@/providers/offline/runtime";
 import { WebSpeechProvider } from "@/providers/stt/webspeech";
 import type { TranscriptSegment } from "@/types";
 import s from "./audience.module.css";
@@ -116,6 +128,7 @@ function Host({
   onReview?: (waiting: boolean) => void;
 }) {
   const integrated = !!onQuestions;
+  const [booth] = useState(() => new Booth());
   const [channels] = useState(() => new Map<string, Channel>());
   const [targets, setTargets] = useState<string[]>([]);
   const [choice, setChoice] = useState(source === "en-US" ? "ko-KR" : "en-US");
@@ -124,8 +137,11 @@ function Host({
   const [gate, setGate] = useState(false);
   const [access, setAccess] = useState("");
   const [keys, setKeys] = useState<Keys>();
+  const [selective, setSelective] = useState(true);
+  const [script, saveScript] = useState<ScriptRow[]>([]);
   const [review, setReview] = useState(false);
   const [publication, setPublication] = useState(initial);
+  const [stats, setStats] = useState<{ counts: Counts; revision: number }>();
   const [questions, setQuestions] = useState<Incoming[]>([]);
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
@@ -133,12 +149,16 @@ function Host({
   const [lost, setLost] = useState(false);
   const [mic, setMic] = useState(false);
   const [partial, setPartial] = useState("");
-  const speech = useRef<WebSpeechProvider | null>(null);
+  const speech = useRef<SpeechProvider | null>(null);
+  const capture = useRef<MicrophoneCapture | null>(null);
+  const unpin = useRef<(() => void) | null>(null);
+  const [local, setLocal] = useState(false);
+  const [viewerOrigin, setOrigin] = useState("");
   const publisher = useRef<Publisher | null>(null);
   const preparing = useRef<AbortController | null>(null);
   const baseline = useRef(segments.length);
   const active = useRef<Keys | undefined>(undefined);
-  const join = keys ? window.location.origin + "/audience#" + keys.room : "";
+  const join = keys ? (viewerOrigin || window.location.origin) + "/audience#" + keys.room : "";
   useWakeLock(!!keys);
 
   useEffect(() => {
@@ -150,14 +170,20 @@ function Host({
     const cleanup = () => {
       preparing.current?.abort();
       publisher.current?.close();
-      speech.current?.disconnect();
+      const prior = speech.current;
+      speech.current = null;
+      void capture.current?.stop();
+      capture.current = null;
+      void prior?.disconnect();
+      unpin.current?.();
+      unpin.current = null;
       if (active.current) void end(active.current).catch(() => {});
       active.current = undefined;
       for (const channel of channels.values()) channel.dispose();
       channels.clear();
     };
     const leave = (event: PageTransitionEvent) => {
-      if (!active.current && !channels.size && !preparing.current) return;
+      if (!active.current && !channels.size && !preparing.current && !unpin.current) return;
       cleanup();
       // A restored bfcache document must not retain a dead room or mic.
       if (event.persisted)
@@ -179,9 +205,14 @@ function Host({
     const lanes = new Map<string, Promise<void>>();
     const poll = async () => {
       try {
-        const { questions } = await send<{ questions: Question[] }>({ action: "inbox", ...keys });
+        const { questions, counts, revision } = await send<{
+          questions: Question[];
+          counts: Counts;
+          revision: number;
+        }>({ action: "inbox", ...keys });
         if (done) return;
         setLost(false);
+        setStats({ counts, revision });
         setQuestions(questions.map((q) => ({ ...q, result: answers.get(q.id) })));
         onQuestions?.(questions.length);
         for (const id of answers.keys()) if (!questions.some((q) => q.id === id)) answers.delete(id);
@@ -194,7 +225,9 @@ function Host({
             q.language,
             previous.then(async () => {
               if (done || !answers.has(q.id)) return;
-              const result = channel ? await translate(channel.reverse, q.text, q.language, source) : "";
+              const result = channel
+                ? await translate(channel.reverse, q.text, q.language, source, channel.reserve?.reverse)
+                : "";
               if (done || !answers.has(q.id)) return;
               answers.set(q.id, result);
               setQuestions((prev) => prev.map((item) => (item.id === q.id ? { ...item, result } : item)));
@@ -224,6 +257,8 @@ function Host({
   function stopMic() {
     const provider = speech.current;
     speech.current = null;
+    void capture.current?.stop();
+    capture.current = null;
     void provider?.disconnect();
     setMic(false);
     setPartial("");
@@ -235,9 +270,11 @@ function Host({
     publisher.current?.close();
     publisher.current = null;
     setKeys(undefined);
+    saveScript([]);
     setPublication(initial);
     onReview?.(false);
     setQuestions([]);
+    setStats(undefined);
     setLost(false);
     setCopied(false);
     setShowQR(true);
@@ -263,6 +300,8 @@ function Host({
       }
       if (usePack) setReview(true);
       channels.set(target, pair);
+      saveScript([]);
+      booth.activate();
       setTargets([...channels.keys()]);
       setChoice(languages.find((l) => l.id !== source && !channels.has(l.id))?.id ?? "");
     } catch {
@@ -290,7 +329,12 @@ function Host({
         setNotice("접근 키를 확인하세요.");
         return;
       }
-      const result = await send<Keys>({ action: "create", source, targets });
+      const { viewerOrigin, ...result } = await send<Keys & { viewerOrigin?: string }>({
+        action: "create",
+        source,
+        targets,
+      });
+      setOrigin(viewerOrigin ?? "");
       if (controller.signal.aborted) {
         void end(result).catch(() => {});
         return;
@@ -307,6 +351,9 @@ function Host({
         source,
         undefined,
         review,
+        selective,
+        script,
+        booth,
       );
       setKeys(result);
       onAir(true);
@@ -325,12 +372,68 @@ function Host({
     }
   }
 
+  async function addDesktop(target: string) {
+    if (busy || keys) return;
+    const controller = new AbortController();
+    preparing.current = controller;
+    const timer = setTimeout(() => controller.abort(), 40000);
+    setBusy("로컬 엔진 확인 중…");
+    setNotice("");
+    try {
+      const local = await desktop(source, target, controller.signal);
+      if (controller.signal.aborted) return;
+      const primary = channels.get(target);
+      if (primary) primary.reserve = local;
+      else channels.set(target, local);
+      saveScript([]);
+      booth.activate();
+      setTargets([...channels.keys()]);
+      setChoice(languages.find((l) => l.id !== source && !channels.has(l.id))?.id ?? "");
+    } catch {
+      setNotice("로컬 M2M-100을 사용할 수 없어요. 진행 컴퓨터의 서버 설정과 언어 지원을 확인하세요.");
+    } finally {
+      clearTimeout(timer);
+      setBusy("");
+    }
+  }
+
+  async function offlineSpeech() {
+    if (busy || keys) return;
+    if (local) {
+      unpin.current?.();
+      unpin.current = null;
+      setLocal(false);
+      return;
+    }
+    const controller = new AbortController();
+    preparing.current = controller;
+    setBusy("기기 음성 인식 준비 중…");
+    setNotice("");
+    const release = localRuntime.retain();
+    try {
+      await localRuntime.prepare(["speech"], false);
+      controller.signal.throwIfAborted();
+      if (localRuntime.snapshot().speech.status !== "ready") await localRuntime.prepare(["speech"], true);
+      controller.signal.throwIfAborted();
+      if (localRuntime.snapshot().speech.status !== "ready") throw new Error();
+      unpin.current = release;
+      setLocal(true);
+    } catch {
+      release();
+      setNotice("기기 음성 인식을 준비하지 못했어요. 설치 상태를 확인한 뒤 다시 시도하세요.");
+    } finally {
+      setBusy("");
+    }
+  }
+
   function listen() {
     if (mic) {
       stopMic();
       return;
     }
-    const provider = new WebSpeechProvider({ language: source, finalOnly: true });
+    const provider: SpeechProvider = local
+      ? new LocalSpeechProvider({ model: "speech", language: source })
+      : new WebSpeechProvider({ language: source, finalOnly: true });
     speech.current = provider;
     setNotice("");
     setMic(true);
@@ -345,18 +448,53 @@ function Host({
     const failed = () => {
       if (speech.current !== provider) return;
       stopMic();
-      setNotice("마이크 또는 브라우저 음성 인식을 사용할 수 없어요. 권한을 확인하거나 글로 보내세요.");
+      setNotice(
+        local
+          ? "기기 내 음성 인식이 멈췄어요. 마이크와 음성팩을 확인하거나 글로 보내세요."
+          : "마이크 또는 브라우저 음성 인식을 사용할 수 없어요. 권한을 확인하거나 글로 보내세요.",
+      );
     };
     provider.onError(failed);
     provider.onStatus((status) => {
       if (status === "error" || status === "closed") failed();
     });
-    void provider.connect().catch(failed);
+    void provider
+      .connect()
+      .then(async () => {
+        if (speech.current !== provider) {
+          await provider.disconnect();
+          return;
+        }
+        if (!provider.needsAudio) return;
+        const device = new MicrophoneCapture({
+          onFrame: (frame) => provider.sendAudio(frame),
+          onError: failed,
+          onEnded: failed,
+        });
+        capture.current = device;
+        try {
+          await device.start();
+        } finally {
+          if (speech.current !== provider) await device.stop();
+        }
+      })
+      .catch(failed);
   }
 
   if (!keys)
     return (
       <section className={s.setup}>
+        {!integrated && source === "ko-KR" && (
+          <div className={s.item}>
+            <button type="button" disabled={!!busy} aria-pressed={local} onClick={() => void offlineSpeech()}>
+              {local ? "기기 음성 인식 사용 중 · 해제" : "한국어 기기 음성 인식 준비 (Whisper)"}
+            </button>
+            <p>
+              처음에는 인터넷으로 음성팩을 받습니다. 설치 후에는 마이크 소리를 이 기기에서만 처리해요. 청중과
+              같은 네트워크의 로컬 서버를 사용하면 인터넷 없이 자막을 공유할 수 있어요.
+            </p>
+          </div>
+        )}
         <h2>청중 언어</h2>
         <div className={s.tags}>
           <span>{languageEndonym(source)} · 원문</span>
@@ -367,6 +505,9 @@ function Host({
               onClick={() => {
                 channels.get(lang)?.dispose();
                 channels.delete(lang);
+                booth.activate();
+                booth.human.delete(lang);
+                saveScript([]);
                 setTargets([...channels.keys()]);
                 setChoice(lang);
               }}
@@ -400,6 +541,24 @@ function Host({
               데스크톱 Chrome에서 언어를 하나씩 추가하세요. 양방향 번역이 준비된 언어를 최대 8개까지 공유할 수
               있어요.
             </p>
+            <button
+              disabled={!!busy || !choice}
+              onClick={() => {
+                channels.set(choice, {
+                  manual: true,
+                  forward: async () => "",
+                  reverse: async () => "",
+                  dispose() {},
+                });
+                booth.human.add(choice);
+                booth.activate();
+                saveScript([]);
+                setTargets([...channels.keys()]);
+                setChoice(languages.find((l) => l.id !== source && !channels.has(l.id))?.id ?? "");
+              }}
+            >
+              통역사 직접 입력으로 추가
+            </button>
             {koreanPair(source) && !channels.has(koreanPair(source)) && (
               <button disabled={!!busy} onClick={() => void prepare(koreanPair(source), true)}>
                 한영·영한 로컬 번역팩 사용 (약 440 MB)
@@ -407,9 +566,47 @@ function Host({
             )}
           </>
         )}
+        <details className={s.item}>
+          <summary>이 컴퓨터의 무료 M2M-100 엔진</summary>
+          <p>
+            로컬 서버에서 직접 실행할 때만 사용하세요. 기기 번역이 누락되거나 검증에 실패한 문장을 이
+            컴퓨터에서 다시 번역할 수 있어요.
+          </p>
+          {choice && targets.length < MAX_TARGETS && (
+            <button type="button" disabled={!!busy} onClick={() => void addDesktop(choice)}>
+              {languageEndonym(choice)} 로컬 엔진 추가
+            </button>
+          )}
+          {targets.map((t) =>
+            channels.get(t)?.manual || channels.get(t)?.desktop ? null : channels.get(t)?.reserve ? (
+              <p key={t}>{languageEndonym(t)} · 보조 엔진 연결됨</p>
+            ) : (
+              <button type="button" key={t} disabled={!!busy} onClick={() => void addDesktop(t)}>
+                {languageEndonym(t)} 실패 시 재번역
+              </button>
+            ),
+          )}
+        </details>
         {busy && busy !== "QR 발급 중…" && (
           <button onClick={() => preparing.current?.abort()}>준비 취소</button>
         )}
+        {!!targets.length && (
+          <Studio
+            key={"studio" + targets.join()}
+            booth={booth}
+            channels={channels}
+            source={source}
+            targets={targets}
+          />
+        )}
+        <Script
+          key={targets.join(",")}
+          source={source}
+          channels={channels}
+          targets={targets}
+          onSave={saveScript}
+          busy={!!busy}
+        />
         <div className={s.consent}>
           <label>
             <input
@@ -420,6 +617,17 @@ function Host({
             />{" "}
             송출 전 검토
           </label>
+          {!review && (
+            <label style={{ display: "block" }}>
+              <input
+                type="checkbox"
+                disabled={!!busy}
+                checked={selective}
+                onChange={(e) => setSelective(e.target.checked)}
+              />{" "}
+              숫자·금지·변경 표현과 번역 실패는 승인 후 전송
+            </label>
+          )}
           <p>로컬 번역팩을 추가하면 자동으로 켜져요. 중요한 안내는 원문과 번역을 확인하고 보내세요.</p>
           <b>
             {review
@@ -470,6 +678,15 @@ function Host({
           공유 종료
         </button>
       </div>
+      {script.length > 0 && (
+        <b role="status">
+          {publication.position?.mode === "script"
+            ? "원고 " + ((publication.position.row ?? 0) + 1) + " / " + script.length
+            : publication.position
+              ? "즉흥 발언 · 원고 복귀 대기"
+              : "원고 준비됨 · " + script.length + "줄"}
+        </b>
+      )}
       <button aria-expanded={showQR} onClick={() => setShowQR(!showQR)}>
         {showQR ? "QR 접기" : "참여 QR 다시 보기"}
       </button>
@@ -497,10 +714,17 @@ function Host({
       </div>
       {!integrated && (
         <>
-          <p>
-            마이크를 켜면 브라우저가 음성을 인식해요. 음성이 브라우저 제공사로 전송될 수 있어요. 확정된 문장만
-            공유해요.
-          </p>
+          {viewerOrigin && (
+            <p>로컬 네트워크 공유 중 · HTTP에서는 암호화되지 않아요. 개인정보를 입력하지 마세요.</p>
+          )}
+          {local ? (
+            <p>기기 내 Whisper · 마이크 소리는 이 기기에서만 처리해요.</p>
+          ) : (
+            <p>
+              마이크를 켜면 브라우저가 음성을 인식해요. 음성이 브라우저 제공사로 전송될 수 있어요. 확정된
+              문장만 공유해요.
+            </p>
+          )}
           <button className={s.primary} onClick={listen}>
             {mic ? "마이크 끄기" : "마이크 켜기"}
           </button>
@@ -526,6 +750,12 @@ function Host({
       </form>
       {notice && <p role="alert">{notice}</p>}
       {publication.issue && <p role="alert">{publication.issue}</p>}
+      {publication.draft &&
+        booth.hints(publication.draft.original).map((hint) => (
+          <p key={hint.original}>
+            {hint.original} → {targets.map((lang) => hint.translations[lang]).join(" · ")}
+          </p>
+        ))}
       {publication.draft && (
         <Review
           key={publication.draft.ticket}
@@ -537,9 +767,20 @@ function Host({
           }}
         />
       )}
+      {!!targets.length && (
+        <Studio
+          booth={booth}
+          channels={channels}
+          source={source}
+          targets={targets}
+          recent={publication.lines}
+        />
+      )}
+      <BoardEditor stats={stats} keys={keys} line={publication.lines[0]} />
       <h2>청중 질문 · {questions.length}</h2>
       {questions.map((q) => (
         <article key={q.id} className={s.item}>
+          <Invite keys={keys} id={q.id} />
           <b dir="auto">{q.language === source ? q.text : (q.result ?? "번역 중…")}</b>
           {q.language !== source && (
             <p dir="auto">
@@ -591,12 +832,25 @@ function Review({
   const [original, setOriginal] = useState(line.original);
   const [translations, setTranslations] = useState(line.translations);
   const changed = original.trim() !== line.original;
+  const [checked, confirm] = useState(false);
+  const different = targets.filter(
+    (t) => translations[t]?.trim() && numericDifference(original, translations[t]),
+  );
+  const warning = !changed && different.length > 0;
   return (
     <section className={s.item} aria-label="검토 대기">
       <h2>송출 전 검토</h2>
       <label>
         발표 원문
-        <textarea maxLength={500} dir="auto" value={original} onChange={(e) => setOriginal(e.target.value)} />
+        <textarea
+          maxLength={500}
+          dir="auto"
+          value={original}
+          onChange={(e) => {
+            confirm(false);
+            setOriginal(e.target.value);
+          }}
+        />
       </label>
       {targets.map((lang) => (
         <label key={lang}>
@@ -608,10 +862,19 @@ function Review({
             value={translations[lang] ?? ""}
             disabled={changed}
             placeholder="번역을 확인할 수 없어요. 직접 입력하세요."
-            onChange={(e) => setTranslations({ ...translations, [lang]: e.target.value })}
+            onChange={(e) => {
+              confirm(false);
+              setTranslations({ ...translations, [lang]: e.target.value });
+            }}
           />
         </label>
       ))}
+      {warning && (
+        <label>
+          <input type="checkbox" checked={checked} onChange={(e) => confirm(e.target.checked)} /> 원문과 숫자
+          표기가 달라요. 값과 단위를 대조했어요 ({different.map(languageEndonym).join(", ")})
+        </label>
+      )}
       <div className={s.row}>
         <button onClick={() => decide(line)}>건너뛰기</button>
         {changed ? (
@@ -621,7 +884,7 @@ function Review({
         ) : (
           <button
             className={s.primary}
-            disabled={targets.some((lang) => !translations[lang]?.trim())}
+            disabled={(warning && !checked) || targets.some((lang) => !translations[lang]?.trim())}
             onClick={() => decide(line, translations)}
           >
             승인하고 보내기

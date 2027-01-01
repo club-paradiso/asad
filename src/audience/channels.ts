@@ -65,3 +65,27 @@ export async function opus(
     signal.removeEventListener("abort", dispose);
   }
 }
+
+// Only a host on the computer running the explicitly enabled local engine
+// can opt in. Never send an unapproved draft to a remote deployment.
+export async function desktop(source: string, target: string, signal: AbortSignal): Promise<Channel> {
+  if (!["localhost", "127.0.0.1"].includes(location.hostname)) throw new Error("Loopback required");
+  const direction = (from: string, to: string) => async (text: string, signal: AbortSignal) => {
+    const r = await fetch("/api/audience/engine", {
+      method: "POST",
+      cache: "no-store",
+      redirect: "error",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ source: from, target: to, text }),
+      signal,
+    });
+    if (!r.ok) throw new Error("Engine offline");
+    return (await r.json()).result as string;
+  };
+  const forward = direction(source, target),
+    reverse = direction(target, source);
+  const sample = source === "ko-KR" ? "안녕하세요." : "Good morning.";
+  const translated = await forward(sample, signal);
+  await reverse(translated, signal);
+  return { desktop: true, forward, reverse, dispose() {} };
+}

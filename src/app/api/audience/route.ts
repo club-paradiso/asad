@@ -1,3 +1,4 @@
+import { lanOrigin } from "@/audience/lan";
 import { AudienceError } from "@/audience/protocol";
 import { operate } from "@/audience/rooms";
 import { clientAddress, hasAccess, isSameOrigin, readJsonBody } from "@/lib/guard";
@@ -27,7 +28,16 @@ export async function POST(request: Request) {
       if (!create.check(address).allowed) return reply({}, 429);
     }
     if (action === "ask" && !ask.check(address).allowed) return reply({}, 429);
-    return reply(await operate(body.value));
+    const result = await operate(
+      body.value,
+      action === "view" && request.headers.get("x-asad-watch") === "1" ? request.signal : undefined,
+    );
+    const viewerOrigin =
+      action === "create" &&
+      !process.env.VERCEL &&
+      process.env.ASAD_AUDIENCE_REDIS !== "1" &&
+      lanOrigin(process.env.ASAD_LAN_ORIGIN);
+    return reply(viewerOrigin ? { ...result, viewerOrigin } : result);
   } catch (error) {
     return reply({}, error instanceof AudienceError ? error.status : 503);
   }

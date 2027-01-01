@@ -1,15 +1,26 @@
+import { Booth } from "./memory";
+import { follow, prepared, type Position, type ScriptRow } from "./script";
 import { AudienceError, HISTORY, send, type Caption, type Keys } from "./protocol";
 import { hasConversationMismatch } from "@/counter/integrity";
+import { needsCheck } from "./notice";
 import { knownPhrase } from "@/counter/phrase-match";
 import type { TranscriptSegment } from "@/types";
 
 export type Translate = (text: string, signal: AbortSignal) => Promise<string>;
-export type Channel = { forward: Translate; reverse: Translate; dispose(): void };
+export type Channel = {
+  manual?: boolean;
+  desktop?: boolean;
+  forward: Translate;
+  reverse: Translate;
+  reserve?: Channel;
+  dispose(): void;
+};
 type Work = {
   seq: number;
   original: string;
   revision: number;
   approved?: boolean;
+  human?: boolean;
   fixed?: Record<string, string>;
 };
 export type Publication = {
@@ -17,9 +28,20 @@ export type Publication = {
   pending: number;
   draft?: Caption & { ticket: number };
   issue: string;
+  position?: Position;
 };
 
-export async function translate(translateText: Translate, text: string, source: string, target: string) {
+export async function translate(
+  first: Translate,
+  text: string,
+  source: string,
+  target: string,
+  reserve?: Translate,
+) {
+  const initial = await attempt(first, text, source, target);
+  return !initial && reserve ? attempt(reserve, text, source, target) : initial;
+}
+async function attempt(translateText: Translate, text: string, source: string, target: string) {
   const prepared = knownPhrase(text, source, target);
   if (prepared) return prepared;
   const stop = new AbortController();
@@ -55,6 +77,7 @@ export async function translate(translateText: Translate, text: string, source: 
 // Only stable source segments cross this boundary. Neither Live's predicted
 // continuations nor its private cues, prep notes or audio are inputs here.
 export class Publisher {
+  private position?: Position;
   private queue: Work[] = [];
   private draft?: Caption & { ticket: number };
   private lines: Caption[] = [];
@@ -75,13 +98,22 @@ export class Publisher {
     private source: string,
     private transmit = (line: Caption) => send({ ...keys, action: "publish", line }),
     private review = false,
+    private selective = false,
+    private rows: ScriptRow[] = [],
+    private booth = new Booth(),
   ) {
     this.count = baseline;
   }
 
   private report() {
     if (!this.closed)
-      this.update({ lines: this.lines, pending: this.queue.length, issue: this.issue, draft: this.draft });
+      this.update({
+        lines: this.lines,
+        pending: this.queue.length,
+        position: this.position,
+        issue: this.issue,
+        draft: this.draft,
+      });
   }
 
   ingest(segments: TranscriptSegment[]) {
@@ -170,13 +202,31 @@ export class Publisher {
       while (!this.closed && this.queue.length) {
         const work = this.queue[0];
         if (!work.fixed) {
+          const cursor = this.position?.next ?? 0;
+          const spot = follow(this.rows, work.original, cursor);
+          if (this.rows.length && work.revision === 1) this.position = spot;
           // A single job per language, independent of audience size. Retain
           // the result across transport retries. A failed language stays blank.
+          const assigned = new Set(this.booth.human);
+          work.human = assigned.size > 0;
           const pairs = await Promise.all(
             Array.from(
               this.channels,
               async ([lang, channel]) =>
-                [lang, await translate(channel.forward, work.original, this.source, lang)] as const,
+                [
+                  lang,
+                  prepared(this.rows, spot, lang) ||
+                    this.booth.exact(work.original, lang) ||
+                    (assigned.has(lang)
+                      ? ""
+                      : await translate(
+                          channel.forward,
+                          work.original,
+                          this.source,
+                          lang,
+                          channel.reserve?.forward,
+                        )),
+                ] as const,
             ),
           );
           work.fixed = Object.fromEntries(pairs.filter(([, value]) => value));
@@ -184,7 +234,14 @@ export class Publisher {
         if (this.closed || this.queue[0] !== work) continue;
         const { seq, revision, original } = work;
         const line = { seq, revision, original, translations: work.fixed };
-        if (this.review && !work.approved) {
+        if (
+          (work.human ||
+            this.review ||
+            this.booth.hints(original).length > 0 ||
+            (this.selective &&
+              (needsCheck(original) || Object.keys(work.fixed).length < this.channels.size))) &&
+          !work.approved
+        ) {
           // Repeated identical phrases can reuse an unpublished sequence
           // after a skip. Never reuse the previous form's private edits.
           this.draft = { ...line, ticket: ++this.ticket };

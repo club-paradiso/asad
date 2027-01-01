@@ -1,5 +1,9 @@
 "use client";
 
+import { Check } from "./Check";
+import { captions } from "@/audience/check";
+import { Board } from "./Board";
+import { labels, describe } from "@/audience/notice";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AudienceError, send, type View } from "@/audience/protocol";
 import { languageEndonym, languageDirection } from "@/lib/languages";
@@ -167,9 +171,19 @@ function Feed({ room }: { room: string }) {
     let timer: ReturnType<typeof setTimeout>;
     let version: number | undefined;
     let failedSince = 0;
+    const subscription = new AbortController();
     const poll = async () => {
+      const started = Date.now();
+      let delay = 1400;
       try {
-        const next = await send<View>({ action: "view", room, language: chosen || undefined, version });
+        const next = await send<View>(
+          { action: "view", room, language: chosen || undefined, version },
+          false,
+          subscription.signal,
+        );
+        // Long polls are opt-in. Keep the legacy interval if a server does
+        // not support them and bound the rate even for rapid publishers.
+        if (next.watch) delay = version === undefined ? 40 : Math.max(40, 1100 - (Date.now() - started));
         if (done) return;
         setLost(false);
         failedSince = 0;
@@ -190,17 +204,20 @@ function Feed({ room }: { room: string }) {
         }
         setLost(true);
       }
-      if (!done) timer = setTimeout(poll, failedSince ? 3500 : 1400);
+      if (!done) timer = setTimeout(poll, failedSince ? 3500 : delay);
     };
     void poll();
     return () => {
       done = true;
+      subscription.abort();
       clearTimeout(timer);
     };
   }, [chosen, room]);
 
   const lines = view?.lines ?? noLines;
   const latest = lines.at(-1);
+  const bulletin = view?.notice;
+  const lastNotice = useRef(0);
   const lastSpoken = useRef(0);
   const playback = useRef(0);
   function stop() {
@@ -238,11 +255,15 @@ function Feed({ room }: { room: string }) {
     voice.current = selected;
     lastSpoken.current = latest?.seq ?? 0;
     setSpeaking(true);
-    say(latest?.text || languageEndonym(language));
+    if (bulletin)
+      say(labels(language)[bulletin.revision > 1 ? 9 : 8] + ". " + describe(bulletin.details, language));
+    else say(latest?.text || languageEndonym(language));
   }
   useEffect(() => {
     if (!speaking || !latest || latest.seq <= lastSpoken.current) return;
-    const next = lines.filter((line) => line.seq > lastSpoken.current && line.text);
+    const next = lines.filter(
+      (line) => line.seq > lastSpoken.current && line.text && !bulletin?.replaced.includes(line.seq),
+    );
     lastSpoken.current = latest.seq;
     // Combine short bursts, but don't replay a long backlog after reconnecting.
     if (next.length)
@@ -255,6 +276,13 @@ function Feed({ room }: { room: string }) {
     // Playback is keyed to sequence, never a correction or a polling tick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [speaking, latest, lines]);
+  useEffect(() => {
+    if (!bulletin || lastNotice.current >= bulletin.revision) return;
+    lastNotice.current = bulletin.revision;
+    if (speaking)
+      say(labels(language)[bulletin.revision > 1 ? 9 : 8] + ". " + describe(bulletin.details, language));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bulletin, language, speaking]);
   useEffect(() => {
     window.speechSynthesis?.getVoices();
     return () => {
@@ -300,11 +328,13 @@ function Feed({ room }: { room: string }) {
       )}
       {warning && <p role="alert">{t[8]}</p>}
       {lost && <p role="status">{t[9]}</p>}
+      {bulletin && <Board notice={bulletin} language={language} />}
       <section aria-live="polite" aria-atomic="true" className={s.current} data-large={large}>
         {latest ? (
           <>
             <small>
-              #{latest.seq} {latest.revision > 1 && t[11]}
+              #{latest.seq} {latest.revision > 1 && t[11]}{" "}
+              {bulletin?.replaced.includes(latest.seq) && labels(language)[12]}
             </small>
             <div dir="auto">{latest.text || t[12]}</div>
             {(!latest.text || (showOriginal && language !== view.source)) && (
@@ -317,6 +347,7 @@ function Feed({ room }: { room: string }) {
           t[0]
         )}
       </section>
+      {bulletin?.check && <Check key={bulletin.revision} notice={bulletin} room={room} lang={language} />}
       <QuestionForm key={language} room={room} language={language} t={t} />
       {lines
         .slice(0, -1)
@@ -324,7 +355,8 @@ function Feed({ room }: { room: string }) {
         .map((line) => (
           <article className={s.item} key={line.seq}>
             <small>
-              #{line.seq} {line.revision > 1 && t[11]}
+              #{line.seq} {line.revision > 1 && t[11]}{" "}
+              {bulletin?.replaced.includes(line.seq) && labels(language)[12]}
             </small>
             <div dir="auto">{line.text || t[12]}</div>
             {(!line.text || (showOriginal && language !== view.source)) && (
@@ -341,9 +373,41 @@ function Feed({ room }: { room: string }) {
 function QuestionForm({ room, language, t }: { room: string; language: string; t: string[] }) {
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
+  const [ticket, track] = useState("");
+  const [invite, open] = useState("");
+  useEffect(() => {
+    if (!ticket) return;
+    let done = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function read() {
+      try {
+        const { code } = await send<{ code: string | null }>({ action: "collect", room, id: ticket });
+        if (done) return;
+        open(code ?? "");
+      } catch (e) {
+        if (e instanceof AudienceError && e.status === 410) {
+          if (!done) open("");
+          return;
+        }
+      }
+      if (!done) timer = setTimeout(read, 3000);
+    }
+    void read();
+    return () => {
+      done = true;
+      clearTimeout(timer);
+    };
+  }, [room, ticket]);
   return (
     <details className={s.ask}>
-      <summary>{t[4]}</summary>
+      <summary>
+        {t[4]} {invite && "· 1:1"}
+      </summary>
+      {invite && (
+        <a className={s.link} href={"/c/" + invite} target="_blank" rel="noreferrer">
+          {captions(language)[3]}
+        </a>
+      )}
       <p>{t[13]}</p>
       <form
         onSubmit={async (e) => {
@@ -351,7 +415,9 @@ function QuestionForm({ room, language, t }: { room: string; language: string; t
           if (!text.trim() || status === "…") return;
           setStatus("…");
           try {
-            await send({ action: "ask", room, language, text });
+            const { id } = await send<{ id: string }>({ action: "ask", room, language, text });
+            track(id);
+            open("");
             setText("");
             setStatus(t[6]);
           } catch {
