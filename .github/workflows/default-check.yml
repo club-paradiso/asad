@@ -1,0 +1,61 @@
+name: Production defaults vs original · no diagnostics or experiments
+on:
+  push:
+    branches: [bench/tinyasr-default]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        first: [0,20,40,60,80]
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: treatment
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: 46e6c9170610ea0df8e8fc1ab71cd1f5ec376da0
+          path: baseline
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Prepare verified recordings, models and both production builds
+        working-directory: treatment
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          cmp package-lock.json ../baseline/package-lock.json
+          cp -al node_modules ../baseline/node_modules
+          npm run build
+          (cd ../baseline && npm run build)
+          python3 -m venv "$RUNNER_TEMP/eval"
+          source "$RUNNER_TEMP/eval/bin/activate"
+          pip install --only-binary=:all: pyarrow==25.0.1
+          root="$RUNNER_TEMP/asr"
+          python scripts/tinyasr/stage.py "$root" ko
+          python scripts/tinyasr/sample.py "$root" ko extra
+          python scripts/tinyasr/holdout.py "$root" ko
+          echo "ab1be5654773b5e1240607625b8665efe876ea6b899cba4c4e2d27e6e70dff01  $root/new-ko/rows.json" | sha256sum -c
+          python scripts/tinyasr/opus.py "$root/packs"
+      - name: Isolated real-time Web Audio and loopback OPUS replay
+        working-directory: treatment
+        env:
+          ASAD_AB_FIRST: ${{ matrix.first }}
+        run: |
+          export ASAD_TINY_ROOT="$RUNNER_TEMP/asr" ASAD_MODEL_ROOT="$RUNNER_TEMP/asr/packs"
+          export ASAD_AB_CANDIDATE=http://127.0.0.1:3112
+          (cd ../baseline && node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3111) >/tmp/base.log 2>&1 &
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3112 >/tmp/new.log 2>&1 &
+          for port in 3111 3112; do curl -fsS --retry 15 --retry-connrefused "http://127.0.0.1:$port/audience/host" >/dev/null; done
+          set -eo pipefail
+          sed 's/await setup(candidate, true)/await setup(candidate, false)/' scripts/audience/voice-ab.mjs > scripts/audience/stock.mjs
+          grep -F 'await setup(candidate, false)' scripts/audience/stock.mjs
+          ASAD_AB_LOAD=0 node scripts/audience/stock.mjs http://127.0.0.1:3111 tinyasr 20 "$ASAD_TINY_ROOT/new-ko"
