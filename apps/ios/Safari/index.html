@@ -1,0 +1,15 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASAD · 로컬 비교</title>
+<style>
+[hidden]{display:none}body{font:17px/1.55 system-ui;background:#f0f5f4;color:#102c31;margin:10vh auto;padding:20px;max-width:540px}
+h1{font-size:32px;letter-spacing:-1px}p{color:#395755}button,a,select{font:inherit;padding:12px;border:0;border-radius:12px;display:block;margin:14px 0}
+button{background:#095a50;color:white;width:100%}button:disabled{opacity:.45}a{color:#095a50}output{white-space:pre-wrap}
+</style>
+<h1>ASAD · 브라우저 비교</h1>
+<p>공개 한국어 평가 음성만 처리합니다. 마이크와 방 송출은 사용하지 않습니다. Whisper Base는 연결한 로컬 컴퓨터에서 처리합니다.</p>
+<select id="path" aria-label="엔진"><option value="wasm">브라우저 TinyASR</option><option value="base">컴퓨터 Whisper Base</option></select>
+<select id="size" aria-label="표본"><option>10</option><option>100</option><option>500</option></select>
+<button id="go">실시간 속도로 측정</button>
+<output id="state">마지막 파일 프레임부터 인식 확정까지 측정합니다.</output><a hidden id="save" download="browser.json">결과 JSON 저장</a>
+<p>Google FLEURS · CC BY 4.0 · Telegram TinyASR · Apache 2.0</p>
+<script type="module" src="./lab.mjs"></script></html>

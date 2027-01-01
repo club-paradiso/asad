@@ -64,7 +64,7 @@ struct Trial: Codable {
 struct LabReport: Codable {
     let platform, language, build, os: String
     let load, planned: Int
-    let paced: Bool
+    let paced, soak: Bool
     let manifest: String
     var trials: [Trial] = []
     var elapsed: Double = 0
@@ -157,7 +157,7 @@ struct Lab: View {
             let revision = Bundle.main.url(forResource:"revision",withExtension:"txt")
             var report = LabReport(platform:platform,language:language,
                 build:revision.flatMap { try? String(contentsOf:$0,encoding:.utf8) } ?? "unknown",
-                os:device.systemVersion,load:load,planned:samples.count*2,paced:paced,manifest:pin)
+                os:device.systemVersion,load:load,planned:samples.count*2,paced:paced,soak:soak,manifest:pin)
             let workers = (0..<load).map { _ in
                 Task.detached(priority:.utility) {
                     var data = Data(repeating:42,count:65536)
@@ -223,7 +223,7 @@ struct Lab: View {
                 if let result { ShareLink(item:result) { Label("비식별 JSON 내보내기",systemImage:"square.and.arrow.up") } }
                 Text("마지막 파일 프레임부터 확정까지 측정합니다. 마이크·번역·승인·화면 도착 시간은 별도입니다.").font(.footnote)
             }
-        }.navigationTitle("Performance Lab")
+        }.buttonStyle(.borderless).navigationTitle("Performance Lab")
         .fileImporter(isPresented:$folderPicker,allowedContentTypes:[.folder]) { pick in
             guard let folder = try? pick.get() else { return }
             running = true

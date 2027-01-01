@@ -41,6 +41,7 @@ struct Home: View {
     @State private var safety = Safety()
     @State private var audio = Audio()
     @State private var recognizer = Recognizer()
+    @State private var timing = Timing()
     @State private var mode = Mode.conversation
     @State private var from = "ko-KR"
     @State private var to = "en-US"
@@ -66,7 +67,8 @@ struct Home: View {
     @State private var confirm = false
     private var locked: Bool { busy || job != nil || sending || uncertain }
     private var reasons: [String] { safety.assess(original,translation,from,to,back,fixed:fixed) }
-    private func invalidate() {
+    private func invalidate(keepTiming: Bool = false) {
+        if !keepTiming { timing = Timing() }
         audio.stop()
         token = UUID()
         capture?.cancel()
@@ -112,6 +114,7 @@ struct Home: View {
                 recording = false
                 preview = ""
                 original = value
+                timing.mark("확정")
                 status = value.isEmpty ? "인식 결과 없음 · 다시 말해 주세요." : "원문을 확인하고 번역하세요."
             } catch {
                 await recognizer.cancel(id)
@@ -129,8 +132,10 @@ struct Home: View {
         if let b = j.forward {
             translation = b
             back = result
+            timing.mark("역번역")
             status = reasons.isEmpty ? "두 문장을 대조한 뒤 승인하세요." : "송출 보류 · 원문을 확인하세요."
         } else {
+            timing.mark("번역")
             job = Job(a:result,from:to,to:from,forward:result)
             status = "역번역 확인 중"
         }
@@ -185,17 +190,19 @@ struct Home: View {
             TextField("직접 입력 또는 전사 교정",text: Binding(get: { original }, set: { invalidate(); original = $0 }),axis:.vertical)
                 .lineLimit(2...6).disabled(locked).autocorrectionDisabled()
             if recording {
-                Button("녹음 종료 · 확정") { recording = false; audio.finish(); status = "최종 인식 중" }
+                Button("녹음 종료 · 확정") { timing.begin(); recording = false; audio.finish(); status = "최종 인식 중" }
             } else if !locked {
                 Button { record() } label: { Label("말하기",systemImage:"mic.fill") }
                 Button("기기에서 번역 · 역번역") {
-                    invalidate()
+                    invalidate(keepTiming:true)
+                    timing.mark("번역 요청")
                     job = Job(a:original,from:from,to:to,forward:nil)
                     status = "번역 중"
                 }.disabled(original.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || original.utf16.count > 500)
             }
             if !uncertain && !sending { Button("취소 · 지우기",role:.destructive) { clear() } }
             Text(status).font(.footnote).foregroundStyle(.secondary)
+            if !timing.message.isEmpty { Text(timing.message).font(.caption.monospacedDigit()) }
             if let job { TranslateJob(job:job,done:receive).id(job.id) }
         }
     }
@@ -206,7 +213,7 @@ struct Home: View {
             if !reasons.isEmpty {
                 Text("보류 · " + reasons.joined(separator:" / ")).foregroundStyle(.red)
             } else if !approved {
-                Button("원문과 번역을 확인했습니다") { approved = reasons.isEmpty }
+                Button("원문과 번역을 확인했습니다") { approved = reasons.isEmpty; if approved { timing.mark("직접 승인") } }
             } else {
                 Button("승인한 번역 듣기") {
                     guard approved, reasons.isEmpty else { return }
@@ -244,8 +251,8 @@ struct Home: View {
                         defer { sending = false }
                         do {
                             try await room.send(a,b)
-                            if token == id { sent = true; uncertain = false; status = "송출 완료" }
-                        } catch { uncertain = true; status = "전달 미확인 · 동일 문장을 재시도하거나 방을 종료하세요." }
+                            if token == id { timing.mark("서버 응답"); sent = true; uncertain = false; status = "송출 완료" }
+                        } catch { guard self.room === room else { return }; uncertain = true; status = "전달 미확인 · 동일 문장을 재시도하거나 방을 종료하세요." }
                     }
                 }.disabled(!approved || sending || sent || busy)
                 Button("방 종료",role:.destructive) {
@@ -254,6 +261,12 @@ struct Home: View {
                         defer { sending = false }
                         do { try await room.close(); self.room = nil; self.qr = nil; uncertain = false; clear() }
                         catch { status = "종료 미확인 · 연결을 확인하세요." }
+                    }
+                }.disabled(sending)
+                Button("이 기기에서 연결 해제",role:.destructive) {
+                    self.room = nil; self.qr = nil; uncertain = false; clear()
+                    status = "방 종료는 미확인입니다. 서버 만료 전까지 자막이 남을 수 있습니다."
+                    Task { try? await room.close()
                     }
                 }.disabled(sending)
             } else {
@@ -284,20 +297,22 @@ struct Home: View {
                 if mode == .audience { audience }
                 Section {
                     NavigationLink("Performance Lab") { Lab() }.disabled(locked || room != nil)
+                    NavigationLink("모델과 라이선스") { Credits() }
                     Link("ASAD 웹 전체 기능",destination:URL(string:Room.site)!)
                 }
-            }.navigationTitle("ASAD")
+            }.buttonStyle(.borderless).navigationTitle("ASAD")
         }
         .privacySensitive()
         .overlay { if phase != .active { Color(uiColor:.systemBackground).ignoresSafeArea() } }
         .onChange(of: phase) { _, state in
             if state != .active {
                 audio.stop()
-                if busy && mode != .audience || recording { clear() }
+                if recording { clear() }
             }
             if state == .background {
                 clear()
-                if let r = room { room = nil; qr = nil; uncertain = false; Task { try? await r.close() } }
+                uncertain = false
+                if let r = room { room = nil; qr = nil; Task { try? await r.close() } }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification)) { _ in clear() }
@@ -307,5 +322,23 @@ struct Home: View {
             clear()
             status = "오디오 장치 연결 해제 · 중지했습니다."
         }
+    }
+}
+
+struct Credits: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading,spacing:16) {
+                Text("TinyASR · Telegram Messenger").font(.headline)
+                Link("모델과 원본",destination:URL(string:"https://huggingface.co/TelegramMessenger/TinyASR")!)
+                Text("평가 음성 · Google FLEURS (CC BY 4.0). 원본 WAV에서 16kHz 부동소수점 샘플을 추출합니다.")
+                Link("FLEURS",destination:URL(string:"https://huggingface.co/datasets/google/fleurs")!)
+                Link("CC BY 4.0",destination:URL(string:"https://creativecommons.org/licenses/by/4.0/")!)
+                if let url = Bundle.main.url(forResource:"TinyASR-LICENSE",withExtension:"txt"),
+                   let text = try? String(contentsOf:url,encoding:.utf8) {
+                    Text(text).font(.caption)
+                }
+            }.padding()
+        }.navigationTitle("모델과 라이선스")
     }
 }

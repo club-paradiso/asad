@@ -19,8 +19,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: club.paradiso.asad.lab
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "직접 시작한 통역을 위해 기기에서 음성을 인식합니다."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown"
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         SWIFT_OBJC_BRIDGING_HEADER: App/Bridge.h
         HEADER_SEARCH_PATHS: "$(SRCROOT)/.build"

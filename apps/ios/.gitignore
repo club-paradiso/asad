@@ -9,3 +9,4 @@ Resources/
 __pycache__/
 Tests/*.gz
 Tests/*.f32
+Tests/smoke.json

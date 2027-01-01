@@ -1,0 +1,266 @@
+{
+  "environment": "Shared Linux x86_64, overlapping workloads, unpaced processing ms, excludes model startup. Not iOS, Safari or end-to-end.",
+  "group": "new-ko",
+  "manifest": "ab1be5654773b5e1240607625b8665efe876ea6b899cba4c4e2d27e6e70dff01",
+  "first": 0,
+  "count": 10,
+  "models": [
+    {
+      "name": "normal",
+      "loadMs": 1169.983931,
+      "relaxed": true
+    },
+    {
+      "name": "low",
+      "loadMs": 577.0294779999999,
+      "relaxed": true
+    }
+  ],
+  "trials": [
+    {
+      "index": 0,
+      "sha": "ac9c6f325bf0448779e174ce5e9e2303e8f20cd8955d3dbec8afb49b54005bd1",
+      "audioMS": 10320,
+      "wasm": {
+        "edits": 0,
+        "chars": 49,
+        "total": 15077.198352000001,
+        "stream": 7100.071019,
+        "finish": 7977.125330000001
+      },
+      "low": {
+        "edits": 0,
+        "chars": 49,
+        "total": 21364.738671999996,
+        "stream": 9883.704782999997,
+        "finish": 11481.032276999998
+      },
+      "hostBase": {
+        "edits": 2,
+        "chars": 49,
+        "total": 4553
+      }
+    },
+    {
+      "index": 1,
+      "sha": "ffea8905f6282e350242082c0fdc98c70f616bf88420609cab18dfc8419b9cf4",
+      "audioMS": 9540,
+      "wasm": {
+        "edits": 0,
+        "chars": 28,
+        "total": 8812.512896,
+        "stream": 8537.362987,
+        "finish": 275.14923799999815
+      },
+      "low": {
+        "edits": 0,
+        "chars": 28,
+        "total": 11441.649531000003,
+        "stream": 10786.188659,
+        "finish": 655.4586290000007
+      },
+      "hostBase": {
+        "edits": 4,
+        "chars": 28,
+        "total": 4398
+      }
+    },
+    {
+      "index": 2,
+      "sha": "346555715727562fc07723ad608adc025cc7ea9b1fd3805dbf15e9f55bf6920e",
+      "audioMS": 7920,
+      "wasm": {
+        "edits": 12,
+        "chars": 33,
+        "total": 8560.205703000007,
+        "stream": 8265.632138000008,
+        "finish": 294.5720629999996
+      },
+      "low": {
+        "edits": 12,
+        "chars": 33,
+        "total": 8763.043013000002,
+        "stream": 8451.360968000008,
+        "finish": 311.68023299999186
+      },
+      "hostBase": {
+        "edits": 14,
+        "chars": 33,
+        "total": 5400
+      }
+    },
+    {
+      "index": 3,
+      "sha": "4ff41bae5115d493be6c4489944366a7cec88d9839636dc7f0c0468d32af96b0",
+      "audioMS": 11400,
+      "wasm": {
+        "edits": 0,
+        "chars": 47,
+        "total": 11992.537897999995,
+        "stream": 11991.983575999999,
+        "finish": 0.5537919999915175
+      },
+      "low": {
+        "edits": 0,
+        "chars": 47,
+        "total": 11802.751975000006,
+        "stream": 11802.71531900001,
+        "finish": 0.03572400000120979
+      },
+      "hostBase": {
+        "edits": 4,
+        "chars": 47,
+        "total": 7584
+      }
+    },
+    {
+      "index": 4,
+      "sha": "f88c50b14d894b34c6d5c992fd7f7689bdd0aeed796a3888b4bf6ee7cd0ffe6a",
+      "audioMS": 10740,
+      "wasm": {
+        "edits": 0,
+        "chars": 44,
+        "total": 10555.89890500001,
+        "stream": 10554.091472,
+        "finish": 1.8062920000083977
+      },
+      "low": {
+        "edits": 0,
+        "chars": 44,
+        "total": 13519.297678000003,
+        "stream": 13516.071414000005,
+        "finish": 3.2254530000063824
+      },
+      "hostBase": {
+        "edits": 9,
+        "chars": 44,
+        "total": 6382
+      }
+    },
+    {
+      "index": 5,
+      "sha": "765ae7086d53fa7479bd699879e6c110f5d36cb5c5785221debb41ecb541ad28",
+      "audioMS": 11520,
+      "wasm": {
+        "edits": 1,
+        "chars": 43,
+        "total": 11594.533238000004,
+        "stream": 11446.22252499999,
+        "finish": 148.31001200000173
+      },
+      "low": {
+        "edits": 1,
+        "chars": 43,
+        "total": 13248.613043000005,
+        "stream": 12994.852203000002,
+        "finish": 253.7583159999922
+      },
+      "hostBase": {
+        "edits": 5,
+        "chars": 43,
+        "total": 2913
+      }
+    },
+    {
+      "index": 6,
+      "sha": "d5faff493027fb0529d62af89b07d4f4d6a0644981c2ff0fd44d9a70a6beda91",
+      "audioMS": 11520,
+      "wasm": {
+        "edits": 1,
+        "chars": 28,
+        "total": 10445.437888999993,
+        "stream": 9742.160658999986,
+        "finish": 703.2756980000122
+      },
+      "low": {
+        "edits": 1,
+        "chars": 28,
+        "total": 9643.74197599999,
+        "stream": 8885.975069999986,
+        "finish": 757.7658349999983
+      },
+      "hostBase": {
+        "edits": 3,
+        "chars": 28,
+        "total": 3106
+      }
+    },
+    {
+      "index": 7,
+      "sha": "722c7096eaf8233dc7260de0766864564849bfe666cab96b0ecdd7184f8ef709",
+      "audioMS": 12960,
+      "wasm": {
+        "edits": 0,
+        "chars": 50,
+        "total": 12345.398842000024,
+        "stream": 11978.955277000001,
+        "finish": 366.44240300002275
+      },
+      "low": {
+        "edits": 0,
+        "chars": 50,
+        "total": 11992.223960999982,
+        "stream": 11712.949580000015,
+        "finish": 279.2725179999834
+      },
+      "hostBase": {
+        "edits": 1,
+        "chars": 50,
+        "total": 3329
+      }
+    },
+    {
+      "index": 8,
+      "sha": "72a41b7d11d12999896f7bbb80daff0f5276b38b8f1ca9352165f6ebbfcae68c",
+      "audioMS": 8220,
+      "wasm": {
+        "edits": 0,
+        "chars": 43,
+        "total": 10632.170752000005,
+        "stream": 6039.495617999986,
+        "finish": 4592.672901000013
+      },
+      "low": {
+        "edits": 0,
+        "chars": 43,
+        "total": 12996.795247000002,
+        "stream": 7420.810926000006,
+        "finish": 5575.982919000002
+      },
+      "hostBase": {
+        "edits": 12,
+        "chars": 43,
+        "total": 3742
+      }
+    },
+    {
+      "index": 9,
+      "sha": "570accaf15c8922a8fb454b3962184b652e866da984b0bf4c8f45406879315be",
+      "audioMS": 4860,
+      "wasm": {
+        "edits": 0,
+        "chars": 22,
+        "total": 5863.842093999992,
+        "stream": 3758.1711509999877,
+        "finish": 2105.6696609999926
+      },
+      "low": {
+        "edits": 0,
+        "chars": 22,
+        "total": 4869.961635999993,
+        "stream": 2971.358131999994,
+        "finish": 1898.602000999992
+      },
+      "hostBase": {
+        "edits": 1,
+        "chars": 22,
+        "total": 2322
+      }
+    }
+  ],
+  "chromiumLoopbackFirstRowMS": {
+    "hostBase": 5984,
+    "wasm": 5575.6,
+    "low": 4957.9
+  }
+}

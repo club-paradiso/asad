@@ -56,3 +56,49 @@ final class NativeTests: XCTestCase {
         }
     }
 }
+
+final class BoundaryTests: XCTestCase {
+    @MainActor func testViewerLink() async throws {
+        let room = String(repeating:"a",count:32)
+        XCTAssertEqual(try Room.viewer(room), "https://asad-what.vercel.app/audience#" + room)
+        XCTAssertThrowsError(try Room.viewer(room + "&host=private"))
+        XCTAssertThrowsError(try Room.viewer(String(repeating:"/",count:32)))
+    }
+    func testScoring() throws {
+        XCTAssertEqual(Sample.normal("Ａ B, 123! 한글"),"ab123한글")
+        XCTAssertEqual(Sample.distance("창구3","창구4"),1)
+        XCTAssertEqual(Sample.distance("금지",""),2)
+        var times = Timing()
+        times.mark("승인")
+        XCTAssertTrue(times.message.isEmpty)
+        times.begin()
+        times.mark("확정")
+        XCTAssertTrue(times.message.contains("확정"))
+    }
+    func testUntrustedFile() {
+        XCTAssertThrowsError(try Sample.rows(FileManager.default.temporaryDirectory,code:"ko"))
+    }
+}
+
+final class PairedTests: XCTestCase {
+    func testTenPaired() async throws {
+        guard let url = Bundle(for: Self.self).url(forResource:"smoke",withExtension:"json") else {
+            throw XCTSkip("Use fixture.py --paired for the full simulator check")
+        }
+        let folder = url.deletingLastPathComponent()
+        let rows = try JSONDecoder().decode([Sample].self,from:Data(contentsOf:url))
+        XCTAssertEqual(rows.count,10)
+        let model = Recognizer(root:folder)
+        var charTotal = 0
+        for (i,sample) in rows.enumerated() {
+            for low in [i % 2 == 1,i % 2 == 0] {
+                let t = await Replay.run(sample,folder:folder,lang:"ko-KR",model:model,low:low,paced:false)
+                XCTAssertTrue(t.ok)
+                if !low { charTotal += t.chars }
+                let data = try JSONEncoder().encode(t)
+                print("ASAD_PAIRED " + String(decoding:data,as:UTF8.self))
+            }
+        }
+        XCTAssertEqual(charTotal,387)
+    }
+}
