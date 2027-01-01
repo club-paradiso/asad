@@ -22,11 +22,13 @@
 import { Button } from "@/components/ui/primitives";
 
 export function ControlBar({
+  children,
   frozen,
   onToggleFreeze,
   atLive,
   onReturnToLive,
 }: {
+  children?: React.ReactNode;
   frozen: boolean;
   onToggleFreeze: () => void;
   atLive: boolean;
@@ -56,6 +58,7 @@ export function ControlBar({
         </span>
       </Button>
 
+      {children}
       {!atLive && !frozen && (
         <Button
           onClick={onReturnToLive}

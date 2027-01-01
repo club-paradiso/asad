@@ -632,6 +632,24 @@ export function validateTranslationIntegrity(
 export function hasConversationMismatch(
   source: string, translation: string, sourceLanguage: string, targetLanguage: string,
 ) {
-  return validateTranslationIntegrity(source, translation, sourceLanguage, targetLanguage)
+  return conflictingCities(source, translation) || validateTranslationIntegrity(source, translation, sourceLanguage, targetLanguage)
     .issues.some((issue) => issue.kind !== "name");
+}
+
+// Compare only unambiguous, known city aliases in both texts. Unknown names
+// are handled by human review; absence of an alias proves nothing.
+const cityAliases = [
+  /\b(?:new york(?: city)?|nyc)\b|뉴욕|нью[ -]йорк/iu,
+  /\bboston\b|보스턴|бостон/iu,
+  /\bseoul\b|서울|сөүл/iu,
+  /\bbusan\b|부산|бүсан/iu,
+  /\bincheon\b|인천|инчон/iu,
+  /\bjeju\b|제주|жэжү/iu,
+  /\bulaanbaatar\b|울란바토르|улаанбаатар/iu,
+];
+export function conflictingCities(source: string, target: string) {
+  const cities = (value: string) => cityAliases.filter(pattern=>pattern.test(value.normalize("NFKC")));
+  const from = cities(source);
+  const to = cities(target);
+  return from.length === 1 && to.length === 1 && from[0] !== to[0];
 }

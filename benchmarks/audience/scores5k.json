@@ -1,0 +1,191 @@
+{
+  "opus": {
+    "nonempty": 5000,
+    "BLEU": 21.188,
+    "CHRF": 44.467,
+    "digit_subset": {
+      "total": 478,
+      "nonempty": 478,
+      "matching": 383
+    },
+    "output_sha256": "9992f67b6da4dda59bdf1043911bb9f113870621f33d96a4a20765006733f441"
+  },
+  "m2m": {
+    "nonempty": 5000,
+    "BLEU": 18.323,
+    "CHRF": 42.236,
+    "digit_subset": {
+      "total": 478,
+      "nonempty": 478,
+      "matching": 455
+    },
+    "output_sha256": "2f08a54c214e674a071c417b2f951b7577dee83a0f01dc320448c71a2017567d"
+  },
+  "checkedOpus": {
+    "nonempty": 4394,
+    "BLEU": 18.357,
+    "CHRF": 39.577,
+    "digit_subset": {
+      "total": 478,
+      "nonempty": 365,
+      "matching": 339
+    },
+    "output_sha256": "d7d9c6f70d9b54eb34c3d7e331f9d3c4934b4a932f8acb61af514d0d5018164a"
+  },
+  "checkedM2m": {
+    "nonempty": 4557,
+    "BLEU": 16.529,
+    "CHRF": 38.812,
+    "digit_subset": {
+      "total": 478,
+      "nonempty": 419,
+      "matching": 407
+    },
+    "output_sha256": "6f4efc73c1ded341d4c9134b942f7e71045f6a47a6b7a1652c85fc7791156bbb"
+  },
+  "hybrid": {
+    "nonempty": 4630,
+    "BLEU": 19.444,
+    "CHRF": 41.44,
+    "digit_subset": {
+      "total": 478,
+      "nonempty": 435,
+      "matching": 407
+    },
+    "output_sha256": "55b34674e0c8f407f9c699fc833d206710fc4d36483c5567b9ce6f7c7ca5b21a"
+  },
+  "unattended": {
+    "nonempty": 2218,
+    "BLEU": 4.182,
+    "CHRF": 19.701,
+    "digit_subset": {
+      "total": 478,
+      "nonempty": 0,
+      "matching": 0
+    },
+    "output_sha256": "3dd13f570367f7b23c3842f795fa532e66e1e78ff048bd5aa73d31f6745de660"
+  },
+  "signatures": [
+    "nrefs:1|case:mixed|eff:no|tok:13a|smooth:exp|version:2.6.0",
+    "nrefs:1|case:mixed|eff:yes|nc:6|nw:2|space:no|version:2.6.0"
+  ],
+  "fallback_recovered": 236,
+  "note": "Blanks included. Automatic draft metrics do not measure human adequacy or comprehension. Digit subset is exploratory.",
+  "by_group": {
+    "admin": {
+      "n": 1000,
+      "holds": 519,
+      "opus": {
+        "nonempty": 1000,
+        "BLEU": 19.385,
+        "CHRF": 44.42
+      },
+      "m2m": {
+        "nonempty": 1000,
+        "BLEU": 18.242,
+        "CHRF": 43.869
+      },
+      "hybrid": {
+        "nonempty": 901,
+        "BLEU": 17.503,
+        "CHRF": 40.599
+      }
+    },
+    "general": {
+      "n": 1000,
+      "holds": 278,
+      "opus": {
+        "nonempty": 1000,
+        "BLEU": 39.94,
+        "CHRF": 57.512
+      },
+      "m2m": {
+        "nonempty": 1000,
+        "BLEU": 33.869,
+        "CHRF": 52.385
+      },
+      "hybrid": {
+        "nonempty": 964,
+        "BLEU": 38.291,
+        "CHRF": 55.841
+      }
+    },
+    "lecture": {
+      "n": 500,
+      "holds": 203,
+      "opus": {
+        "nonempty": 500,
+        "BLEU": 19.623,
+        "CHRF": 45.215
+      },
+      "m2m": {
+        "nonempty": 500,
+        "BLEU": 15.285,
+        "CHRF": 41.349
+      },
+      "hybrid": {
+        "nonempty": 476,
+        "BLEU": 18.164,
+        "CHRF": 42.81
+      }
+    },
+    "religion": {
+      "n": 1000,
+      "holds": 548,
+      "opus": {
+        "nonempty": 1000,
+        "BLEU": 18.747,
+        "CHRF": 42.144
+      },
+      "m2m": {
+        "nonempty": 1000,
+        "BLEU": 16.27,
+        "CHRF": 40.835
+      },
+      "hybrid": {
+        "nonempty": 941,
+        "BLEU": 18.046,
+        "CHRF": 40.034
+      }
+    },
+    "risk": {
+      "n": 1000,
+      "holds": 961,
+      "opus": {
+        "nonempty": 1000,
+        "BLEU": 19.732,
+        "CHRF": 42.838
+      },
+      "m2m": {
+        "nonempty": 1000,
+        "BLEU": 14.901,
+        "CHRF": 38.446
+      },
+      "hybrid": {
+        "nonempty": 878,
+        "BLEU": 16.793,
+        "CHRF": 38.25
+      }
+    },
+    "travel": {
+      "n": 500,
+      "holds": 273,
+      "opus": {
+        "nonempty": 500,
+        "BLEU": 17.678,
+        "CHRF": 41.101
+      },
+      "m2m": {
+        "nonempty": 500,
+        "BLEU": 17.853,
+        "CHRF": 41.478
+      },
+      "hybrid": {
+        "nonempty": 470,
+        "BLEU": 16.818,
+        "CHRF": 39.066
+      }
+    }
+  },
+  "method": "Standalone ko-KR to en-US. Raw models, checked outputs and OPUS-first fallback are drafts. Unattended uses the selective review rules, blank for holds. No context, reverse inference, human correction or feedback. No percentage accuracy is implied."
+}

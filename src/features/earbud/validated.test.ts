@@ -78,3 +78,23 @@ describe("boarding gate vs. boarding pass", () => {
     expect(knownPhrase("Where is gate 2, not 17?", "en-US", "ko-KR")).toBeUndefined();
   });
 });
+
+describe("spoken destination and Mongolian meaning checks",()=>{
+  it("blocks a known destination substitution in either direction",()=>{
+    expect(validTranslation("I am going to New York.","보스턴에 갑니다.","en-US","ko-KR")).toBe(false);
+    expect(validTranslation("보스턴에 갑니다.","I am going to New York.","ko-KR","en-US")).toBe(false);
+    expect(validTranslation("I am going to New York.","뉴욕에 갑니다.","en-US","ko-KR")).toBe(true);
+  });
+  it.each([
+    ["Би явахгүй.","저는 갑니다."],
+    ["Би 60000 вон төлсөн.","60000원을 내지 않았습니다."],
+    ["Миний паспортын дугаар AB4042731.","제 여권 번호는 AC4042731입니다."],
+    ["Би Улаанбаатар руу явна.","서울에 갑니다."],
+  ])("does not speak a changed fact for %s",(source,target)=>{
+    expect(validTranslation(source,target,"mn-MN","ko-KR")).toBe(false);
+  });
+  it("allows a faithful Mongolian negative and a transliterated city",()=>{
+    expect(validTranslation("Би явахгүй.","저는 가지 않습니다.","mn-MN","ko-KR")).toBe(true);
+    expect(validTranslation("Би Улаанбаатар руу явна.","울란바토르에 갑니다.","mn-MN","ko-KR")).toBe(true);
+  });
+});

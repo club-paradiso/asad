@@ -285,7 +285,8 @@ export interface SessionSettings {
    */
   noiseSuppression: boolean;
   translationEngine: "auto" | "cloud" | "local";
-  speechEngine: "auto" | "browser" | "local";
+  /** `local` is Korean Whisper tiny; `turbo` is multilingual Whisper large-v3-turbo on WebGPU. */
+  speechEngine: "auto" | "browser" | "local" | "turbo";
   offlineMode: boolean;
 }
 

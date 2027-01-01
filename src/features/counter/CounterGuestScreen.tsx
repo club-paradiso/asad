@@ -31,7 +31,6 @@ import { Mark } from "@/components/brand/Mark";
 import { buildConfirmationText } from "@/counter/risks";
 import { stringsFor } from "@/counter/ui-strings";
 import type { CounterMessage, SessionView } from "@/counter/types";
-import { getMicrophonePermissionState, prefetchSttCredentials } from "@/providers/stt";
 import { useCounterSession } from "./useCounterSession";
 import { ConversationView } from "./ConversationView";
 import { Composer } from "./Composer";
@@ -92,10 +91,6 @@ export function CounterGuestScreen({ code }: { code: string }) {
     async (chosen: string) => {
       setJoining(true);
       setJoinError(null);
-      // This read never opens the microphone. If the visitor explicitly prepared
-      // voice input, use that fact to finish STT network preparation before the
-      // conversation exposes a mic button. Text-only visitors never pay that wait.
-      const microphoneState = getMicrophonePermissionState();
       try {
         const response = await fetch("/api/counter/session", {
           method: "PATCH",
@@ -116,11 +111,6 @@ export function CounterGuestScreen({ code }: { code: string }) {
           setJoinError(data.error ?? "Could not join this session.");
           return;
         }
-        const sttReady = prefetchSttCredentials(chosen, {
-          code,
-          token: data.participantToken,
-        });
-        if ((await microphoneState) === "granted") await sttReady;
         writeGuestResume(code, { token: data.participantToken, lang: chosen });
         setRetainedToken(null);
         setActive({ lang: chosen, token: data.participantToken });

@@ -108,8 +108,10 @@ const RULES: Record<string, NegationRules> = {
   bn: { substrings: ["না", "নেই", "নয়", "ছাড়া", "কখনো না"] },
   tl: { words: ["hindi", "wala", "walang", "huwag", "di", "ayaw"] },
   mn: {
-    // -гүй is Mongolian's negative suffix and is reliable as a substring.
-    substrings: ["гүй", "биш", "үгүй", "бүү"],
+    // Do not treat lexical forms such as "free of charge" as a polarity flip.
+    exclusions: [/(?<!\p{L})(?:төлбөргүй|үнэгүй|аюулгүй|эргэлзээгүй|удахгүй)(?!\p{L})/gu],
+    words: ["биш", "үгүй", "бүү", "битгий", "алгаа"],
+    patterns: [/гүй(?!\p{L})/u],
   },
   tr: {
     words: ["değil", "yok", "hayır", "asla", "hiç", "hiçbir", "olmaz", "yoktur"],

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { LANGUAGES } from "@/lib/languages";
 import { useOnline } from "@/hooks/useOnline";
 import { Button } from "@/components/ui/primitives";
-import { localModelInfo, localRuntime, type LocalModel } from "@/providers/offline/runtime";
+import { localModelInfo, localRuntime, turboLanguage, turboReleaseQualityBlocked, type LocalModel } from "@/providers/offline/runtime";
 import type { SessionSettings } from "@/types";
 
 const MODELS = ["translation", "speech"] as const;
@@ -71,6 +72,7 @@ export function OfflineSettings({ settings, onChange, active = false, diagnostic
             onChange={(event) => patch({ speechEngine: event.target.value as SessionSettings["speechEngine"] })}>
             <option value="auto">자동</option><option value="browser">브라우저</option>
             <option value="local" disabled={state.speech.status !== "ready"}>이 기기</option>
+            <option value="turbo" disabled={state.speechTurbo.status !== "ready"}>이 기기 · 다국어</option>
           </select>
         </label>
         <label className="flex min-h-11 flex-wrap items-center gap-2">
@@ -86,6 +88,8 @@ export function OfflineSettings({ settings, onChange, active = false, diagnostic
         {active ? " 설정을 바꾸려면 통역을 종료하세요." : ""}
       </p>
       {MODELS.map((kind) => <ModelStatus key={kind} kind={kind} state={state[kind]} diagnostics={diagnostics} />)}
+      <TurboWhisper state={state.speechTurbo} online={online} active={active} busy={busy}
+        diagnostics={diagnostics} onReady={() => patch({ speechEngine: "turbo" })} />
       <p className="text-xs text-[var(--fg-muted)]">
         첫 설치 약 {MB(size + 31000000)} · Wi-Fi 권장{usage === undefined ? "" : ` · 현재 사용 공간 ${MB(usage)}`}
       </p>
@@ -134,3 +138,48 @@ function ModelStatus({ kind, state, diagnostics }: {
     </div>
   );
 }
+
+/**
+ * Multilingual on-device Whisper (large-v3-turbo, WebGPU).
+ *
+ * Kept apart from the Korean pack: it is three times larger, needs a WebGPU
+ * GPU with float16 shaders, and is only worth downloading on a staff PC that
+ * will use it. Its errors are shown as written, because "this GPU cannot run
+ * it" and "check your connection" need different actions.
+ */
+function TurboWhisper({ state, online, active, busy, diagnostics, onReady }: {
+  state: ReturnType<typeof localRuntime.snapshot>["speechTurbo"];
+  online: boolean;
+  active: boolean;
+  busy: boolean;
+  diagnostics: boolean;
+  onReady: () => void;
+}) {
+  const { repo, bytes, revision } = localModelInfo("speechTurbo");
+  const [working, setWorking] = useState(false);
+  const preparing = state.status === "downloading" || state.status === "loading";
+  return (
+    <div className="flex flex-col gap-2 text-xs" aria-label="기기 안 Whisper">
+      <p>
+        다국어 음성 인식 {diagnostics && <>{repo} ({revision.slice(0, 8)}) · {state.device ?? "—"} </>}
+        · {MB(bytes)} · {LABELS[state.status]}
+        {state.status === "downloading" && ` ${Math.round((state.progress ?? 0) * 100)}%`}
+      </p>
+      <p className="text-[var(--fg-muted)]">
+        이 기기에서 인식할 수 있는 언어는 {LANGUAGES.filter(({id}) => turboLanguage(id) && !turboReleaseQualityBlocked(id)).map(({ko}) => ko).join("·")}입니다. 음성은 밖으로 나가지 않아요.
+        최신 크롬이나 엣지에서 기기 지원 여부를 확인한 뒤 다운로드해요.
+      </p>
+      {state.error && <p role="alert">{state.error}</p>}
+      {state.status !== "ready" && <div>
+        <Button size="sm" className="min-h-11" disabled={!online || active || busy || working || preparing}
+          onClick={() => {
+            setWorking(true);
+            void localRuntime.prepare(["speechTurbo"], true)
+              .then(() => { if (localRuntime.snapshot().speechTurbo.status === "ready") onReady(); })
+              .finally(() => setWorking(false));
+          }}>다국어 음성 파일 받기 ({MB(bytes)})</Button>
+      </div>}
+    </div>
+  );
+}
+

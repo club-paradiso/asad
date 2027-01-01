@@ -787,6 +787,24 @@ export class InterpretationEngine {
   }
 
   private async dispatchContextual(unit: ContextualUnit): Promise<void> {
+    // A single contextual output cannot be split safely once a neighbouring
+    // provisional turn has committed. In a mixed queue spend the existing
+    // request only on turns that still lack a rendering. Settled turns stay
+    // visible and remain available as history. A pending fast turn may still
+    // win the race and is eligible for normal refinement.
+    const missing = unit.turns.filter((t) => t.provisional !== "applied");
+    if (missing.length && missing.length < unit.turns.length) {
+      for (const t of unit.turns) if (t.provisional === "applied") t.contextual = "kept";
+      unit = { turns: missing };
+    }
+    // A still-running last turn must not commit while we are trying to
+    // recover an earlier failure. Queue it behind this request; single-flight
+    // provisional processing means there can be at most one such tail.
+    const tail = unit.turns.at(-1);
+    if (unit.turns.length > 1 && tail?.provisional === "pending" && !this.pendingUnit) {
+      this.pendingUnit = { turns: [tail] };
+      unit = { turns: unit.turns.slice(0, -1) };
+    }
     const turnIds = unitTurnIds(unit);
     const first = unit.turns[0];
     const last = unit.turns[unit.turns.length - 1];

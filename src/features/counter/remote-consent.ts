@@ -1,0 +1,30 @@
+const COPY: Record<string,string> = {
+  ko: "이 대화에서 음성을 브라우저 또는 외부 음성 인식 서비스로 보내도 될까요? 취소하면 직접 입력할 수 있어요.",
+  en: "Allow this conversation’s audio to be sent to a browser or external speech service? Cancel to type instead.",
+  mn: "Энэ ярианы дууг браузер эсвэл гаднын яриа таних үйлчилгээнд илгээхийг зөвшөөрөх үү? Цуцлаад бичиж болно.",
+  zh: "允许将本次对话的语音发送至浏览器或外部语音识别服务吗？取消后可打字输入。",
+  ru: "Разрешить отправку речи в браузер или внешний сервис распознавания для этого разговора? Отмените, чтобы вводить текст.",
+  vi: "Cho phép gửi âm thanh cuộc trò chuyện này tới trình duyệt hoặc dịch vụ nhận dạng giọng nói bên ngoài? Hủy để nhập văn bản.",
+  id: "Izinkan audio percakapan ini dikirim ke peramban atau layanan pengenalan suara eksternal? Batalkan untuk mengetik.",
+  hi: "क्या इस बातचीत की आवाज़ ब्राउज़र या बाहरी वाक् पहचान सेवा को भेजने की अनुमति है? टाइप करने के लिए रद्द करें।",
+  ja: "この会話の音声をブラウザまたは外部の音声認識サービスに送信してもよろしいですか？キャンセルすると文字で入力できます。",
+  th: "อนุญาตให้ส่งเสียงสนทนานี้ไปยังเบราว์เซอร์หรือบริการรู้จำเสียงภายนอกหรือไม่ ยกเลิกเพื่อพิมพ์แทน",
+  uk: "Дозволити надсилання голосу в цій розмові до браузера або зовнішньої служби розпізнавання мовлення? Скасуйте, щоб вводити текст.",
+  uz: "Bu suhbat audiosini brauzer yoki tashqi nutqni aniqlash xizmatiga yuborishga ruxsat berasizmi? Matn kiritish uchun bekor qiling.",
+  ne: "यो कुराकानीको आवाज ब्राउजर वा बाह्य वाणी पहिचान सेवामा पठाउन अनुमति दिनुहुन्छ? टाइप गर्न रद्द गर्नुहोस्।",
+  km: "អនុញ្ញាតឱ្យផ្ញើសំឡេងសន្ទនានេះទៅកម្មវិធីរុករក ឬសេវាសម្គាល់សំឡេងខាងក្រៅទេ? បោះបង់ដើម្បីវាយអត្ថបទ។",
+  my: "ဤစကားဝိုင်းမှ အသံကို ဘရောက်ဇာ သို့မဟုတ် ပြင်ပအသံမှတ်မိရေးဝန်ဆောင်မှုသို့ ပို့ခွင့်ပြုပါသလား။ စာရိုက်ရန် ပယ်ဖျက်ပါ။",
+  tl: "Payagang ipadala ang audio ng usapang ito sa browser o panlabas na serbisyo ng pagkilala sa boses? Kanselahin para mag-type.",
+  es: "¿Permites enviar el audio de esta conversación al navegador o a un servicio externo de reconocimiento de voz? Cancela para escribir.",
+  fr: "Autoriser l’envoi de l’audio de cette conversation au navigateur ou à un service externe de reconnaissance vocale ? Annulez pour écrire.",
+  de: "Audio dieses Gesprächs an den Browser oder einen externen Spracherkennungsdienst senden? Zum Tippen abbrechen.",
+  pt: "Permitir o envio do áudio desta conversa ao navegador ou a um serviço externo de reconhecimento de fala? Cancele para digitar.",
+  ar: "هل تسمح بإرسال صوت هذه المحادثة إلى المتصفح أو خدمة خارجية للتعرف على الكلام؟ ألغِ للكتابة بدلاً من ذلك.",
+  bn: "এই কথোপকথনের অডিও ব্রাউজার বা বাইরের স্পিচ রিকগনিশন পরিষেবায় পাঠানোর অনুমতি দেবেন? টাইপ করতে বাতিল করুন।",
+  ur: "کیا اس گفتگو کی آواز براؤزر یا کسی بیرونی آواز شناخت سروس کو بھیجنے کی اجازت ہے؟ لکھنے کے لیے منسوخ کریں۔",
+  tr: "Bu konuşmanın sesini tarayıcıya veya harici ses tanıma hizmetine göndermeye izin veriyor musunuz? Yazmak için iptal edin.",
+  ug: "بۇ سۆھبەتنىڭ ئاۋازىنى توركۆرگۈچ ياكى سىرتقى ئاۋاز تونۇش مۇلازىمىتىگە ئەۋەتىشكە رۇخسەت قىلامسىز؟ يېزىش ئۈچۈن بىكار قىلىڭ.",
+};
+export const remoteConsentCopy = (tag: string) =>
+  tag === "zh-TW" ? "允許將本次對話的語音傳送至瀏覽器或外部語音辨識服務嗎？取消後可打字輸入。" :
+  COPY[tag.split(/[-_]/)[0].toLowerCase()] ?? COPY.en;

@@ -143,12 +143,17 @@ await page.screenshot({ path: join(outDir, "sessions.png") });
 // --- Counter Mode ---------------------------------------------------------
 const host = await context.newPage();
 const guest = await context.newPage();
+const speechRequests = [];
+guest.on("request", (request) => {
+  if (/\/api\/stt\//.test(new URL(request.url()).pathname)) speechRequests.push(request.url());
+});
 
 // Give the visitor page a deterministic browser speech recogniser. Real
 // WebSpeech may auto-end and be restarted by ASAD after a pause, but a restart
 // starts a fresh capture; it must not replay the audio/result from the previous
 // recognition cycle. Emit our synthetic utterance only once for the same reason.
 await guest.addInitScript(() => {
+  window.__e2eRecognitionStarts = 0;
   class MockSpeechRecognition {
     lang = "";
     continuous = false;
@@ -162,6 +167,7 @@ await guest.addInitScript(() => {
     emitted = false;
 
     start() {
+      window.__e2eRecognitionStarts++;
       this.onstart?.();
       if (this.emitted) return;
       this.emitted = true;
@@ -315,14 +321,31 @@ await guest.route("**/api/counter/message", async (route) => {
 
 const guestInput = guest.getByPlaceholder("Type your message");
 const guestMic = guest.getByRole("button", { name: "Speak", exact: true });
-await guestMic.click();
+const decideConsent = async (accept) => {
+  const dialogPromise = guest.waitForEvent("dialog", { timeout: 5000 }).then(async (dialog) => {
+    const matches = dialog.type() === "confirm" && /external speech service/i.test(dialog.message());
+    if (accept && matches) await dialog.accept();
+    else await dialog.dismiss();
+    return matches;
+  });
+  const [matches] = await Promise.all([dialogPromise, guestMic.click()]);
+  check(accept ? "explicit remote voice consent offered" : "remote voice consent can be declined", matches);
+};
+await decideConsent(false);
+await guestMic.waitFor({ state: "visible", timeout: 3000 });
+check("declining consent leaves recognition and credentials untouched",
+  await guest.evaluate(() => window.__e2eRecognitionStarts) === 0 &&
+  speechRequests.length === 0 && queuedRequests.length === 0);
+check("typing remains available after declining consent", await guestInput.isEnabled());
+
+await decideConsent(true);
 // Permission check, recogniser construction and its start event sit between
 // the tap and the pressed state. A fixed 50 ms slept through them on a fast
 // machine and not on a loaded runner; wait for the state itself instead.
 const pressed = guest.locator('button[aria-pressed="true"]');
 await pressed.first().waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
 
-check("one mic tap starts listening", (await pressed.count()) === 1);
+check("one mic tap with consent starts listening", (await pressed.count()) === 1);
 
 await guestInput.fill("typed while listening");
 check(

@@ -38,7 +38,8 @@ export type VoiceFailureCategory =
 export interface VoiceAttemptRecord {
   /** BCP-47 tag. A language choice, not a person. */
   language: string;
-  provider?: CounterSttProvider;
+  /** `local-whisper` is the on-device Whisper large-v3-turbo batch path. */
+  provider?: CounterSttProvider | "local-whisper";
   support?: SttLanguageSupport;
   usedFallback: boolean;
   failure?: VoiceFailureCategory;
@@ -69,7 +70,7 @@ export class VoiceAttemptTrace {
     this.record.marks[phase] = this.now() - this.startedAt;
   }
 
-  provider(provider: CounterSttProvider, support: SttLanguageSupport): void {
+  provider(provider: CounterSttProvider | "local-whisper", support: SttLanguageSupport): void {
     this.record.provider = provider;
     this.record.support = support;
   }

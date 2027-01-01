@@ -75,5 +75,51 @@
         "sha256": "6c0c125986b007d2e3734bec84c18bda0152071b90b87fadac6d7764499927a0"
       }
     ]
+  },
+  "speechTurbo": {
+    "repo": "onnx-community/whisper-large-v3-turbo",
+    "revision": "360ebcde2559d60bb474678be3c1de9ef347d01a",
+    "device": "webgpu",
+    "dtype": {
+      "encoder_model": "q4f16",
+      "decoder_model_merged": "q4f16"
+    },
+    "files": [
+      {
+        "path": "config.json",
+        "bytes": 1332,
+        "sha256": "35cd83669f75bc2867f3b3a4461850392d5e308cd6ea951c3700539883c28df1"
+      },
+      {
+        "path": "generation_config.json",
+        "bytes": 3897,
+        "sha256": "16f95291d2f47c944d3c2b19390bba7965666555c1ea2a0bdc850d1fab45612f"
+      },
+      {
+        "path": "preprocessor_config.json",
+        "bytes": 340,
+        "sha256": "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711"
+      },
+      {
+        "path": "tokenizer.json",
+        "bytes": 2480617,
+        "sha256": "6d8cbd7cd0d8d5815e478dac67b85a26bbe77c1f5e0c6d76d1ce2abc0e5f21ca"
+      },
+      {
+        "path": "tokenizer_config.json",
+        "bytes": 282843,
+        "sha256": "844b642c73a91359722f47b35705f7174686df33d252695d8572cf9ac03a6389"
+      },
+      {
+        "path": "onnx/encoder_model_q4f16.onnx",
+        "bytes": 369974078,
+        "sha256": "aafd3383f1aa372db0825a885730ebbbae7e34871ec0460428663c69641a63d0"
+      },
+      {
+        "path": "onnx/decoder_model_merged_q4f16.onnx",
+        "bytes": 193505017,
+        "sha256": "45981cdd958a4c8e1447839850d2e6e27e30974ccbe31b4a1e5ebe9ad8965a5f"
+      }
+    ]
   }
 }

@@ -523,6 +523,54 @@ describe("cloud-first when no fast lane is ready", () => {
 });
 
 describe("bounded cloud lane", () => {
+  it("isolates an unresolved tail from a preceding missing translation", async () => {
+    const h = harness();
+    h.say(A);
+    h.lastLane().d.resolve(safe("First."));
+    await settle();
+    h.say(B);
+    h.lastLane().d.resolve(null);
+    await settle();
+    h.say(C);
+    h.cloudCalls[0].d.resolve(cloud(safe("First refined.")));
+    await settle();
+    expect(h.lastCloud().turn.turnIds).toEqual([2]);
+    h.lastLane().d.resolve(safe("Third."));
+    await settle();
+    h.advance(2_600);
+    h.lastCloud().d.resolve(cloud(safe("Second.")));
+    await settle();
+    expect(h.lastCloud().turn.turnIds).toEqual([3]);
+    expect(h.texts()).toContain("Second.");
+    expect(h.texts().filter((v) => v === "Third.")).toHaveLength(1);
+    expect(h.stats().maxCloudInFlight).toBe(1);
+  });
+
+  it("does not discard untranslated neighbours of a locked fast turn", async () => {
+    const h = harness();
+    h.say(A);
+    h.lastLane().d.resolve(safe("First."));
+    await settle();
+    h.say(B);
+    h.lastLane().d.resolve(safe("Second."));
+    await settle();
+    h.say(C);
+    h.lastLane().d.resolve(null);
+    await settle();
+    h.advance(2_600);
+    const locked = h.chunks()[1];
+    expect(locked.state).toBe("committed");
+    h.cloudCalls[0].d.resolve(cloud(safe("First revised.")));
+    await settle();
+    expect(h.lastCloud().turn.turnIds).toEqual([3]);
+    expect(h.lastCloud().request.pending).toBe(C);
+    h.lastCloud().d.resolve(cloud(safe("Third recovered.")));
+    await settle();
+    expect(h.chunks()[1]).toBe(locked);
+    expect(h.texts()).toEqual(["First.", "Second.", "Third recovered."]);
+    expect(h.stats().maxCloudInFlight).toBe(1);
+  });
+
   it("retains later Korean while an earlier cloud request is in flight", async () => {
     const h = harness();
     h.say(A);

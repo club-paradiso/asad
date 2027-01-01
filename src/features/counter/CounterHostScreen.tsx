@@ -26,7 +26,6 @@ import { LauncherBar } from "@/components/brand/LauncherBar";
 import { useReadingSize } from "@/components/brand/ReadingSize";
 import { useClientValue } from "@/hooks/useClientValue";
 import { useLocalStore } from "@/lib/local-store";
-import { prefetchSttCredentials } from "@/providers/stt";
 import { useCounterSession } from "./useCounterSession";
 import { ConversationView } from "./ConversationView";
 import { Composer } from "./Composer";
@@ -120,12 +119,6 @@ export function CounterHostScreen() {
       }
       setPreferences({ ...preferences, configured: true });
       setNeedsAccessKey(false);
-      // Credential prewarming opens no media device. It is safe to do even for
-      // text-only staff while microphone permission stays an explicit choice.
-      void prefetchSttCredentials(hostLang, {
-        code: data.session.code,
-        token: data.participantToken,
-      });
       writeHostResume({ code: data.session.code, token: data.participantToken });
       setStarted({ code: data.session.code, token: data.participantToken });
     } catch {

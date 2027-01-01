@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetEnvCache } from "@/lib/env";
 import { __setCounterStore, createMemoryStore } from "@/counter/store";
 import { pcm16ToWav } from "@/providers/stt/audio";
-import { POST, decodeAudio, parseHfTranscription, requestHfTranscription } from "./route";
+import { HF_TRANSCRIPTIONS_URL, POST, decodeAudio, parseHfTranscription, pinnedHfModel, requestHfTranscription } from "./route";
 import { COUNTER_TOKEN_HEADER, issueCounterCapability } from "@/counter/access";
 
 const TOKEN = "h".repeat(32);
@@ -77,6 +77,90 @@ describe("HF Counter STT boundary", () => {
     const body = await response.json();
     expect(body).toEqual({ text: "안녕하세요" });
     expect(JSON.stringify(body)).not.toContain(TOKEN);
+  });
+
+  it("pins the provider unless the deployment already pinned one", () => {
+    expect(pinnedHfModel("openai/whisper-large-v3-turbo")).toBe("openai/whisper-large-v3-turbo:hf-inference");
+    expect(pinnedHfModel("openai/whisper-large-v3-turbo:deepinfra")).toBe("openai/whisper-large-v3-turbo:deepinfra");
+  });
+
+  // The eight languages the immigration counter serves. Each must reach Whisper
+  // as the language the visitor chose, never as an auto-detected guess.
+  it.each([
+    ["ko-KR", "ko"], ["en-US", "en"], ["zh-CN", "zh"], ["ru-RU", "ru"],
+    ["mn-MN", "mn"], ["vi-VN", "vi"], ["id-ID", "id"], ["hi-IN", "hi"],
+  ])("sends %s to Whisper as language %s", async (tag, code) => {
+    const seen: Array<{ url: string; form: FormData }> = [];
+    const result = await requestHfTranscription({
+      token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: tag,
+      fetcher: async (url, init) => {
+        seen.push({ url: String(url), form: init?.body as FormData });
+        return new Response(JSON.stringify({ text: "ok" }), { status: 200 });
+      },
+    });
+    expect(result).toEqual({ ok: true, text: "ok" });
+    expect(seen).toHaveLength(1);
+    expect(seen[0].url).toBe(HF_TRANSCRIPTIONS_URL);
+    expect(seen[0].form.get("language")).toBe(code);
+    expect(seen[0].form.get("model")).toBe("openai/whisper-large-v3-turbo:hf-inference");
+    const file = seen[0].form.get("file");
+    expect(file).toBeInstanceOf(Blob);
+    expect((file as Blob).type).toBe("audio/wav");
+  });
+
+  it("refuses an unknown language instead of guessing one", async () => {
+    const store = createMemoryStore();
+    const host = issueCounterCapability();
+    const session = await store.create({ hostLang: "ko-KR", hostTokenHash: host.hash, profileId: "general" });
+    __setCounterStore(store);
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    for (const language of [undefined, "xx-YY"]) {
+      const response = await POST(request({ audio: wav, language, code: session.code }, host.token));
+      expect(response.status).toBe(400);
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("refuses a Whisper repetition loop instead of showing it as speech", async () => {
+    const result = await requestHfTranscription({
+      token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: "mn-MN",
+      fetcher: async () => new Response(JSON.stringify({ text: "Та үүмдээдэгээээээээээээээээээээээ" }), { status: 200 }),
+    });
+    expect(result).toMatchObject({ ok: false, status: 502 });
+  });
+
+  it.each(["...", "паспорт авчирсан ".repeat(4), "паспорт �", "�"])("refuses unusable HF output: %s", async (text) => {
+    const result = await requestHfTranscription({
+      token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: "mn-MN",
+      fetcher: async () => new Response(JSON.stringify({ text }), { status: 200 }),
+    });
+    expect(result).toMatchObject({ ok: false, status: 502 });
+  });
+
+  it("refuses an Arabic-script transcription for a Hindi request", async () => {
+    const result = await requestHfTranscription({
+      token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: "hi-IN",
+      fetcher: async () => new Response(JSON.stringify({ text: "دنیا میں سبسے اچھی" }), { status: 200 }),
+    });
+    expect(result).toMatchObject({ ok: false, status: 502 });
+  });
+
+  it("keeps repeated digits in HF output", async () => {
+    const text = "111111111111";
+    const result = await requestHfTranscription({
+      token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: "mn-MN",
+      fetcher: async () => new Response(JSON.stringify({ text }), { status: 200 }),
+    });
+    expect(result).toEqual({ ok: true, text });
+  });
+
+  it("treats a 200 without text as a failure, not an empty turn", async () => {
+    const result = await requestHfTranscription({
+      token: TOKEN, model: "openai/whisper-large-v3-turbo", audio: new Uint8Array(44), language: "mn-MN",
+      fetcher: async () => new Response(JSON.stringify({ error: "x" }), { status: 200 }),
+    });
+    expect(result).toMatchObject({ ok: false });
   });
 
   it("refuses oversize request bodies before session/provider work", async () => {

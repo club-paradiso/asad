@@ -51,7 +51,7 @@ export function createSpeechProvider(options: CreateSttOptions): SpeechProvider 
     case "webspeech":
       return new WebSpeechProvider(options);
     case "offline":
-      return new LocalSpeechProvider();
+      return new LocalSpeechProvider({ model: options.localModel, language: options.language });
     case "deepgram":
       return new DeepgramSpeechProvider(options);
     case "openai":

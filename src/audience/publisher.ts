@@ -1,0 +1,345 @@
+import { guidance, type Mode } from "./modes";
+import { SessionContext, type Cue } from "./context";
+import { Booth } from "./memory";
+import { follow, prepared, type Position, type ScriptRow } from "./script";
+import { AudienceError, HISTORY, send, type Caption, type Keys } from "./protocol";
+import { hasConversationMismatch } from "@/counter/integrity";
+import { inspect, warnings, type Comparison } from "./verify";
+import { knownPhrase } from "@/counter/phrase-match";
+import type { TranscriptSegment } from "@/types";
+
+export type Translate = (text: string, signal: AbortSignal) => Promise<string>;
+export type Channel = {
+  manual?: boolean;
+  desktop?: boolean;
+  forward: Translate;
+  reverse: Translate;
+  reserve?: Channel;
+  dispose(): void;
+};
+type Work = {
+  seq: number;
+  original: string;
+  revision: number;
+  approved?: boolean;
+  human?: boolean;
+  fixed?: Record<string, string>;
+};
+export type Publication = {
+  lines: Caption[];
+  pending: number;
+  draft?: Caption & { ticket: number };
+  issue: string;
+  position?: Position;
+  cues?: Cue[];
+  comparisons?: Comparison[];
+};
+
+export async function translate(
+  first: Translate,
+  text: string,
+  source: string,
+  target: string,
+  reserve?: Translate,
+) {
+  const initial = await attempt(first, text, source, target);
+  return !initial && reserve ? attempt(reserve, text, source, target) : initial;
+}
+async function attempt(translateText: Translate, text: string, source: string, target: string) {
+  const prepared = knownPhrase(text, source, target);
+  if (prepared) return prepared;
+  const stop = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<string>((_, reject) => {
+      timer = setTimeout(() => {
+        stop.abort();
+        reject(new Error("timeout"));
+      }, 15000);
+    });
+    const result = (await Promise.race([translateText(text, stop.signal), timeout])).trim();
+    if (!result || result === text || result.length > 1200) return "";
+    // OPUS sometimes translates the original of a document as its source.
+    if (
+      source === "ko-KR" &&
+      target === "en-US" &&
+      /원본/.test(text) &&
+      /\bsource\b/i.test(result) &&
+      !/\boriginal\b/i.test(result)
+    )
+      return "";
+    // Withhold suspicious machine output from captions and auto-speech.
+    // Operators can explicitly replace it after checking the source.
+    return hasConversationMismatch(text, result, source, target) ? "" : result;
+  } catch {
+    return "";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Only stable source segments cross this boundary. Neither Live's predicted
+// continuations nor its private cues, prep notes or audio are inputs here.
+export class Publisher {
+  private position?: Position;
+  private context = new SessionContext();
+  private cues: Cue[] = [];
+  private comparisons: Comparison[] = [];
+  private checking?: AbortController;
+  private queue: Work[] = [];
+  private draft?: Caption & { ticket: number };
+  private lines: Caption[] = [];
+  private sequence = 0;
+  private count: number;
+  private tracked = new Map<string, { seq: number; text: string }>();
+  private ticket = 0;
+  private running = false;
+  private closed = false;
+  private issue = "";
+  private retry?: ReturnType<typeof setTimeout>;
+
+  constructor(
+    private keys: Keys,
+    private channels: Map<string, Channel>,
+    baseline: number,
+    private update: (publication: Publication) => void,
+    private source: string,
+    private transmit = (line: Caption) => send({ ...keys, action: "publish", line }),
+    private review = false,
+    private selective = false,
+    private rows: ScriptRow[] = [],
+    private booth = new Booth(),
+    private mode: Mode = "general",
+  ) {
+    this.count = baseline;
+  }
+
+  private report() {
+    if (!this.closed)
+      this.update({
+        lines: this.lines,
+        pending: this.queue.length,
+        position: this.position,
+        cues: this.cues,
+        comparisons: this.draft ? this.comparisons : [],
+        issue: this.issue,
+        draft: this.draft,
+      });
+  }
+
+  ingest(segments: TranscriptSegment[]) {
+    // Deliberately never replay text from before the consent boundary.
+    for (const segment of segments.slice(this.count)) {
+      const seq = this.add(segment.text);
+      if (seq) this.tracked.set(segment.id, { seq, text: segment.text });
+    }
+    this.count = Math.max(this.count, segments.length);
+    for (const segment of segments.slice(-HISTORY)) {
+      const old = this.tracked.get(segment.id);
+      if (!old || old.text === segment.text) continue;
+      old.text = segment.text;
+      this.correct(old.seq, segment.text);
+    }
+    for (const [id, line] of this.tracked) if (line.seq <= this.sequence - HISTORY) this.tracked.delete(id);
+  }
+
+  add(text: string): number | undefined {
+    if (this.closed || !text.trim()) return;
+    if (this.queue.length >= 48 || text.trim().length > 500) {
+      this.issue = "전송하지 못한 문장이 있어요. 대기열과 길이를 확인하고 500자 이내로 직접 보내세요.";
+      this.report();
+      return;
+    }
+    const seq = ++this.sequence;
+    this.queue.push({ seq, original: text.trim(), revision: 1 });
+    this.report();
+    void this.drain();
+    return seq;
+  }
+
+  correct(seq: number, text: string, language?: string) {
+    const line = this.lines.find((item) => item.seq === seq);
+    const pending = this.queue.find((item) => item.seq === seq);
+    const current = pending ?? line;
+    if (this.closed || !current || !text.trim() || text.length > (language ? 1200 : 500)) return;
+    const revision = current.revision + 1;
+    const item: Work =
+      language && line
+        ? {
+            seq,
+            revision,
+            original: line.original,
+            approved: this.mode !== "medical",
+            fixed: { ...line.translations, [language]: text.trim() },
+          }
+        : { seq, revision, original: text.trim() };
+    if (pending && pending === this.queue[0]) this.checking?.abort();
+    if (this.draft?.seq === seq) this.draft = undefined;
+    if (pending) this.queue[this.queue.indexOf(pending)] = item;
+    else this.queue.push(item);
+    this.report();
+    void this.drain();
+  }
+
+  // Compare object identity as well as sequence. An old approval must not
+  // release a replacement generated after a Live correction.
+  decide(draft: Caption, translations?: Record<string, string>) {
+    if (this.closed || draft !== this.draft) return;
+    const work = this.queue[0];
+    if (translations) {
+      work.fixed = { ...translations };
+      work.approved = true;
+    } else {
+      this.queue.shift();
+      this.cues = [];
+      // New drafts are private and have no public sequence number yet.
+      // Discarding a correction keeps the old published line intact.
+      if (!this.lines.some((line) => line.seq === work.seq)) {
+        this.sequence--;
+        for (const pending of this.queue) if (pending.seq > work.seq) pending.seq--;
+        for (const [id, item] of this.tracked) {
+          if (item.seq === work.seq) this.tracked.delete(id);
+          else if (item.seq > work.seq) item.seq--;
+        }
+      }
+    }
+    this.draft = undefined;
+    this.report();
+    void this.drain();
+  }
+
+  private async drain() {
+    if (this.running || this.closed || this.retry || this.draft) return;
+    this.running = true;
+    try {
+      while (!this.closed && this.queue.length) {
+        const work = this.queue[0];
+        if (!work.fixed) {
+          const cursor = this.position?.next ?? 0;
+          const spot = follow(this.rows, work.original, cursor);
+          if (this.rows.length && work.revision === 1) this.position = spot;
+          // A single job per language, independent of audience size. Retain
+          // the result across transport retries. A failed language stays blank.
+          const assigned = new Set(this.booth.human);
+          work.human = assigned.size > 0;
+          this.comparisons = [];
+          const checked = new AbortController();
+          const fallback = new Set<string>();
+          this.checking = checked;
+          const pairs = await Promise.all(
+            Array.from(
+              this.channels,
+              async ([lang, channel]) =>
+                [
+                  lang,
+                  prepared(this.rows, spot, lang) ||
+                    this.booth.exact(work.original, lang) ||
+                    (assigned.has(lang)
+                      ? ""
+                      : await translate(
+                          channel.forward,
+                          work.original,
+                          this.source,
+                          lang,
+                          channel.reserve
+                            ? (value, signal) => {
+                                fallback.add(lang);
+                                return channel.reserve!.forward(value, signal);
+                              }
+                            : undefined,
+                        )),
+                ] as const,
+            ),
+          );
+          if (this.closed || this.queue[0] !== work) continue;
+          work.fixed = Object.fromEntries(pairs.filter(([, value]) => value));
+          if (this.selective || this.review) {
+            this.comparisons = (
+              await Promise.all(
+                pairs
+                  .filter(([lang]) => !assigned.has(lang))
+                  .map(([lang, value]) =>
+                    inspect(
+                      this.channels.get(lang)!,
+                      work.original,
+                      value,
+                      this.source,
+                      lang,
+                      checked.signal,
+                      fallback.has(lang),
+                    ),
+                  ),
+              )
+            ).filter((c) => c.reasons.length > 0);
+          }
+          this.checking = undefined;
+        }
+        if (this.closed || this.queue[0] !== work) continue;
+        const { seq, revision, original } = work;
+        const line = { seq, revision, original, translations: work.fixed };
+        this.cues = this.context.cues(original, seq, work.fixed);
+        if (
+          (work.human ||
+            guidance(this.mode, original).hold ||
+            this.review ||
+            this.booth.hints(original).length > 0 ||
+            (this.selective &&
+              (this.cues.some((c) => c.conflict) ||
+                warnings(original).length > 0 ||
+                this.comparisons.length > 0 ||
+                Object.keys(work.fixed).length < this.channels.size))) &&
+          !work.approved
+        ) {
+          // Repeated identical phrases can reuse an unpublished sequence
+          // after a skip. Never reuse the previous form's private edits.
+          this.draft = { ...line, ticket: ++this.ticket };
+          this.report();
+          return;
+        }
+        try {
+          await this.transmit(line);
+        } catch (error) {
+          if (this.closed) return;
+          if (
+            error instanceof AudienceError &&
+            error.status === 409 &&
+            seq <= (this.lines.at(-1)?.seq ?? 0)
+          ) {
+            this.queue.shift();
+            this.issue = "최근 자막 범위를 벗어나 교정할 수 없어요.";
+            this.report();
+            continue;
+          }
+          this.issue = "자막 전송 지연 · 자동 재시도 중";
+          this.report();
+          this.retry = setTimeout(() => {
+            this.retry = undefined;
+            void this.drain();
+          }, 2500);
+          return;
+        }
+        if (this.closed) return;
+        if (this.queue[0] === work) this.queue.shift();
+        this.context.remember(line);
+        this.lines = [line, ...this.lines.filter((l) => l.seq !== seq)]
+          .sort((a, b) => b.seq - a.seq)
+          .slice(0, HISTORY);
+        if (this.issue.startsWith("자막 전송 지연")) this.issue = "";
+        this.report();
+      }
+    } finally {
+      this.running = false;
+    }
+  }
+  close() {
+    this.closed = true;
+    this.checking?.abort();
+    this.comparisons = [];
+    clearTimeout(this.retry);
+    this.draft = undefined;
+    this.queue = [];
+    this.tracked.clear();
+    this.context.clear();
+    this.cues = [];
+  }
+}

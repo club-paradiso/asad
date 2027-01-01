@@ -60,6 +60,11 @@ export interface SttProviderOptions {
   hints?: string[];
   /** Signed connection details fetched from `/api/stt/token`. */
   credentials?: SttCredentials;
+  /**
+   * Which on-device model the `offline` provider runs: Korean Whisper tiny
+   * (default) or multilingual Whisper large-v3-turbo on WebGPU.
+   */
+  localModel?: "speech" | "speechTurbo";
 }
 
 export interface SttCredentials {

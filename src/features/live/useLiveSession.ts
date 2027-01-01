@@ -49,7 +49,7 @@ import {
 } from "@/providers/stt";
 import type { DemoBeat, DemoScript } from "@/demo/types";
 import { demoScriptFor } from "@/demo/sermon-script";
-import { isEnglishTranslation, isKoEn, localRuntime } from "@/providers/offline/runtime";
+import { isEnglishTranslation, isKoEn, localRuntime, turboLanguage, turboReleaseQualityBlocked, TURBO_QUALITY_MESSAGE } from "@/providers/offline/runtime";
 import { translateLocally } from "@/providers/offline/translation";
 import { guardedFetch } from "@/lib/session-client";
 import { ClientLatencyQueue } from "./client-latency";
@@ -155,6 +155,8 @@ export interface LiveSessionOptions {
   demoSpeed?: number;
   translationEngine?: SessionSettings["translationEngine"];
   offlineMode?: boolean;
+  /** On-device model for the `offline` source. Default: Korean Whisper tiny. */
+  localSpeechModel?: "speech" | "speechTurbo";
   /** Look up Scripture text. Skipped entirely in demo mode. */
   resolveScripture?: boolean;
 }
@@ -574,7 +576,14 @@ export function useLiveSession(options: LiveSessionOptions) {
       if (source === "offline" && startedOnRemoteRef.current) {
         throw new TransportError("unsupported", "Offline recognition needs a local microphone. End this session and choose a device input.");
       }
-      if (source === "offline" && !isKoEn(current.sourceLanguage, current.targetLanguage)) {
+      const turbo = current.localSpeechModel === "speechTurbo";
+      if (source === "offline" && turbo && turboReleaseQualityBlocked(current.sourceLanguage)) {
+        throw new TransportError("unsupported", TURBO_QUALITY_MESSAGE);
+      }
+      if (source === "offline" && turbo && !offlineSessionRef.current && !turboLanguage(current.sourceLanguage)) {
+        throw new TransportError("unsupported", "On-device Whisper recognises Korean, English, Chinese, Russian, Vietnamese, Indonesian and Hindi.");
+      }
+      if (source === "offline" && (!turbo || offlineSessionRef.current) && !isKoEn(current.sourceLanguage, current.targetLanguage)) {
         throw new TransportError("unsupported", "Local interpretation supports Korean speech and English output.");
       }
 
@@ -645,6 +654,7 @@ export function useLiveSession(options: LiveSessionOptions) {
       const provider = createSpeechProvider({
         provider: effectiveSource,
         language: current.sourceLanguage,
+        localModel: current.localSpeechModel,
         // A live session is by definition bilingual, and the language the
         // interpreter is producing is the one the speaker is most likely to
         // drop into mid-sentence. Recognisers that can use that are told; the

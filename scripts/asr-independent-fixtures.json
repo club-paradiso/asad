@@ -1,0 +1,74 @@
+{
+  "mn": {
+    "dataset": "google/fleurs",
+    "split": "validation",
+    "config": "mn_mn",
+    "indices": [
+      25,
+      26,
+      28,
+      30,
+      31,
+      35,
+      36,
+      38,
+      65,
+      66,
+      67,
+      70,
+      71,
+      72,
+      73,
+      74,
+      115,
+      117,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124
+    ],
+    "fixtureDigest": "368ca2e4c3f1625c29dd5f43c56972ff20d9ae9b53d715abfa13dcdef993c915"
+  },
+  "zh": {
+    "dataset": "google/fleurs",
+    "split": "validation",
+    "config": "cmn_hans_cn",
+    "indices": [
+      25,
+      26,
+      27,
+      28,
+      65,
+      66,
+      67,
+      68,
+      115,
+      117,
+      118,
+      119
+    ],
+    "fixtureDigest": "ff85f98bf6f0bba440c2c3c7ac33f4a7670db56a5a9e2ed45f7f0e2c1bfe254c"
+  },
+  "hi": {
+    "dataset": "google/fleurs",
+    "split": "validation",
+    "config": "hi_in",
+    "indices": [
+      25,
+      26,
+      27,
+      28,
+      65,
+      66,
+      67,
+      68,
+      116,
+      117,
+      118,
+      119
+    ],
+    "fixtureDigest": "281b294ab45ee00b77caf1605a71c7e1e3fdc9e75e7ed47a5fda5a1d11d9c312"
+  }
+}

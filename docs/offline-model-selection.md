@@ -4,6 +4,7 @@
 | --- | --- | --- | ---: | --- |
 | 한국어→영어 | Xenova/opus-mt-ko-en q8 | `d9fa1ac6008242100fecb4fff9b0a5917a1be81f` | 119.60 MB | 기본 로컬 번역 |
 | 한국어 ASR | Xenova/whisper-tiny q8 | `5332fcc35e32a33b86612b9a57a89be7906102b1` | 43.62 MB | 다국어 Tiny 고정 |
+| 다국어 ASR (기기 안 Whisper) | onnx-community/whisper-large-v3-turbo q4f16 | `360ebcde2559d60bb474678be3c1de9ef347d01a` | 566.25 MB | WebGPU + shader-f16 기기에서만 선택 사용. 한국어·영어·중국어·러시아어·몽골어·베트남어·인도네시아어·힌디어. 언어를 항상 지정하고 WASM 대체 실행 없음 |
 | 고급 번역 후보 | onnx-community/Qwen3-0.6B-ONNX q8 | `79346d370dfae34801d26993fda9ae2372900fd0` | ONNX 단일 파일 617.69 MB | 데스크톱 실험만 |
 | ASR 후보 | Qwen/Qwen3-ASR-0.6B-hf | `7f1569a48a89f3e3f4dc3a5c9d28bddd903bc76c` | 브라우저 패키지 미선정 | 공식 체크포인트를 브라우저에서 로드할 경로 미검증 |
 

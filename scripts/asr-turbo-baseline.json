@@ -1,0 +1,115 @@
+{
+  "ko": {
+    "passed": true,
+    "wer": 0.12886597938144329,
+    "maxWer": 0.45,
+    "reasons": [],
+    "meanCer": 0.026540797475054573,
+    "corpusCer": 0.029159519725557463,
+    "worstCer": 0.10144927536231885,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.15,
+    "count": 12
+  },
+  "en": {
+    "passed": true,
+    "wer": 0.026785714285714284,
+    "maxWer": 0.45,
+    "reasons": [],
+    "meanCer": 0.010263604458328511,
+    "corpusCer": 0.014247551202137132,
+    "worstCer": 0.10077519379844961,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.15,
+    "count": 12
+  },
+  "zh": {
+    "passed": false,
+    "wer": 0.08189655172413793,
+    "maxWer": 0.45,
+    "reasons": [
+      "Worst utterance CER exceeds ceiling or is missing"
+    ],
+    "meanCer": 0.09144911664454365,
+    "corpusCer": 0.06265664160401002,
+    "worstCer": 0.8235294117647058,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.15,
+    "count": 12
+  },
+  "ru": {
+    "passed": true,
+    "wer": 0.04285714285714286,
+    "maxWer": 0.45,
+    "reasons": [],
+    "meanCer": 0.019384818443844258,
+    "corpusCer": 0.02106084243369735,
+    "worstCer": 0.1885245901639344,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.15,
+    "count": 12
+  },
+  "mn": {
+    "passed": false,
+    "wer": 0.9385342789598109,
+    "maxWer": 0.65,
+    "reasons": [
+      "Mean CER exceeds ceiling or is missing",
+      "Corpus CER exceeds ceiling or is missing",
+      "Corpus WER exceeds ceiling or is missing"
+    ],
+    "meanCer": 0.43513559700469556,
+    "corpusCer": 0.4354010272619518,
+    "worstCer": 0.6880733944954128,
+    "rejected": 0,
+    "minimum": 24,
+    "maxCer": 0.3,
+    "count": 24
+  },
+  "vi": {
+    "passed": true,
+    "wer": 0.09259259259259259,
+    "maxWer": 0.5,
+    "reasons": [],
+    "meanCer": 0.050990956304973696,
+    "corpusCer": 0.04946043165467626,
+    "worstCer": 0.16666666666666666,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.2,
+    "count": 12
+  },
+  "id": {
+    "passed": true,
+    "wer": 0.07883817427385892,
+    "maxWer": 0.5,
+    "reasons": [],
+    "meanCer": 0.03602971199207274,
+    "corpusCer": 0.032280701754385965,
+    "worstCer": 0.13157894736842105,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.2,
+    "count": 12
+  },
+  "hi": {
+    "passed": false,
+    "wer": 0.39403973509933776,
+    "maxWer": 0.5,
+    "reasons": [
+      "Unknown token",
+      "Corpus CER exceeds ceiling or is missing"
+    ],
+    "meanCer": 0.17821654503542236,
+    "corpusCer": 0.2415686274509804,
+    "worstCer": 0.5727272727272728,
+    "rejected": 0,
+    "minimum": 12,
+    "maxCer": 0.2,
+    "count": 12
+  }
+}

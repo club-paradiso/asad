@@ -1,0 +1,336 @@
+{
+  "units": "ms unless noted. Local CPU, no physical devices. Not a comparison against another app.",
+  "voiceSingleFixture": {
+    "method": "Last voiced Chrome Worklet buffer to draft, then to reader including automated approval on a loopback LAN alias. Single trials, different execution times.",
+    "browser": {
+      "n": 1,
+      "draftMs": 6327,
+      "approvalIncludedMs": 6444
+    },
+    "browserUnderParallelLoad": {
+      "n": 1,
+      "draftMs": 11126,
+      "approvalIncludedMs": 11366
+    },
+    "optionalBase": {
+      "n": 1,
+      "draftMs": 5336,
+      "approvalIncludedMs": 5630
+    }
+  },
+  "textM2M": {
+    "method": "Click to reader, short typed prompts on a local host.",
+    "baseline": {
+      "n": 12,
+      "p50ms": 1498.0,
+      "p95ms": 2399
+    },
+    "underParallelLoad": {
+      "n": 12,
+      "p50ms": 1359.0,
+      "p95ms": 3393
+    }
+  },
+  "fanout": {
+    "method": "Pre-translated captions to Chromium contexts. Clock starts before the publish request.",
+    "baseline": {
+      "contexts": 50,
+      "rounds": 10,
+      "counts": {
+        "new": 30,
+        "old": 7,
+        "unknown": 5,
+        "seen": 8
+      },
+      "groups": [
+        {
+          "language": "ko-KR",
+          "counts": {
+            "new": 0,
+            "old": 0,
+            "unknown": 0,
+            "seen": 8
+          },
+          "round": 0
+        },
+        {
+          "language": "en-US",
+          "counts": {
+            "new": 30,
+            "old": 7,
+            "unknown": 5,
+            "seen": 0
+          },
+          "round": 0
+        }
+      ],
+      "after": {
+        "new": 38,
+        "old": 7,
+        "unknown": 5,
+        "seen": 0
+      },
+      "events": 500,
+      "medianMs": 208,
+      "p95Ms": 601,
+      "maxMs": 783,
+      "errors": []
+    },
+    "underParallelLoad": {
+      "contexts": 50,
+      "rounds": 10,
+      "counts": {
+        "new": 30,
+        "old": 7,
+        "unknown": 5,
+        "seen": 8
+      },
+      "groups": [
+        {
+          "language": "ko-KR",
+          "counts": {
+            "new": 0,
+            "old": 0,
+            "unknown": 0,
+            "seen": 8
+          },
+          "round": 0
+        },
+        {
+          "language": "en-US",
+          "counts": {
+            "new": 30,
+            "old": 7,
+            "unknown": 5,
+            "seen": 0
+          },
+          "round": 0
+        }
+      ],
+      "after": {
+        "new": 38,
+        "old": 7,
+        "unknown": 5,
+        "seen": 0
+      },
+      "events": 500,
+      "medianMs": 343,
+      "p95Ms": 642,
+      "maxMs": 968,
+      "errors": []
+    }
+  },
+  "redis": {
+    "method": "Local Redis, actual Lua CAS, REST transport replaced with a CLI. Commands through the reporting point.",
+    "before": {
+      "saved": 6,
+      "answers": 6,
+      "publish": {
+        "error": 503
+      },
+      "commands": 1159,
+      "groups": [
+        {
+          "language": "ko-KR",
+          "counts": {
+            "new": 0,
+            "old": 0,
+            "unknown": 3,
+            "seen": 0
+          },
+          "round": 0
+        },
+        {
+          "language": "en-US",
+          "counts": {
+            "new": 0,
+            "old": 0,
+            "unknown": 3,
+            "seen": 0
+          },
+          "round": 0
+        }
+      ]
+    },
+    "after": {
+      "saved": 50,
+      "answers": 50,
+      "publish": {
+        "ok": true
+      },
+      "commands": 12,
+      "groups": [
+        {
+          "language": "ko-KR",
+          "counts": {
+            "new": 0,
+            "old": 0,
+            "unknown": 25,
+            "seen": 0
+          },
+          "round": 0
+        },
+        {
+          "language": "en-US",
+          "counts": {
+            "new": 0,
+            "old": 0,
+            "unknown": 25,
+            "seen": 0
+          },
+          "round": 0
+        }
+      ]
+    }
+  },
+  "simulation": {
+    "method": "180 virtual minutes, generated text, scripted responses, internal engine accounting.",
+    "audience": {
+      "simulatedMinutes": 180,
+      "clients": 50,
+      "reads": 385800,
+      "seq": 1801,
+      "corrections": 90,
+      "wallMs": 7342
+    },
+    "liveOneLane": {
+      "checks": 7,
+      "passed": 7
+    },
+    "twoLaneBefore": {
+      "englishCoveredAccordingToEngine": 1989,
+      "inputTurns": 1991,
+      "checksPassed": 10,
+      "checks": 11
+    },
+    "twoLaneAfter": {
+      "englishCoveredAccordingToEngine": 1991,
+      "inputTurns": 1991,
+      "checksPassed": 11,
+      "checks": 11
+    },
+    "twoLaneSeed": 20260910
+  },
+  "koASR": {
+    "method": "CER is a fraction, not a percentage. CPU speech recognizers, same 24 held-out FLEURS utterances across four conditions. Some utterances have multiple segments.",
+    "tiny": {
+      "clean": {
+        "n": 24,
+        "edits": 276,
+        "referenceChars": 963,
+        "cer": 0.2866,
+        "blank": 1,
+        "rejected": 1,
+        "lost": 1
+      },
+      "quiet": {
+        "n": 24,
+        "edits": 429,
+        "referenceChars": 963,
+        "cer": 0.4455,
+        "blank": 2,
+        "rejected": 2,
+        "lost": 0
+      },
+      "echo": {
+        "n": 24,
+        "edits": 703,
+        "referenceChars": 963,
+        "cer": 0.73,
+        "blank": 1,
+        "rejected": 1,
+        "lost": 2
+      },
+      "noise10": {
+        "n": 24,
+        "edits": 417,
+        "referenceChars": 963,
+        "cer": 0.433,
+        "blank": 1,
+        "rejected": 1,
+        "lost": 2
+      }
+    },
+    "tinyWithEchoGuard": {
+      "clean": {
+        "n": 24,
+        "edits": 276,
+        "referenceChars": 963,
+        "cer": 0.2866,
+        "blank": 1,
+        "rejected": 1,
+        "lost": 1
+      },
+      "quiet": {
+        "n": 24,
+        "edits": 429,
+        "referenceChars": 963,
+        "cer": 0.4455,
+        "blank": 2,
+        "rejected": 2,
+        "lost": 0
+      },
+      "echo": {
+        "n": 24,
+        "edits": 359,
+        "referenceChars": 963,
+        "cer": 0.3728,
+        "blank": 0,
+        "rejected": 0,
+        "lost": 0
+      },
+      "noise10": {
+        "n": 24,
+        "edits": 417,
+        "referenceChars": 963,
+        "cer": 0.433,
+        "blank": 1,
+        "rejected": 1,
+        "lost": 2
+      }
+    },
+    "baseWithEchoGuard": {
+      "clean": {
+        "n": 24,
+        "edits": 194,
+        "referenceChars": 963,
+        "cer": 0.2015,
+        "blank": 2,
+        "rejected": 2,
+        "lost": 2
+      },
+      "quiet": {
+        "n": 24,
+        "edits": 310,
+        "referenceChars": 963,
+        "cer": 0.3219,
+        "blank": 3,
+        "rejected": 3,
+        "lost": 3
+      },
+      "echo": {
+        "n": 24,
+        "edits": 230,
+        "referenceChars": 963,
+        "cer": 0.2388,
+        "blank": 1,
+        "rejected": 1,
+        "lost": 2
+      },
+      "noise10": {
+        "n": 24,
+        "edits": 190,
+        "referenceChars": 963,
+        "cer": 0.1973,
+        "blank": 0,
+        "rejected": 0,
+        "lost": 2
+      }
+    }
+  },
+  "amountFixtures": {
+    "accepted": 1000,
+    "faultsBlocked": 1000,
+    "method": "Synthetic Korean won examples with an injected off-by-one value. Not model performance."
+  }
+}

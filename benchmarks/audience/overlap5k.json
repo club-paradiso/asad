@@ -1,0 +1,24 @@
+{
+  "src": {
+    "unique": 5000,
+    "previous_matches": 0,
+    "repository_matches": 0
+  },
+  "ref": {
+    "unique": 5000,
+    "previous_matches": 0
+  },
+  "domains": {
+    "admin": 1000,
+    "religion": 1000,
+    "travel": 500,
+    "general": 1000,
+    "lecture": 500,
+    "risk": 1000
+  },
+  "sources": {
+    "wiki": 1682,
+    "ted": 2310,
+    "tato": 1008
+  }
+}
