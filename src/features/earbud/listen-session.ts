@@ -3,6 +3,7 @@ import { knownPhrase } from "@/counter/phrase-match";
 import { findLanguage } from "@/lib/languages";
 import { guardedFetch } from "@/lib/session-client";
 import { beginBrowserTranslatorPreparation, type BrowserTranslatorSession } from "@/providers/llm/browser-translator";
+import { TinyMicrophone, type TinyPack } from "@/audience/tinyasr/provider";
 import { WebSpeechProvider } from "@/providers/stt/webspeech";
 import { usesAsadTranslation } from "./language-pairs";
 import { validTranslation } from "./validated";
@@ -63,7 +64,7 @@ const unavailable = "번역에 연결하지 못했어요. 잠시 후 다시 시�
 // One request at a time. Never let a slow response read over the next session.
 export class ListenSession {
   private readonly controller = new AbortController();
-  private mic?: WebSpeechProvider;
+  private mic?: WebSpeechProvider | TinyMicrophone;
   private readonly preparation: Promise<BrowserTranslatorSession | null>;
   private busy = false;
   private pending: RequestTurn[] = [];
@@ -75,7 +76,7 @@ export class ListenSession {
 
   constructor(private source: string, private target: string, private ui: ListenCallbacks,
     private readonly pack?: (text: string, signal: AbortSignal) => Promise<string>,
-    private readonly offlineOnly = false, private readonly scene: Scene = "auto") {
+    private readonly offlineOnly = false, private readonly scene: Scene = "auto", private readonly tiny?: TinyPack) {
     const { signal } = this.controller;
     this.preparation = pack || offlineOnly ? Promise.resolve(null) : deviceTranslator(source, target, signal).catch(() => null);
   }
@@ -91,7 +92,11 @@ export class ListenSession {
 
   start({ checkOutput = false } = {}) {
     this.checkingOutput = checkOutput;
-    const mic = new WebSpeechProvider({ language: this.source, finalOnly: true });
+    if (this.tiny && (!this.pack || this.tiny.tag !== this.source)) {
+      this.ui.failed("선택한 언어의 기기 번역팩을 먼저 준비하세요.");
+      return;
+    }
+    const mic = this.tiny ? new TinyMicrophone(this.tiny) : new WebSpeechProvider({ language: this.source, finalOnly: true });
     this.mic = mic;
     const { signal } = this.controller;
     if (checkOutput) mic.setInputCheck(() => {

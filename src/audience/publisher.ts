@@ -13,6 +13,8 @@ export type Channel = {
   manual?: boolean;
   desktop?: boolean;
   reviewedOpus?: Translate;
+  /** Only a verified in-browser OPUS pack may see private hypotheses. */
+  localPreview?: true;
   forward: Translate;
   reverse: Translate;
   reserve?: Channel;
@@ -79,8 +81,8 @@ async function attempt(translateText: Translate, text: string, source: string, t
   }
 }
 
-// Only stable source segments cross this boundary. Neither Live's predicted
-// continuations nor its private cues, prep notes or audio are inputs here.
+// Only stable source segments enter the publication queue. Speculation
+// stays in the local pack and cannot create a caption or update history.
 export class Publisher {
   private position?: Position;
   private context = new SessionContext();
@@ -98,6 +100,9 @@ export class Publisher {
   private closed = false;
   private issue = "";
   private retry?: ReturnType<typeof setTimeout>;
+  private previewTimer?: ReturnType<typeof setTimeout>;
+  private prediction?: { source: string; channel: Channel; stop: AbortController; result: Promise<string> };
+  private tried = false;
 
   constructor(
     private keys: Keys,
@@ -145,7 +150,50 @@ export class Publisher {
     for (const [id, line] of this.tracked) if (line.seq <= this.sequence - HISTORY) this.tracked.delete(id);
   }
 
-  add(text: string): number | undefined {
+  // A speculation is never a Work, never touches history and never invokes
+  // desktop, network, reverse or reserve translation. At most once per segment.
+  preview(value: string) {
+    clearTimeout(this.previewTimer);
+    const text = value.trim();
+    if (this.prediction && this.prediction.source !== text) {
+      this.prediction.stop.abort();
+      this.prediction = undefined;
+    }
+    const channel = this.channels.get("en-US");
+    if (!this.review || this.fastDraft || this.mode !== "general" || this.source !== "ko-KR" ||
+        this.closed || this.tried || this.running || this.queue.length || !channel?.localPreview ||
+        channel.manual || channel.desktop || this.booth.human.has("en-US") || this.rows.length ||
+        this.booth.entries.length || text.length < 6 || text.length > 500 || warnings(text).length) return;
+    this.previewTimer = setTimeout(() => {
+      if (this.closed || this.running || this.queue.length || this.tried ||
+          this.booth.human.has("en-US") || this.channels.get("en-US") !== channel) return;
+      this.tried = true;
+      const stop = new AbortController();
+      const result = attempt((s, limit) => channel.forward(s, AbortSignal.any([stop.signal, limit])),
+        text, this.source, "en-US");
+      this.prediction = {source:text, channel, stop, result};
+    }, 300);
+  }
+  cancelPreview() {
+    clearTimeout(this.previewTimer);
+    this.prediction?.stop.abort();
+    this.prediction = undefined;
+    this.tried = false;
+  }
+  addSpeech(text: string) {
+    clearTimeout(this.previewTimer);
+    // drain starts synchronously, so only the first translation of this exact
+    // final can take the prediction. Queued or edited lines always start clean.
+    if (this.running || this.queue.length || this.prediction?.source !== text.trim()) this.cancelPreview();
+    const seq = this.enqueue(text);
+    this.cancelPreview();
+    return seq;
+  }
+  add(text: string) {
+    this.cancelPreview();
+    return this.enqueue(text);
+  }
+  private enqueue(text: string): number | undefined {
     if (this.closed || !text.trim()) return;
     if (this.queue.length >= 48 || text.trim().length > 500) {
       this.issue = "전송하지 못한 문장이 있어요. 대기열과 길이를 확인하고 500자 이내로 직접 보내세요.";
@@ -160,6 +208,7 @@ export class Publisher {
   }
 
   correct(seq: number, text: string, language?: string) {
+    this.cancelPreview();
     const line = this.lines.find((item) => item.seq === seq);
     const pending = this.queue.find((item) => item.seq === seq);
     const current = pending ?? line;
@@ -211,6 +260,17 @@ export class Publisher {
   }
 
   private async forward(channel: Channel, text: string, lang: string, signal: AbortSignal, reserve?: Translate) {
+    const cached = this.prediction;
+    if (lang === "en-US" && cached && cached.channel === channel && cached.source === text &&
+        channel.localPreview && this.review && !channel.manual && !channel.desktop) {
+      this.prediction = undefined;
+      const stop = () => cached.stop.abort();
+      signal.addEventListener("abort", stop, {once:true});
+      const value = await cached.result;
+      signal.removeEventListener("abort", stop);
+      if (this.closed || signal.aborted) return "";
+      if (value) return value;
+    }
     // Never use experimental decoding in selective/automatic or specialized sessions.
     if (this.fastDraft && this.review && this.mode === "general" && this.source === "ko-KR" &&
         lang === "en-US" && channel.reviewedOpus && !channel.manual && !channel.desktop) {
@@ -348,6 +408,7 @@ export class Publisher {
     }
   }
   close() {
+    this.cancelPreview();
     this.closed = true;
     this.checking?.abort();
     this.comparisons = [];

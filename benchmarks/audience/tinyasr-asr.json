@@ -1,0 +1,231 @@
+{
+  "method": "native",
+  "groups": {
+    "ko": {
+      "tiny": {
+        "n": 160,
+        "chars": 6441,
+        "edits": 374,
+        "cer": 0.058065517776742744,
+        "exact": 77,
+        "rejected": 0,
+        "audioSeconds": 1728,
+        "processingWithin2s": 0,
+        "processingP50ms": 10333.5,
+        "processingP95ms": 15823
+      },
+      "paired": {
+        "base": {
+          "n": 32,
+          "chars": 1258,
+          "edits": 148,
+          "cer": 0.11764705882352941,
+          "exact": 1,
+          "rejected": 0,
+          "audioSeconds": 340.26,
+          "processingWithin2s": 4,
+          "processingP50ms": 3602,
+          "processingP95ms": 12949
+        },
+        "tiny": {
+          "n": 32,
+          "chars": 1258,
+          "edits": 35,
+          "cer": 0.02782193958664547,
+          "exact": 14,
+          "rejected": 0,
+          "audioSeconds": 340.26,
+          "processingWithin2s": 0,
+          "processingP50ms": 10002,
+          "processingP95ms": 12969
+        }
+      }
+    },
+    "extra": {
+      "tiny": {
+        "n": 340,
+        "chars": 13355,
+        "edits": 643,
+        "cer": 0.048146761512542116,
+        "exact": 161,
+        "rejected": 0,
+        "audioSeconds": 3580.14,
+        "processingWithin2s": 0,
+        "processingP50ms": 10605.5,
+        "processingP95ms": 17714
+      }
+    },
+    "en": {
+      "tiny": {
+        "n": 20,
+        "chars": 2047,
+        "edits": 110,
+        "cer": 0.0537371763556424,
+        "exact": 6,
+        "rejected": 0,
+        "audioSeconds": 181.46,
+        "processingWithin2s": 2,
+        "processingP50ms": 6494.5,
+        "processingP95ms": 9592
+      },
+      "paired": {
+        "base": {
+          "n": 20,
+          "chars": 2047,
+          "edits": 143,
+          "cer": 0.06985832926233512,
+          "exact": 3,
+          "rejected": 0,
+          "audioSeconds": 181.46,
+          "processingWithin2s": 3,
+          "processingP50ms": 2644.5,
+          "processingP95ms": 4333
+        },
+        "tiny": {
+          "n": 20,
+          "chars": 2047,
+          "edits": 110,
+          "cer": 0.0537371763556424,
+          "exact": 6,
+          "rejected": 0,
+          "audioSeconds": 181.46,
+          "processingWithin2s": 2,
+          "processingP50ms": 6494.5,
+          "processingP95ms": 9592
+        }
+      }
+    },
+    "ja": {
+      "tiny": {
+        "n": 20,
+        "chars": 764,
+        "edits": 86,
+        "cer": 0.112565445026178,
+        "exact": 0,
+        "rejected": 0,
+        "audioSeconds": 204.3,
+        "processingWithin2s": 0,
+        "processingP50ms": 9446,
+        "processingP95ms": 14252
+      },
+      "paired": {
+        "base": {
+          "n": 20,
+          "chars": 764,
+          "edits": 177,
+          "cer": 0.23167539267015708,
+          "exact": 1,
+          "rejected": 0,
+          "audioSeconds": 204.3,
+          "processingWithin2s": 2,
+          "processingP50ms": 3123.5,
+          "processingP95ms": 5404
+        },
+        "tiny": {
+          "n": 20,
+          "chars": 764,
+          "edits": 86,
+          "cer": 0.112565445026178,
+          "exact": 0,
+          "rejected": 0,
+          "audioSeconds": 204.3,
+          "processingWithin2s": 0,
+          "processingP50ms": 9446,
+          "processingP95ms": 14252
+        }
+      }
+    },
+    "zh": {
+      "tiny": {
+        "n": 20,
+        "chars": 647,
+        "edits": 72,
+        "cer": 0.11128284389489954,
+        "exact": 8,
+        "rejected": 0,
+        "audioSeconds": 188.28,
+        "processingWithin2s": 0,
+        "processingP50ms": 6624.5,
+        "processingP95ms": 16299
+      },
+      "paired": {
+        "base": {
+          "n": 20,
+          "chars": 647,
+          "edits": 229,
+          "cer": 0.35394126738794435,
+          "exact": 1,
+          "rejected": 0,
+          "audioSeconds": 188.28,
+          "processingWithin2s": 0,
+          "processingP50ms": 6346.5,
+          "processingP95ms": 24652
+        },
+        "tiny": {
+          "n": 20,
+          "chars": 647,
+          "edits": 72,
+          "cer": 0.11128284389489954,
+          "exact": 8,
+          "rejected": 0,
+          "audioSeconds": 188.28,
+          "processingWithin2s": 0,
+          "processingP50ms": 6624.5,
+          "processingP95ms": 16299
+        }
+      }
+    },
+    "vi": {
+      "tiny": {
+        "n": 20,
+        "chars": 1940,
+        "edits": 70,
+        "cer": 0.03608247422680412,
+        "exact": 5,
+        "rejected": 0,
+        "audioSeconds": 226.56,
+        "processingWithin2s": 0,
+        "processingP50ms": 12257.5,
+        "processingP95ms": 22849
+      },
+      "paired": {
+        "base": {
+          "n": 20,
+          "chars": 1940,
+          "edits": 705,
+          "cer": 0.3634020618556701,
+          "exact": 0,
+          "rejected": 0,
+          "audioSeconds": 226.56,
+          "processingWithin2s": 0,
+          "processingP50ms": 6087,
+          "processingP95ms": 12171
+        },
+        "tiny": {
+          "n": 20,
+          "chars": 1940,
+          "edits": 70,
+          "cer": 0.03608247422680412,
+          "exact": 5,
+          "rejected": 0,
+          "audioSeconds": 226.56,
+          "processingWithin2s": 0,
+          "processingP50ms": 12257.5,
+          "processingP95ms": 22849
+        }
+      }
+    }
+  },
+  "korean": {
+    "n": 500,
+    "chars": 19796,
+    "edits": 1017,
+    "cer": 0.05137401495251566,
+    "exact": 238,
+    "rejected": 0,
+    "audioSeconds": 5308.14,
+    "processingWithin2s": 0,
+    "processingP50ms": 10558,
+    "processingP95ms": 17582
+  }
+}

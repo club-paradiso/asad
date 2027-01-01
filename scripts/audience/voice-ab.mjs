@@ -14,7 +14,9 @@ const [base = "http://127.0.0.1:3100", asr = "base", count = "2", folder] = proc
 const root = process.env.ASAD_MODEL_ROOT;
 const finalPriority = asr === "tiny" && process.env.ASAD_AB_FINAL === "1";
 assert.ok(root && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base));
-assert.ok(["tiny", "base", "text"].includes(asr));
+assert.ok(["tiny", "base", "text", "tinyasr"].includes(asr));
+const telegram = asr === "tinyasr";
+const preview = telegram && process.env.ASAD_AB_PREVIEW === "1";
 const reps = Number(count);
 assert.ok(Number.isInteger(reps) && reps >= 1 && reps <= 24);
 const sha = (data) => createHash("sha256").update(data).digest("hex");
@@ -28,6 +30,14 @@ for (const spec of [translation, speech, JSON.parse(await readFile("src/features
       "/" + spec.repo + "/resolve/" + spec.revision + "/" + f.path,
       resolve(root, spec.repo, spec.revision, f.path),
     );
+}
+if (telegram) {
+  const assets = JSON.parse(await readFile("src/audience/tinyasr/assets.json"));
+  for (const name of Object.keys(assets.assets)) {
+    files.set(name.endsWith(".wasm") ? "/dkaraush/tinyasr/"+assets.code+"/web/"+name :
+      "/TelegramMessenger/TinyASR/resolve/"+assets.revision+"/models/"+name,
+      resolve(process.env.ASAD_TINY_ROOT, name));
+  }
 }
 const mirror = createServer((req, res) => {
   const path = files.get(req.url);
@@ -55,7 +65,7 @@ try {
   const guard = (route) => {
     const u = new URL(route.request().url());
     if (local(u)) return route.continue();
-    if (u.origin === "https://huggingface.co" && files.has(u.pathname))
+    if ((u.origin === "https://huggingface.co" || (telegram && u.origin === "https://raw.githubusercontent.com")) && files.has(u.pathname))
       return route.fulfill({
         status: 302,
         headers: {
@@ -71,6 +81,17 @@ try {
     const Native = window.Worker;
     window.Worker = class extends Native {
       postMessage(data, ...rest) {
+        if (window.trial && data.action === "finish") {
+          const event={kind:"tinyasr", start:Date.now()};
+          window.trial.steps.push(event);
+          const done=({data:r})=>{
+            if (r.id !== data.id || (r.final === undefined && !r.error)) return;
+            event.end=Date.now();
+            event.failed=!!r.error;
+            this.removeEventListener("message",done);
+          };
+          this.addEventListener("message",done);
+        }
         if (window.trial && data.action === "run") {
           const t = window.trial;
           const kind =
@@ -154,10 +175,20 @@ try {
   };
   await h.goto(base + "/audience/host?cpu=1");
   await h.waitForFunction(() => !!navigator.serviceWorker.controller);
+  if (telegram) {
+    await button(/TinyASR 기기 음성인식 준비/).click();
+    await button(/TinyASR 사용 중/).waitFor({timeout:180000});
+  }
   if (asr === "base") await ready(/Whisper Base 연결/, button(/Whisper Base 사용 중/));
   else if (asr === "tiny") await ready(/한국어 기기 음성 인식 준비/, button(/기기 음성 인식 사용 중/));
   const fast = h.getByRole("checkbox", { name: /한영 초안 가속/ });
   await ready(/로컬 번역팩/, fast);
+  if (telegram) {
+    const speculation = h.getByRole("checkbox", {name:/TinyASR 중간 원문 미리 번역/});
+    await speculation.waitFor();
+    assert.equal(await speculation.isChecked(), false);
+    if (preview) await speculation.check();
+  }
   const rows = [];
   h.on("dialog", (d) => d.accept());
   // Optional separate, unloaded control before the voice runs. Split the two JSONL runs at their headers.
@@ -185,6 +216,7 @@ try {
       load,
       reps,
       finalPriority,
+      ...(telegram ? { preview } : {}),
       chromium: browser.version(),
       cores: await h.evaluate(() => navigator.hardwareConcurrency),
     }),
@@ -202,11 +234,11 @@ try {
       const samples = decodeWav(wav);
       assert.ok(samples.length <= 14 * 16000);
       const pair = [];
-      for (const accelerated of i % 2 ? [true, false] : [false, true]) {
+      for (const accelerated of telegram ? [false] : i % 2 ? [true, false] : [false, true]) {
         await fast.setChecked(accelerated);
         const review = h.getByRole("checkbox", { name: "송출 전 검토" });
         assert.ok(await review.isChecked());
-        assert.equal(await review.isDisabled(), accelerated);
+        assert.equal(await review.isDisabled(), telegram || accelerated);
         await ready("동의하고 자막 공유 시작", h.locator("a[target=_blank]"));
         if (finalPriority) await h.getByRole("checkbox", { name: /확정 인식 우선/ }).setChecked(accelerated);
         const link = await h.locator("a[target=_blank]").getAttribute("href");
@@ -258,6 +290,11 @@ try {
             failed,
           })),
         };
+        if (telegram && !preview && row.steps.filter((s) => s.kind === asr).length === 1) {
+          const final = row.steps.find((s) => s.kind === asr);
+          if (final.ms != null && final.offset != null)
+            assert.ok(!row.steps.some((s) => s.kind === "forward" && s.offset < final.offset));
+        }
         const approve = button("승인하고 보내기");
         const src = seen ? await panel.locator("textarea").first().inputValue() : "";
         const en = seen ? await panel.locator("textarea").last().inputValue() : "";
@@ -271,6 +308,7 @@ try {
           !t.draft ||
           t.draft < t.voice ||
           !final?.ms ||
+          (telegram && (finals.length !== 1 || final.failed)) ||
           final.offset < 0 ||
           (asr === "base" && finals.length !== 1) ||
           (asr === "tiny" && (finals.length > 2 || (finals.length === 2 && finals[0].offset >= 0))) ||
@@ -304,11 +342,11 @@ try {
         await button("공유 종료").click();
         await g.close();
         await fast.waitFor();
-        if (rows.length % 12 === 0 && rows.length < reps * 2) await h.waitForTimeout(61000);
+        if (rows.length % 12 === 0 && rows.length < reps * (telegram ? 1 : 2)) await h.waitForTimeout(61000);
       }
     }
     assert.deepEqual(unexpected, []);
-    for (const accelerated of [false, true]) {
+    for (const accelerated of telegram ? [false] : [false, true]) {
       const a = rows.filter((r) => r.accelerated === accelerated);
       const values = a.flatMap((r) => (r.status === "delivered" ? [r.readerMs] : [])).sort((x, y) => x - y);
       const n = values.length;
@@ -325,12 +363,13 @@ try {
         }),
       );
     }
-    assert.ok(
+    if (!telegram) assert.ok(
       rows.some(
         (r) =>
           r.accelerated && r.status === "delivered" && r.steps.some((s) => s.kind === "native" && !s.failed),
       ),
     );
+    if (telegram) assert.equal(rows.length,reps);
     assert.ok(
       rows.some(
         (r) => !r.accelerated && r.status === "delivered" && r.steps.some((s) => s.kind === "forward"),

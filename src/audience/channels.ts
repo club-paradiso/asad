@@ -58,7 +58,7 @@ export async function opus(
       }
     }
     const [from, to] = source === "ko-KR" ? [a, b] : [b, a];
-    return { forward: from.translate, reverse: to.translate, dispose, reviewedOpus: source === "ko-KR" ? fastOpus : undefined };
+    return { localPreview: true, forward: from.translate, reverse: to.translate, dispose, reviewedOpus: source === "ko-KR" ? fastOpus : undefined };
   } catch (error) {
     dispose();
     throw error;

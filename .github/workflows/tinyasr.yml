@@ -1,0 +1,43 @@
+name: TinyASR public speech benchmark
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/tinyasr.yml"
+      - "public/tinyasr/engine.mjs"
+      - "src/audience/tinyasr/assets.json"
+      - "scripts/tinyasr/**"
+permissions:
+  contents: read
+concurrency:
+  group: tinyasr-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  speech:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Freeze public FLEURS inputs and verify official assets
+        run: |
+          python3 -m venv "$RUNNER_TEMP/eval"
+          source "$RUNNER_TEMP/eval/bin/activate"
+          pip install --only-binary=:all: pyarrow==25.0.1
+          python scripts/tinyasr/stage.py "$RUNNER_TEMP/asr"
+          python scripts/tinyasr/sample.py "$RUNNER_TEMP/asr"
+      - name: Run 500 Korean and 80 other clips with the shipped WASM binding
+        run: |
+          root="$RUNNER_TEMP/asr"
+          node scripts/tinyasr/wasm.mjs "$root" ko en ja zh vi &
+          first=$!
+          node scripts/tinyasr/wasm.mjs "$root" extra
+          wait "$first"
+          ASR_SKIP_BASE=1 node scripts/tinyasr/report.mjs "$root" wasm > "$root/scores.json"
+          cat "$root/scores.json"
+          node -e 'const report=require(process.argv[1]); for (const {tiny} of Object.values(report.groups)) if (tiny.rejected === tiny.n || !Number.isFinite(tiny.cer)) throw Error("No usable output")' "$root/scores.json"

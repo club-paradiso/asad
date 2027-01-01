@@ -1,3 +1,4 @@
+import { QuestionSearch } from "@/audience/tinyasr/QuestionSearch";
 import { DeskTitle } from "@/components/brand/DeskTitle";
 import { useRef, useState } from "react";
 import { COUNTER_LANGUAGES } from "@/counter/languages";
@@ -5,7 +6,7 @@ import { phrasesFor, QUICK_PHRASES } from "@/counter/quick-phrases";
 import { CloseIcon } from "@/components/ui/icons";
 import styles from "./phrase.module.css";
 
-// Only exact, complete language packs. No session, model, or saved replies.
+// Voice lookup only selects pre-written phrases after explicit confirmation.
 const languages = COUNTER_LANGUAGES.filter(({ code }) =>
   code !== "ko-KR" && QUICK_PHRASES.every((item) => !!item.text[code]),
 );
@@ -14,6 +15,7 @@ const replies = phrasesFor("guest");
 const initial = prompts.find((item) => item.id === "appointment") ?? prompts[0];
 
 export function PhraseDesk() {
+  const [voice, setVoice] = useState(false);
   const [code, setCode] = useState("en-US");
   const [prompt, setPrompt] = useState(initial);
   const [answer, setAnswer] = useState<string | null>(null);
@@ -47,8 +49,12 @@ export function PhraseDesk() {
           {prompts.map((item) => <option key={item.id} value={item.id}>{item.text["ko-KR"]}</option>)}
         </select>
       </label>
+      <button type="button" className="min-h-11 text-sm underline" aria-expanded={voice}
+        onClick={() => setVoice(!voice)}>{voice ? "음성 검색 닫기" : "음성으로 질문 찾기"}</button>
+      {voice && <QuestionSearch key={code} choose={changeQuestion} />}
       <p className={styles.preview} lang={code} dir={direction} aria-live="polite">{prompt.text[code]}</p>
       <button ref={present} className={`gu-action ${styles.present}`} type="button" onClick={() => {
+        setVoice(false);
         setAnswer(null);
         setFlipped(false);
         dialog.current?.showModal();
