@@ -1,0 +1,48 @@
+name: Continuous Web Audio stability
+on:
+  push:
+    branches: [bench/tinyasr-stability]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        low: [0,1]
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: treatment
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Prepare verified recordings, models and production build
+        working-directory: treatment
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+          python3 -m venv "$RUNNER_TEMP/eval"
+          source "$RUNNER_TEMP/eval/bin/activate"
+          pip install --only-binary=:all: pyarrow==25.0.1
+          root="$RUNNER_TEMP/asr"
+          python scripts/tinyasr/stage.py "$root" ko
+          python scripts/tinyasr/sample.py "$root" ko extra
+          python scripts/tinyasr/holdout.py "$root" ko
+          echo "ab1be5654773b5e1240607625b8665efe876ea6b899cba4c4e2d27e6e70dff01  $root/new-ko/rows.json" | sha256sum -c
+          python scripts/tinyasr/opus.py "$root/packs"
+      - name: Isolated real-time Web Audio and loopback OPUS replay
+        working-directory: treatment
+        env:
+          SOAK_LOW: ${{ matrix.low }}
+        run: |
+          export ASAD_TINY_ROOT="$RUNNER_TEMP/asr" ASAD_MODEL_ROOT="$RUNNER_TEMP/asr/packs"
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3112 >/tmp/new.log 2>&1 &
+          curl -fsS --retry 15 --retry-connrefused http://127.0.0.1:3112/audience/host >/dev/null
+          node scripts/audience/soak.mjs http://127.0.0.1:3112 tinyasr 1 "$ASAD_TINY_ROOT/new-ko"
