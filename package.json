@@ -28,6 +28,8 @@
     "bench:live": "tsx scripts/bench-live.mjs",
     "bench:earbud": "tsx scripts/bench-earbud.mjs",
     "bench:counter": "vitest run benchmarks/counter --reporter=dot && cat benchmarks/results/counter-latest.md",
+    "e2e:audience": "node scripts/e2e-audience.mjs",
+    "e2e:audience:opus": "node scripts/e2e-audience-opus.mjs",
     "e2e:counter": "node scripts/e2e-counter.mjs",
     "soak": "tsx scripts/soak.mjs",
     "soak:two-lane": "tsx scripts/soak-two-lane.mjs",

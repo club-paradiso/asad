@@ -5,6 +5,10 @@
 > [`context-intelligence.md`](./context-intelligence.md)), and everything below
 > describes what the product does once it has — not a mode anyone selects.
 
+## Optional audience session
+
+This contract describes the default interpreter path. An operator can now explicitly open a separate [Audience session](audience.md) for public talks. It translates newly finalised source segments independently. Booth cues and predicted continuations stay on the interpreter screen.
+
 ## Product premise
 
 ASAD in a worship context is an **AI copilot for a human simultaneous interpreter working inside an existing church interpretation setup**.
@@ -47,7 +51,7 @@ church mixer / broadcast system
                        foreign congregants
 ```
 
-The congregation receives the **human interpreter's voice through the church's existing equipment**. ASAD has no congregation-facing output path.
+The congregation receives the **human interpreter's voice through the church's existing equipment**. The default booth path has no congregation-facing output.
 
 ## What ASAD is responsible for
 

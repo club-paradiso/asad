@@ -63,6 +63,7 @@ export interface MicrophoneCaptureOptions {
    * quiet consonants Korean recognition depends on.
    */
   noiseSuppression?: boolean;
+  echoCancellation?: boolean;
 }
 
 /** What the capture can say about the track it opened. Labels, never audio. */
@@ -83,12 +84,12 @@ export interface CaptureTrackInfo {
  */
 export function captureAudioConstraints(
   deviceId?: string,
-  options: { noiseSuppression?: boolean } = {},
+  options: { noiseSuppression?: boolean; echoCancellation?: boolean } = {},
 ): MediaTrackConstraints {
   return {
     ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
     channelCount: 1,
-    echoCancellation: false,
+    echoCancellation: options.echoCancellation === true,
     noiseSuppression: options.noiseSuppression === true,
     autoGainControl: true,
   };
@@ -153,6 +154,7 @@ export class MicrophoneCapture {
       (await navigator.mediaDevices.getUserMedia({
         audio: captureAudioConstraints(this.options.deviceId, {
           noiseSuppression: this.options.noiseSuppression,
+          echoCancellation: this.options.echoCancellation,
         }),
       }));
     this.ownsStream = !this.options.stream;

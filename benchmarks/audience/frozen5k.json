@@ -1,0 +1,36 @@
+{
+  "archives": {
+    "tato": [
+      "https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/moses/en-ko.txt.zip",
+      "fe0bb44618f9a8dbb2e62b78a6ce19262b0e35c4a58c7f78d643de629819a7b4"
+    ],
+    "ted": [
+      "https://object.pouta.csc.fi/OPUS-TED2020/v1/moses/en-ko.txt.zip",
+      "c7bda45c82aa8a57d662ece2a58ec11826a161628423e20bd58cbdd692e77cbf"
+    ],
+    "wiki": [
+      "https://object.pouta.csc.fi/OPUS-WikiMatrix/v1/moses/en-ko.txt.zip",
+      "66059f0f58278767b37088b0b4240265696b1a5822a09a9714815fdbf17dece7"
+    ],
+    "bible": [
+      "https://object.pouta.csc.fi/OPUS-bible-uedin/v1/moses/en-ko.txt.zip",
+      "316d29c793b819889dbfc3e0ce6959a0759785dcd21a3b1d148b0bd8933c0428"
+    ]
+  },
+  "counts": {
+    "migration": 1000,
+    "church": 1000,
+    "tourism": 500,
+    "general": 1000,
+    "lecture": 500,
+    "correction": 250,
+    "conditional": 250,
+    "negative": 250,
+    "number": 250
+  },
+  "corpus": "ASAD-5k-v1",
+  "n": 5000,
+  "src_sha256": "143626eec21754a6023858c2a8b48a283b13136276aeaf82c0de3be9e999f6db",
+  "ref_sha256": "9bb38adac4c047584267b2d6b9fc5cc66b2ddfaee63386b83d4370fd6763cbd0",
+  "index_sha256": "f49f754a22f42e94bd67ff27c7b993f59001ceecf981f1438dc6e523763ba1e6"
+}

@@ -1,0 +1,23 @@
+{
+  "dataset": "FLORES-200 devtest",
+  "source": "kor_Hang",
+  "target": "eng_Latn",
+  "n": 1000,
+  "excluded_1_based": [
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012
+  ],
+  "matches_in_repo": [],
+  "src_sha256": "7ebe1d6db7eb885f15bf09ccd335af1faf76e941454e4cf41b7804defadaf4f8",
+  "ref_sha256": "de8b3f2e30dc00e074e79b7b244b4ee74d466f57a1ebea7d45c8914c59ce1548"
+}

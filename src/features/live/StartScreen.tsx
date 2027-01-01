@@ -562,6 +562,12 @@ export function StartScreen() {
               {source !== "demo" && <p className={styles.consentFootnote}>시작하면 마이크를 켜요. 이름과 숫자는 한 번 더 확인하세요.</p>}
             </section>
             <section className={styles.settingsPanel} aria-label="추가 설정">
+              {!offlineMode && online && (
+                <Link href="/audience/host" prefetch={false}
+                  className="block py-3 font-semibold text-[var(--accent)]">
+                  청중에게 자막 보내기 · 다국어 QR →
+                </Link>
+              )}
               <details className={styles.advanced}>
                 <summary>자막 크기와 원문 표시</summary>
                 <div className={styles.captionControls}>

@@ -39,6 +39,7 @@ import { downloadSession } from "@/lib/export";
 import { Button } from "@/components/ui/primitives";
 import type { LiveSession } from "./useLiveSession";
 import { ConsoleTopBar } from "./ConsoleTopBar";
+import { LiveAudience } from "@/features/audience/Host";
 import { ControlBar } from "./ControlBar";
 import { ContextRail } from "./ContextRail";
 import { TargetStream } from "./TargetStream";
@@ -72,6 +73,7 @@ export function LiveConsole({
   /** Present when the input is the paired iPhone. */
   remoteMic?: ReceiverSnapshot;
 }) {
+  const [audienceOpen, setAudienceOpen] = useState(false);
   const [frozen, setFrozen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -198,7 +200,7 @@ export function LiveConsole({
       }),
       [toggleFreeze, autoScroll, settings, onSettingsChange, adjustFontScale],
     ),
-    !settingsOpen,
+    !settingsOpen && (!audienceOpen || offlineSession),
   );
 
   const teleprompter = settings.view === "teleprompter";
@@ -391,7 +393,11 @@ export function LiveConsole({
           setFrozen(false);
           autoScroll.returnToLive();
         }}
-      />
+      >
+        {!offlineSession && (
+          <LiveAudience source={settings.sourceLanguage} segments={snapshot.segments} onOpen={setAudienceOpen} />
+        )}
+      </ControlBar>
 
       <SettingsSheet
         open={settingsOpen}
