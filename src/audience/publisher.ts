@@ -12,6 +12,7 @@ export type Translate = (text: string, signal: AbortSignal) => Promise<string>;
 export type Channel = {
   manual?: boolean;
   desktop?: boolean;
+  reviewedOpus?: Translate;
   forward: Translate;
   reverse: Translate;
   reserve?: Channel;
@@ -110,6 +111,7 @@ export class Publisher {
     private rows: ScriptRow[] = [],
     private booth = new Booth(),
     private mode: Mode = "general",
+    private fastDraft = false,
   ) {
     this.count = baseline;
   }
@@ -208,6 +210,20 @@ export class Publisher {
     void this.drain();
   }
 
+  private async forward(channel: Channel, text: string, lang: string, signal: AbortSignal, reserve?: Translate) {
+    // Never use experimental decoding in selective/automatic or specialized sessions.
+    if (this.fastDraft && this.review && this.mode === "general" && this.source === "ko-KR" &&
+        lang === "en-US" && channel.reviewedOpus && !channel.manual && !channel.desktop) {
+      const quick = await attempt(
+        (value, stop) => channel.reviewedOpus!(value, AbortSignal.any([stop, signal])),
+        text, this.source, lang,
+      );
+      if (signal.aborted || this.closed) return "";
+      if (quick) return quick;
+    }
+    return translate(channel.forward, text, this.source, lang, reserve);
+  }
+
   private async drain() {
     if (this.running || this.closed || this.retry || this.draft) return;
     this.running = true;
@@ -236,11 +252,11 @@ export class Publisher {
                     this.booth.exact(work.original, lang) ||
                     (assigned.has(lang)
                       ? ""
-                      : await translate(
-                          channel.forward,
+                      : await this.forward(
+                          channel,
                           work.original,
-                          this.source,
                           lang,
+                          checked.signal,
                           channel.reserve
                             ? (value, signal) => {
                                 fallback.add(lang);

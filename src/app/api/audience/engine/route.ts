@@ -11,6 +11,9 @@ const fail = (status: number) => Response.json({}, { status });
 export async function POST(request: Request) {
   const token = process.env.ASAD_FIELD_TOKEN;
   if (process.env.VERCEL || !token || token.length < 32) return fail(503);
+  const opus = request.headers.has("x-asad-opus");
+  if (opus && (process.env.ASAD_LOCAL_OPUS !== "1" || request.headers.get("x-asad-opus") !== "local"))
+    return fail(503);
   const origin = request.headers.get("origin");
   if (
     !origin ||
@@ -26,17 +29,19 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(input.value);
   if (!parsed.success) return fail(400);
   const { text, source, target } = parsed.data;
+  if (opus && (source !== "ko-KR" || target !== "en-US")) return fail(400);
   const from = source.split("-")[0],
     to = target.split("-")[0];
   if (from === to || target === "zh-TW") return fail(400);
   try {
-    const r = await fetch("http://127.0.0.1:18731/translate", {
+    const endpoint = opus ? "http://127.0.0.1:18733/translate" : "http://127.0.0.1:18731/translate";
+    const r = await fetch(endpoint, {
       method: "POST",
       redirect: "error",
       cache: "no-store",
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify({ text, source: from, target: to }),
-      signal: AbortSignal.timeout(14000),
+      signal: opus ? AbortSignal.any([request.signal, AbortSignal.timeout(4400)]) : AbortSignal.timeout(14000),
     });
     if (!r.ok) return fail(503);
     const { result } = await r.json();
