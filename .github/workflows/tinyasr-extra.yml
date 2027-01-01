@@ -1,0 +1,33 @@
+name: Additional public languages
+on:
+  push:
+    branches: [bench/tinyasr-languages]
+permissions:
+  contents: read
+jobs:
+  speech:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [ru, mn, hi, id, th, uz]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Verify models and evaluate first 20 distinct public test recordings
+        env:
+          CODE: ${{ matrix.language }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/eval"
+          source "$RUNNER_TEMP/eval/bin/activate"
+          pip install --only-binary=:all: pyarrow==25.0.1
+          root="$RUNNER_TEMP/asr"
+          python scripts/tinyasr/exploratory.py "$root" "$CODE"
+          node scripts/tinyasr/paired.mjs "$root" "$CODE" > "$root/pair.jsonl"
+          node scripts/tinyasr/aggregate.mjs "$root/pair.jsonl"
