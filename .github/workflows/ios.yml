@@ -1,0 +1,71 @@
+name: iOS native
+on:
+  pull_request:
+    paths:
+      - 'apps/ios/**'
+      - '.github/workflows/ios.yml'
+      - 'src/audience/tinyasr/assets.json'
+      - 'src/audience/verify.ts'
+      - 'src/audience/notice.ts'
+      - 'src/counter/integrity.ts'
+      - 'src/counter/quick-phrases.ts'
+      - 'src/features/earbud/**'
+      - 'public/offline-v2/whisper-quality.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    if: github.event.repository.private == false
+    runs-on: macos-15
+    timeout-minutes: 35
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare
+        run: |
+          xcodebuild -version
+          brew list xcodegen || brew install xcodegen
+          npm ci --ignore-scripts --no-audit --no-fund
+          python -m pip install pyarrow
+      - name: Build pinned Rust XCFramework and shared rules
+        run: |
+          bash apps/ios/scripts/build.sh
+          node apps/ios/scripts/check.mjs
+      - name: Unsigned iPhone Release
+        working-directory: apps/ios
+        run: |
+          set -o pipefail
+          xcodebuild -quiet -project ASAD.xcodeproj -scheme ASAD -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+      - name: Load public speech fixture
+        run: |
+          python apps/ios/scripts/fixture.py --paired
+          cd apps/ios
+          xcodegen generate
+      - name: Simulator XCTest
+        working-directory: apps/ios
+        run: |
+          id=$(xcrun simctl list devices available -j | python -c 'import sys,json; print(next(d["udid"] for k,v in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if "iOS" in k for d in v if d["name"].startswith("iPhone")))')
+          xcodebuild -project ASAD.xcodeproj -scheme ASAD -derivedDataPath .build/Sim -destination "platform=iOS Simulator,id=$id" -parallel-testing-enabled NO test
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" .build/Sim/Build/Products/Debug-iphonesimulator/ASAD.app
+          xcrun simctl launch "$id" club.paradiso.asad.lab
+          sleep 5
+          xcrun simctl io "$id" screenshot "$RUNNER_TEMP/ASAD.png"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: simulator-ui
+          path: ${{ runner.temp }}/ASAD.png
+          retention-days: 5
+          if-no-files-found: error

@@ -1,0 +1,12 @@
+.build/
+*.xcodeproj/
+Resources/
+*.xcresult/
+*.xcframework/
+*.ipa
+*.wav
+*.parquet
+__pycache__/
+Tests/*.gz
+Tests/*.f32
+Tests/smoke.json
