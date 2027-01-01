@@ -9,21 +9,121 @@ import { normalise, score, wordScore } from "../whisper-turbo-quality.mjs";
 import { engine, collect, wordsText } from "../../public/tinyasr/engine.mjs";
 import manifest from "../../src/audience/tinyasr/assets.json" with { type: "json" };
 import plan from "../../benchmarks/audience/tinyasr-plan.json" with { type: "json" };
+import inputs from "../../benchmarks/audience/tinyasr-inputs.json" with { type: "json" };
+import extra from "./exploratory.json" with { type: "json" };
 const [root, group, first = "0", limit = "500", variants = "normal,low"] = process.argv.slice(2);
 const lang = group === "extra" ? "ko" : group.replace(/^new-/, "");
+
+const other = Object.hasOwn(extra, lang) ? extra[lang] : undefined;
 const folder = join(root, group);
 const source = await readFile(join(folder, "rows.json"));
 const hash = (x) => createHash("sha256").update(x).digest("hex");
 const all = JSON.parse(source);
-if (group.startsWith("new-")) assert.equal(all.length, plan.cohorts[lang][2]);
+if (group.startsWith("new-")) {
+  assert.equal(all.length, plan.cohorts[lang][2]);
+  assert.equal(hash(source), inputs[lang].manifest);
+}
+const names = {
+  ko: [
+    "미국",
+    "중국",
+    "일본",
+    "영국",
+    "러시아",
+    "독일",
+    "프랑스",
+    "인도네시아",
+    "캐나다",
+    "인도",
+    "유럽",
+    "아프리카",
+    "아시아",
+    "런던",
+    "뉴욕",
+    "서울",
+    "호주",
+    "브라질",
+    "스페인",
+    "파리",
+  ],
+  en: [
+    "United States",
+    "United Kingdom",
+    "Japan",
+    "China",
+    "Russia",
+    "India",
+    "Canada",
+    "Brazil",
+    "Australia",
+    "Africa",
+    "Asia",
+    "London",
+    "New York",
+    "Paris",
+    "Europe",
+    "Germany",
+    "France",
+  ],
+  zh: [
+    "美国",
+    "中国",
+    "日本",
+    "英国",
+    "俄罗斯",
+    "法国",
+    "德国",
+    "印度",
+    "加拿大",
+    "欧洲",
+    "非洲",
+    "亚洲",
+    "纽约",
+    "伦敦",
+  ],
+  ja: [
+    "アメリカ",
+    "中国",
+    "日本",
+    "イギリス",
+    "ロシア",
+    "フランス",
+    "ドイツ",
+    "インド",
+    "カナダ",
+    "ヨーロッパ",
+    "アフリカ",
+    "アジア",
+    "ニューヨーク",
+    "ロンドン",
+  ],
+  vi: [
+    "Hoa Kỳ",
+    "Trung Quốc",
+    "Nhật Bản",
+    "Nga",
+    "Pháp",
+    "Đức",
+    "Ấn Độ",
+    "Canada",
+    "châu Âu",
+    "châu Phi",
+    "châu Á",
+    "Luân Đôn",
+    "Việt Nam",
+  ],
+};
+const matchedNames = (s) => (names[lang] ?? []).filter((n) => normalise(s).includes(normalise(n)));
 const rows = all.slice(+first, +first + +limit);
 assert.ok(rows.length);
 async function get(file) {
   const bytes = await readFile(join(root, file));
-  assert.equal(hash(bytes), manifest.assets[file].sha256);
+  assert.equal(hash(bytes), other?.file === file ? other.weight : manifest.assets[file].sha256);
   return file.endsWith("gz") ? gunzipSync(bytes) : bytes;
 }
-const [tag, file] = Object.values(manifest.packs).find(([l]) => l.split("-")[0] === lang);
+const [tag, file] = other
+  ? [other.tag, other.file]
+  : Object.values(manifest.packs).find(([l]) => l.split("-")[0] === lang);
 const fast = await get("tinyasr-relaxed.wasm"),
   simd = await get("tinyasr.wasm");
 const weights = await get(file),
@@ -78,6 +178,9 @@ for (const [idx, row] of rows.entries()) {
       digits: digits(row.reference) ? Number(digits(row.reference) === digits(text)) : null,
       negMarker: lang === "ko" ? match(/않|없|아니|금지|불가/) : null,
       conditionMarker: lang === "ko" ? match(/경우|다면|으면|때에만/) : null,
+      nameMarker: matchedNames(row.reference).length
+        ? Number(matchedNames(row.reference).every((n) => matchedNames(text).includes(n)))
+        : null,
       blank: !normalise(text),
       repetition: v.rejected === "repetition",
       prepare: prepared - begin,

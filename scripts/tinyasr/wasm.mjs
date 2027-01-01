@@ -25,7 +25,12 @@ for (const group of groups) {
   const decoder = engine(wasm, await asset(file), vad, lang);
   const folder = join(root, group);
   const rows = JSON.parse(await readFile(join(folder, "rows.json")));
-  const output = join(folder, "wasm.jsonl");
+  const half = process.env.ASAD_WASM_HALF;
+  if (half !== undefined) {
+    assert.ok(group === "extra" && rows.length === 340 && ["0", "1"].includes(half));
+    rows.splice(half === "0" ? 170 : 0, 170);
+  }
+  const output = join(folder, half === undefined ? "wasm.jsonl" : "wasm-" + half + ".jsonl");
   await writeFile(output, "");
   for (const row of rows) {
     assert.match(row.path, /^\d+\.wav$/);

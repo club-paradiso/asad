@@ -21,6 +21,12 @@ jobs:
       fail-fast: false
       matrix:
         cohort: [ko, en, zh, ja, vi]
+        first: [0]
+        include:
+          - {cohort: ko, first: 100}
+          - {cohort: ko, first: 200}
+          - {cohort: ko, first: 300}
+          - {cohort: ko, first: 400}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,6 +36,7 @@ jobs:
           node-version: 24
       - name: Verify pinned public speech and run alternating WASM pairs
         env:
+          FIRST: ${{ matrix.first }}
           LANG_CODE: ${{ matrix.cohort }}
         run: |
           python3 -m venv "$RUNNER_TEMP/eval"
@@ -41,6 +48,46 @@ jobs:
             python scripts/tinyasr/sample.py "$root" ko extra
           fi
           python scripts/tinyasr/holdout.py "$root" "$LANG_CODE"
-          node scripts/tinyasr/paired.mjs "$root" "new-$LANG_CODE" > "$root/pair.jsonl"
-          node scripts/tinyasr/aggregate.mjs "$root/pair.jsonl" | tee "$root/result.json"
-          node -e 'const r=Object.values(require(process.argv[1]))[0]; if (!r.complete || Object.values(r.results).some(s=>!Number.isFinite(s.cer)||s.blank===r.expected)) throw Error("Invalid report")' "$root/result.json"
+          mkdir -p "$RUNNER_TEMP/numeric"
+          # Same benchmark only. Four independent decoder processes for corpus accuracy.
+          for offset in 0 25 50 75; do
+            start=$((FIRST + offset))
+            node scripts/tinyasr/paired.mjs "$root" "new-$LANG_CODE" "$start" 25 > "$RUNNER_TEMP/numeric/$LANG_CODE-$start.jsonl" &
+            pids+=("$!")
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: numeric-${{ matrix.cohort }}-${{ matrix.first }}
+          path: ${{ runner.temp }}/numeric/*.jsonl
+          if-no-files-found: error
+          retention-days: 1
+  score:
+    needs: measure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: numeric-*
+          merge-multiple: true
+          path: numeric
+      - name: Require all 900 paired rows in frozen order
+        run: |
+          node scripts/tinyasr/aggregate.mjs numeric/*.jsonl | tee result.json
+          node - <<'NODE'
+          const report = require("./result.json");
+          for (const lang of ["ko","en","zh","ja","vi"]) {
+            const r = report["new-"+lang];
+            if (!r.complete) throw Error("Missing rows");
+            for(const name of ["normal","low"]){
+              const s = r.results[name];
+              if (!Number.isFinite(s.cer) || s.blank===r.expected) throw Error("Invalid report");
+            }
+          }
+          NODE

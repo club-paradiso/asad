@@ -34,10 +34,17 @@ jobs:
       - name: Run 500 Korean and 80 other clips with the shipped WASM binding
         run: |
           root="$RUNNER_TEMP/asr"
-          node scripts/tinyasr/wasm.mjs "$root" ko en ja zh vi &
-          first=$!
-          node scripts/tinyasr/wasm.mjs "$root" extra
-          wait "$first"
+          node --test scripts/tinyasr/endpoint.test.mjs
+          node scripts/tinyasr/wasm.mjs "$root" ko &
+          pids=("$!")
+          node scripts/tinyasr/wasm.mjs "$root" en ja zh vi &
+          pids+=("$!")
+          for half in 0 1; do
+            ASAD_WASM_HALF=$half node scripts/tinyasr/wasm.mjs "$root" extra &
+            pids+=("$!")
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          cat "$root/extra/wasm-0.jsonl" "$root/extra/wasm-1.jsonl" > "$root/extra/wasm.jsonl"
           ASR_SKIP_BASE=1 node scripts/tinyasr/report.mjs "$root" wasm > "$root/scores.json"
           cat "$root/scores.json"
           node -e 'const report=require(process.argv[1]); for (const {tiny} of Object.values(report.groups)) if (tiny.rejected === tiny.n || !Number.isFinite(tiny.cer)) throw Error("No usable output")' "$root/scores.json"

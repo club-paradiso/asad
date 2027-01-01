@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TinyPack } from "./provider";
 import { packFor, removeTinyPacks } from "./assets";
+import type { Timings } from "./metrics";
 
-export function useTiny(tag: string) {
+export function useTiny(tag: string, meter?: Timings) {
   const [loaded, setLoaded] = useState<TinyPack>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -36,7 +37,7 @@ export function useTiny(tag: string) {
     setBusy(true);
     setMessage("");
     try {
-      const ready = await TinyPack.prepare(tag, controller.signal);
+      const ready = await TinyPack.prepare(tag, controller.signal, meter);
       if (operation.current !== controller || controller.signal.aborted) {
         ready.dispose();
         return;

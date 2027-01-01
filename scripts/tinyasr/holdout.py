@@ -66,6 +66,9 @@ def freeze(lang):
     if len(chosen) != count:
         raise ValueError((lang, len(chosen)))
     data = json.dumps(chosen).encode()
+    pinned = json.loads((Path(__file__).resolve().parents[2] / "benchmarks/audience/tinyasr-inputs.json").read_text())[lang]
+    if sha(data) != pinned["manifest"] or (lang == "ko" and sha(json.dumps(chosen[:100]).encode()) != pinned["browser100"]):
+        raise ValueError("Holdout changed")
     (dest / "rows.json").write_bytes(data)
     print(json.dumps(dict(lang=lang, n=count, manifest=sha(data), duplicateIdTextHash=duplicates,
                           browser100=sha(json.dumps(chosen[:100]).encode()) if lang == "ko" else None)), flush=True)

@@ -1,3 +1,4 @@
+import type { Timings } from "./tinyasr/metrics";
 import { guidance, type Mode } from "./modes";
 import { SessionContext, type Cue } from "./context";
 import { Booth } from "./memory";
@@ -21,6 +22,7 @@ export type Channel = {
   dispose(): void;
 };
 type Work = {
+  queued?: number;
   seq: number;
   original: string;
   revision: number;
@@ -103,6 +105,34 @@ export class Publisher {
   private previewTimer?: ReturnType<typeof setTimeout>;
   private prediction?: { source: string; channel: Channel; stop: AbortController; result: Promise<string> };
   private tried = false;
+  // Only retain the previous approved draft in this publisher, never persist or transmit it as metadata.
+  private repeat?: { line: Caption; channel: Channel };
+  private eligible(channel: Channel, text: string) {
+    return (
+      this.repeatLocal &&
+      this.review &&
+      !this.fastDraft &&
+      this.mode === "general" &&
+      this.source === "ko-KR" &&
+      this.channels.size === 1 &&
+      channel.localPreview &&
+      !channel.reserve &&
+      !channel.desktop &&
+      !channel.manual &&
+      !this.booth.human.size &&
+      !this.booth.entries.length &&
+      !this.rows.length &&
+      !warnings(text).length &&
+      !/\p{N}/u.test(text)
+    );
+  }
+  private draftAt?: number;
+  private renderedAt?: number;
+  rendered(line: Caption) {
+    if (this.draft !== line || this.draftAt === undefined || this.renderedAt !== undefined) return;
+    this.renderedAt = performance.now();
+    this.meter?.add("reviewRender", this.renderedAt - this.draftAt);
+  }
 
   constructor(
     private keys: Keys,
@@ -117,6 +147,8 @@ export class Publisher {
     private booth = new Booth(),
     private mode: Mode = "general",
     private fastDraft = false,
+    private meter?: Timings,
+    private repeatLocal = false,
   ) {
     this.count = baseline;
   }
@@ -156,26 +188,56 @@ export class Publisher {
     clearTimeout(this.previewTimer);
     const text = value.trim();
     if (this.prediction && this.prediction.source !== text) {
+      this.meter?.add("previewDiscarded", 1);
       this.prediction.stop.abort();
       this.prediction = undefined;
     }
     const channel = this.channels.get("en-US");
-    if (!this.review || this.fastDraft || this.mode !== "general" || this.source !== "ko-KR" ||
-        this.closed || this.tried || this.running || this.queue.length || !channel?.localPreview ||
-        channel.manual || channel.desktop || this.booth.human.has("en-US") || this.rows.length ||
-        this.booth.entries.length || text.length < 6 || text.length > 500 || warnings(text).length) return;
+    if (
+      !this.review ||
+      this.fastDraft ||
+      this.mode !== "general" ||
+      this.source !== "ko-KR" ||
+      this.closed ||
+      this.tried ||
+      this.running ||
+      this.queue.length ||
+      !channel?.localPreview ||
+      channel.manual ||
+      channel.desktop ||
+      this.booth.human.has("en-US") ||
+      this.rows.length ||
+      this.booth.entries.length ||
+      text.length < 6 ||
+      text.length > 500 ||
+      warnings(text).length
+    )
+      return;
     this.previewTimer = setTimeout(() => {
-      if (this.closed || this.running || this.queue.length || this.tried ||
-          this.booth.human.has("en-US") || this.channels.get("en-US") !== channel) return;
+      if (
+        this.closed ||
+        this.running ||
+        this.queue.length ||
+        this.tried ||
+        this.booth.human.has("en-US") ||
+        this.channels.get("en-US") !== channel
+      )
+        return;
       this.tried = true;
+      this.meter?.add("previewStarted", 1);
       const stop = new AbortController();
-      const result = attempt((s, limit) => channel.forward(s, AbortSignal.any([stop.signal, limit])),
-        text, this.source, "en-US");
-      this.prediction = {source:text, channel, stop, result};
+      const result = attempt(
+        (s, limit) => channel.forward(s, AbortSignal.any([stop.signal, limit])),
+        text,
+        this.source,
+        "en-US",
+      );
+      this.prediction = { source: text, channel, stop, result };
     }, 300);
   }
   cancelPreview() {
     clearTimeout(this.previewTimer);
+    if (this.prediction) this.meter?.add("previewDiscarded", 1);
     this.prediction?.stop.abort();
     this.prediction = undefined;
     this.tried = false;
@@ -201,7 +263,12 @@ export class Publisher {
       return;
     }
     const seq = ++this.sequence;
-    this.queue.push({ seq, original: text.trim(), revision: 1 });
+    this.queue.push({
+      seq,
+      queued: this.meter?.enabled ? performance.now() : undefined,
+      original: text.trim(),
+      revision: 1,
+    });
     this.report();
     void this.drain();
     return seq;
@@ -209,6 +276,7 @@ export class Publisher {
 
   correct(seq: number, text: string, language?: string) {
     this.cancelPreview();
+    this.repeat = undefined;
     const line = this.lines.find((item) => item.seq === seq);
     const pending = this.queue.find((item) => item.seq === seq);
     const current = pending ?? line;
@@ -236,7 +304,23 @@ export class Publisher {
   // release a replacement generated after a Live correction.
   decide(draft: Caption, translations?: Record<string, string>) {
     if (this.closed || draft !== this.draft) return;
+    const decision = this.meter?.enabled ? performance.now() : undefined;
+    if (decision !== undefined && this.renderedAt !== undefined)
+      this.meter?.add("reviewWait", decision - this.renderedAt);
     const work = this.queue[0];
+    this.repeat = undefined;
+    const channel = this.channels.get("en-US");
+    if (
+      translations &&
+      channel &&
+      this.eligible(channel, work.original) &&
+      work.revision === 1 &&
+      !this.comparisons.length &&
+      draft.translations["en-US"] &&
+      translations["en-US"] === draft.translations["en-US"]
+    ) {
+      this.repeat = { line: draft, channel };
+    }
     if (translations) {
       work.fixed = { ...translations };
       work.approved = true;
@@ -256,27 +340,69 @@ export class Publisher {
     }
     this.draft = undefined;
     this.report();
+    if (translations && decision !== undefined) this.meter?.add("approve", performance.now() - decision);
     void this.drain();
   }
 
-  private async forward(channel: Channel, text: string, lang: string, signal: AbortSignal, reserve?: Translate) {
+  private async forward(
+    channel: Channel,
+    text: string,
+    lang: string,
+    signal: AbortSignal,
+    reserve?: Translate,
+  ) {
+    const previous = this.repeat;
+    this.repeat = undefined;
+    if (
+      lang === "en-US" &&
+      previous?.channel === channel &&
+      previous.line.original === text &&
+      this.eligible(channel, text) &&
+      !this.prediction &&
+      !signal.aborted
+    ) {
+      this.meter?.add("repeatReused", 1);
+      // Reapply attempt() integrity checks. drain() still runs inspect and creates a new ticket.
+      return translate(async () => previous.line.translations[lang], text, this.source, lang);
+    }
     const cached = this.prediction;
-    if (lang === "en-US" && cached && cached.channel === channel && cached.source === text &&
-        channel.localPreview && this.review && !channel.manual && !channel.desktop) {
+    if (
+      lang === "en-US" &&
+      cached &&
+      cached.channel === channel &&
+      cached.source === text &&
+      channel.localPreview &&
+      this.review &&
+      !channel.manual &&
+      !channel.desktop
+    ) {
       this.prediction = undefined;
       const stop = () => cached.stop.abort();
-      signal.addEventListener("abort", stop, {once:true});
+      signal.addEventListener("abort", stop, { once: true });
       const value = await cached.result;
       signal.removeEventListener("abort", stop);
       if (this.closed || signal.aborted) return "";
-      if (value) return value;
+      if (value) {
+        this.meter?.add("previewReused", 1);
+        return value;
+      }
     }
     // Never use experimental decoding in selective/automatic or specialized sessions.
-    if (this.fastDraft && this.review && this.mode === "general" && this.source === "ko-KR" &&
-        lang === "en-US" && channel.reviewedOpus && !channel.manual && !channel.desktop) {
+    if (
+      this.fastDraft &&
+      this.review &&
+      this.mode === "general" &&
+      this.source === "ko-KR" &&
+      lang === "en-US" &&
+      channel.reviewedOpus &&
+      !channel.manual &&
+      !channel.desktop
+    ) {
       const quick = await attempt(
         (value, stop) => channel.reviewedOpus!(value, AbortSignal.any([stop, signal])),
-        text, this.source, lang,
+        text,
+        this.source,
+        lang,
       );
       if (signal.aborted || this.closed) return "";
       if (quick) return quick;
@@ -302,6 +428,9 @@ export class Publisher {
           const checked = new AbortController();
           const fallback = new Set<string>();
           this.checking = checked;
+          const began = this.meter?.enabled ? performance.now() : undefined;
+          if (began !== undefined && work.queued !== undefined)
+            this.meter?.add("translateWait", began - work.queued);
           const pairs = await Promise.all(
             Array.from(
               this.channels,
@@ -328,6 +457,8 @@ export class Publisher {
             ),
           );
           if (this.closed || this.queue[0] !== work) continue;
+          const safety = began === undefined ? undefined : performance.now();
+          if (safety !== undefined && began !== undefined) this.meter?.add("forward", safety - began);
           work.fixed = Object.fromEntries(pairs.filter(([, value]) => value));
           if (this.selective || this.review) {
             this.comparisons = (
@@ -343,11 +474,13 @@ export class Publisher {
                       lang,
                       checked.signal,
                       fallback.has(lang),
+                      this.meter,
                     ),
                   ),
               )
             ).filter((c) => c.reasons.length > 0);
           }
+          if (safety !== undefined) this.meter?.add("safety", performance.now() - safety);
           this.checking = undefined;
         }
         if (this.closed || this.queue[0] !== work) continue;
@@ -368,12 +501,16 @@ export class Publisher {
         ) {
           // Repeated identical phrases can reuse an unpublished sequence
           // after a skip. Never reuse the previous form's private edits.
+          this.draftAt = this.meter?.enabled ? performance.now() : undefined;
+          this.renderedAt = undefined;
           this.draft = { ...line, ticket: ++this.ticket };
           this.report();
           return;
         }
         try {
+          const sent = this.meter?.enabled ? performance.now() : undefined;
           await this.transmit(line);
+          if (sent !== undefined) this.meter?.add("publishRoundTrip", performance.now() - sent);
         } catch (error) {
           if (this.closed) return;
           if (
@@ -410,6 +547,7 @@ export class Publisher {
   close() {
     this.cancelPreview();
     this.closed = true;
+    this.repeat = undefined;
     this.checking?.abort();
     this.comparisons = [];
     clearTimeout(this.retry);
