@@ -45,4 +45,4 @@ jobs:
           export ASAD_TINY_ROOT="$RUNNER_TEMP/asr" ASAD_MODEL_ROOT="$RUNNER_TEMP/asr/packs"
           node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3112 >/tmp/new.log 2>&1 &
           curl -fsS --retry 15 --retry-connrefused http://127.0.0.1:3112/audience/host >/dev/null
-          node scripts/audience/soak.mjs http://127.0.0.1:3112 tinyasr 1 "$ASAD_TINY_ROOT/new-ko"
+          node scripts/audience/audio-stability.mjs http://127.0.0.1:3112 tinyasr 1 "$ASAD_TINY_ROOT/new-ko"
